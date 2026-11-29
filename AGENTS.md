@@ -134,3 +134,16 @@ authenticated registration, durable acceptance, wake dispatch/online observation
 command dispatch/return, terminal result and notification result. Do not accept
 client-supplied server timestamps. Duplicate requests preserve the original times;
 no credentials, tokens, URLs or full request bodies belong in these diagnostics.
+
+## GitHub Actions runners
+
+Use only standard GitHub-hosted runners. Never select larger or paid runners,
+including `-large`, `-xlarge`, GPU runners, or custom paid runner pools, even
+for public repositories. Public repository status does not make larger runners
+free. Apply this rule to `runs-on`, matrices, reusable workflows, workflow inputs,
+and manual dispatches; do not provide a paid-runner option or fallback. Current
+standard examples include `ubuntu-latest`, `windows-latest`, `macos-15`, and
+`xcode-27` (without `-xlarge`). Verify unfamiliar labels against GitHub's official
+runner and billing documentation before use. If a job cannot complete on a
+standard runner, report the limitation instead of switching to a paid runner.
+Build and release authorization requirements still apply.
