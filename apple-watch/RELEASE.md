@@ -13,10 +13,21 @@ https://github.com/agawlbb/FanControl/actions/runs/46478896551
 Actual Apple Watch Ultra4 (49mm), watchOS27.2 previews passed and were inspected:
 https://github.com/agawlbb/FanControl/actions/runs/46478895154
 FlightSync source `89bd87d` is deployed and verified. No HA deployment is needed.
-App Store Connect highest build is45; build46 is unused. Release0.13.6(46) is
-being prepared for the existing Internal group using the standard xcode-27 runner.
-Apple processing, exact-source checks and temporary signing cleanup are pending;
-this entry does not yet claim publication. No tester audience changes are requested.
+Published and verified in the existing **Internal** TestFlight group as0.13.6(46).
+Apple build `46561dec-db90-4c8f-a3e9-3f7870583dd3` is VALID, not expired,
+IN_BETA_TESTING, with automatic notifications enabled and no non-exempt encryption.
+Tester audience unchanged. Exact signed source:
+`3d1402183db7f3337250c5749e279132bbcd1e17`; tag `v0.13.6-build46`.
+Signed archive/export, production APNs entitlements, upload, Apple processing,
+Internal-group access and temporary signing cleanup passed:
+https://github.com/agawlbb/FanControl/actions/runs/46480991767
+Exact-source159 Swift tests and watch/iPhone SDK typechecks passed after retrying
+only a hosted-runner allocation failure:
+https://github.com/agawlbb/FanControl/actions/runs/46480995053
+Independent App Store Connect reads confirm the same valid, available build/group.
+No local IPA/archive or raw processing report was downloaded. The processing artifact
+and four approved preview PNGs were removed after successful delivery. No further
+deployment/app build is pending. Update both iPhone and watch.
 Paired-device live data, offline restoration, touch/Crown navigation and updates
 while the crew sheet is open remain physical checks.
 

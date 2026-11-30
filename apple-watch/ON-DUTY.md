@@ -16,8 +16,12 @@ Missing estimates/zones never fall back to schedule or device timezone. Old snap
 remain readable and phone/watch/offline transport preserves the optional fields.
 
 FlightSync server source `89bd87d` is deployed and verified; no HA update or new
-credentials. The owner approved the screenshot and authorized the signed iPhone/watch release
-as 0.13.6(46); Apple processing and release verification are pending. Source `59d1953` passed all 159 Swift tests and watch/iPhone SDK typechecks:
+credentials. The owner approved the screenshot and authorized the signed iPhone/watch release.
+0.13.6(46) is now VALID / IN_BETA_TESTING in the existing Internal group, exact
+signed source3d1402183db7f3337250c5749e279132bbcd1e17, tagv0.13.6-build46.
+Release46480991767 and exact-source159 tests/both SDK checks46480995053 passed;
+Apple processing/internal access and signing cleanup verified. See RELEASE.md.
+No deployment or app build remains pending. Source `59d1953` passed all 159 Swift tests and watch/iPhone SDK typechecks:
 https://github.com/agawlbb/FanControl/actions/runs/46478896551
 Unsigned simulator preview succeeded on standard `xcode-27` with Xcode27.2:
 https://github.com/agawlbb/FanControl/actions/runs/46478895154
@@ -29,10 +33,10 @@ Actual Apple Watch Ultra4 (49mm), watchOS27.2 captures were inspected: all six
 active-flight rows fit without clipping, including the long gate case; delayed data
 opens the active flight; completed page/crew omit gate and inbound; active crew puts
 inbound number, IATA pair and status below crew in the existing scroll view.
-Four approval PNGs remain under `build/flight-inbound-59d1953/` (focused, crew,
-completed and completed-crew); remove after owner review/app delivery. The temporary
-ZIP, duplicate delayed/long captures, selection JSON and unsigned workflow artifact
-were removed. No signed app or release was produced.
+The four approval PNGs and `build/flight-inbound-59d1953/` were removed after
+owner approval and successful app release. Temporary ZIP, duplicate delayed/long
+captures, selection JSON and unsigned workflow artifact were already removed.
+No local app archive, IPA, raw processing report or task artifact is retained.
 Paired-device checks remain: actual text sizes, touch/Crown navigation, live update
 while crew is open, offline restoration and real source gate/inbound updates.
 
