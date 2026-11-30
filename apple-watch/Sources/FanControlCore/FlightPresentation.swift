@@ -1,6 +1,35 @@
 import Foundation
 
 public enum FlightPresentation {
+    public static func inbound(_ flight: [String: Any]) -> [String: Any]? {
+        guard flight["completed"] as? Bool != true else { return nil }
+        return flight["inbound"] as? [String: Any]
+    }
+
+    public static func gate(_ flight: [String: Any]) -> String? {
+        guard flight["completed"] as? Bool != true else { return nil }
+        let gate = (flight["departure_gate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "Gate " + (gate.flatMap { $0.isEmpty ? nil : $0 } ?? "—")
+    }
+
+    public static func inboundStatus(_ flight: [String: Any], locale: Locale = .current) -> String? {
+        guard flight["completed"] as? Bool != true else { return nil }
+        let inbound = inbound(flight)
+        switch inbound?["status"] as? String {
+        case "PREDEPARTURE": return "Inbound pre departure"
+        case "TAXI_OUT": return "Inbound taxiing out"
+        case "TAXI_IN": return "Inbound on the ground"
+        case "ARRIVED": return "Inbound arrived"
+        case "CANCELLED": return "Inbound canceled"
+        case "DIVERTED": return "Inbound diverted"
+        case "AIRBORNE":
+            let eta = departureTime(inbound?["estimated_arrival"] as? String,
+                timeZoneIdentifier: flight["departure_timezone"] as? String, locale: locale)
+            return eta == "—" ? "Inbound en route" : "Inbound en route ETA " + eta
+        default: return "Inbound unavailable"
+        }
+    }
+
     // FlightSync's supported airport registry. Never guess by stripping a prefix:
     // Canadian and international ICAO identifiers do not follow the US pattern.
     private static let airportAliases: [String: String] = [

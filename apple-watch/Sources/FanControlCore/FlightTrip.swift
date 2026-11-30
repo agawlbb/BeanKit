@@ -15,6 +15,16 @@ public struct TripFlight: Codable, Sendable, Equatable {
     public let route: String?
     public let delay_minutes: Double?
     public let crew: [FlightCrewMember]?
+    public let departure_gate: String?
+    public let inbound: InboundFlight?
+}
+
+/// Optional enrichment; older snapshots and unknown future phases remain readable.
+public struct InboundFlight: Codable, Sendable, Equatable {
+    public let number: String?
+    public let city_pair: String?
+    public let status: String?
+    public let estimated_arrival: String?
 }
 
 public struct FlightTrip: Codable, Sendable, Equatable {
@@ -32,6 +42,11 @@ public struct FlightTrip: Codable, Sendable, Equatable {
                   FlightPresentation.departure(flight.departure) != nil,
                   FlightPresentation.departure(flight.arrival) != nil else { throw ControlError.invalidResponse }
             guard (flight.crew?.count ?? 0) <= 20 else { throw ControlError.invalidResponse }
+            guard (flight.departure_gate?.count ?? 0) <= 160,
+                  (flight.inbound?.number?.count ?? 0) <= 160,
+                  (flight.inbound?.city_pair?.count ?? 0) <= 160,
+                  (flight.inbound?.status?.count ?? 0) <= 64,
+                  (flight.inbound?.estimated_arrival?.count ?? 0) <= 160 else { throw ControlError.invalidResponse }
             for member in flight.crew ?? [] {
                 guard !member.employee_number.isEmpty, member.employee_number.count <= 160,
                       (member.first_name?.count ?? 0) <= 255,

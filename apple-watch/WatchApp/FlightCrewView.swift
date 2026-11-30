@@ -28,6 +28,15 @@ struct FlightCrewView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
                     }
+                    if let status = FlightPresentation.inboundStatus(flight) {
+                        let inbound = FlightPresentation.inbound(flight)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(inbound?["number"] as? String ?? "—").font(.headline)
+                            Text(FlightPresentation.airportPair(inbound?["city_pair"] as? String)).font(.body)
+                            Text(status).font(.caption)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

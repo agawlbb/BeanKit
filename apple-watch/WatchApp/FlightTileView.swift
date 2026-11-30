@@ -95,7 +95,7 @@ struct FlightTileView: View {
     private func flightInfo(_ flight: [String: Any]) -> some View {
         let departure = FlightPresentation.departure(flight["departure"] as? String)
         let completed = flight["completed"] as? Bool == true
-        return VStack(spacing: 0) {
+        return VStack(spacing: 4) {
             Text(flight["number"] as? String ?? "—").font(.headline)
             Text(FlightPresentation.airportPair(flight["city_pair"] as? String)).font(.title2.bold())
             if completed {
@@ -105,20 +105,30 @@ struct FlightTileView: View {
                         timeZoneIdentifier: flight["departure_timezone"] as? String)).font(.title3)
                 }
                 Text("Completed").font(.caption)
-            } else if let departure {
-                VStack(spacing: 2) {
-                    Text("Departure").font(.caption)
+            } else {
+                HStack {
+                    Text("Departure")
+                    Spacer(minLength: 4)
                     Text(FlightPresentation.departureTime(flight["departure"] as? String,
-                        timeZoneIdentifier: flight["departure_timezone"] as? String)).font(.title3)
-                }
-                VStack(spacing: 2) {
-                    Text("Time to go").font(.caption)
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(FlightPresentation.timeToGo(departure: departure, now: context.date)).font(.title2.monospacedDigit())
+                        timeZoneIdentifier: flight["departure_timezone"] as? String)).monospacedDigit()
+                }.font(.body)
+                HStack {
+                    Text("Time to go")
+                    Spacer(minLength: 4)
+                    if let departure {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(FlightPresentation.timeToGo(departure: departure, now: context.date)).monospacedDigit()
+                        }
+                    } else {
+                        Text("—")
                     }
-                }
+                }.font(.body)
+                Text(FlightPresentation.gate(flight) ?? "").font(.body)
+                Text(FlightPresentation.inboundStatus(flight) ?? "").font(.caption)
             }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 }
 

@@ -50,7 +50,7 @@ trap cleanup_simulator EXIT
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" build/Build/Products/Debug-watchsimulator/FanControlWatch.app
 if [[ "${FLIGHT_PREVIEW_ONLY:-false}" == true ]]; then
-    for mode in focused completed delayed; do
+    for mode in focused completed delayed crew completed-crew long; do
         if [[ "$mode" == focused ]]; then
             xcrun simctl launch "$udid" dev.fancontrol.watch.watchkitapp --preview-flight
         else

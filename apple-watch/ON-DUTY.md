@@ -1,3 +1,27 @@
+# Gate and inbound flight display — November 30, 2026
+
+Active flight pages show six compact rows: flight number, airport pair, departure
+label/time, time-to-go label/countdown, departure gate and inbound status. Completed
+pages retain arrival/Completed and omit gate and inbound details. Crew sheets append
+inbound number, IATA pair and status below all crew only for noncompleted flights;
+live completion updates hide that section. Flight navigation and refresh are unchanged.
+
+The additive FlightSync version-1 fields are `departure_gate` and `inbound` containing
+optional `number`, `city_pair`, `status` and `estimated_arrival`. Inbound phases are
+PREDEPARTURE, TAXI_OUT, AIRBORNE, TAXI_IN, ARRIVED, CANCELLED and DIVERTED; unknown
+or missing phases display Inbound unavailable. On the ground means landed/taxiing
+in, while arrived means at the gate. Airborne ETA uses estimated gate arrival,
+falling back to estimated landing, in the displayed departure airport timezone.
+Missing estimates/zones never fall back to schedule or device timezone. Old snapshots
+remain readable and phone/watch/offline transport preserves the optional fields.
+
+Requires coordinated FlightSync server deployment and a new iPhone/watch app build;
+no HA update or new credentials. Neither production deployment nor a TestFlight
+release is authorized by the simulator-preview request. Synthetic Ultra 4 previews
+cover active/completed pages, late data, crew, completed crew and long gate text.
+Paired-device checks remain: actual text sizes, touch/Crown navigation, live update
+while crew is open, offline restoration and real source gate/inbound updates.
+
 ## Exclusive flight swipe/tap and Close-only crew — November 24, 2026
 
 Source `698a6cf644a31416ed711602c02523b23407cd45` is prepared and

@@ -2,6 +2,48 @@ import XCTest
 @testable import FanControlCore
 
 final class FlightTripTests: XCTestCase {
+    func testGateAndInboundSurvivePhoneWatchOfflineRoundTripAndCompletedHidesBoth() throws {
+        let original = try trip(flights: #"""
+        [{"number":"AA1","city_pair":"BOS → CLT","departure":"2026-11-24T15:00:00Z",
+          "arrival":"2026-11-24T17:00:00Z","departure_timezone":"America/New_York","departure_gate":"B12",
+          "inbound":{"number":"AA4321","city_pair":"KDFW → KBOS","status":"AIRBORNE","estimated_arrival":"2026-11-24T14:05:00Z"}}]
+        """#)
+        let cached = try JSONDecoder().decode(PhoneFlightSnapshot.self, from: JSONEncoder().encode(
+            PhoneFlightSnapshot(watchID: "synthetic", trip: original, generation: 1)))
+        XCTAssertEqual(cached.trip, original)
+        var row = try XCTUnwrap((cached.trip?.state()["flights"] as? [[String: Any]])?.first)
+        XCTAssertEqual(FlightPresentation.gate(row), "Gate B12")
+        XCTAssertEqual(FlightPresentation.inbound(row)?["number"] as? String, "AA4321")
+        XCTAssertEqual(FlightPresentation.airportPair(FlightPresentation.inbound(row)?["city_pair"] as? String), "DFW → BOS")
+        XCTAssertEqual(FlightPresentation.inboundStatus(row, locale: Locale(identifier: "en_US_POSIX")), "Inbound en route ETA 9:05 AM")
+        // A live update to completed must hide the same captured flight's details.
+        row["completed"] = true
+        XCTAssertNil(FlightPresentation.gate(row))
+        XCTAssertNil(FlightPresentation.inbound(row))
+        XCTAssertNil(FlightPresentation.inboundStatus(row))
+        XCTAssertEqual(row["number"] as? String, "AA1")
+        XCTAssertNil(try trip().flights[0].departure_gate)
+        XCTAssertNil(try trip().flights[0].inbound)
+    }
+
+    func testInboundPhasesAndUnavailableEstimatesNeverInventInformation() {
+        let labels = ["PREDEPARTURE": "Inbound pre departure", "TAXI_OUT": "Inbound taxiing out",
+                      "AIRBORNE": "Inbound en route", "TAXI_IN": "Inbound on the ground",
+                      "ARRIVED": "Inbound arrived", "CANCELLED": "Inbound canceled",
+                      "DIVERTED": "Inbound diverted", "UNKNOWN": "Inbound unavailable",
+                      "FUTURE_STATUS": "Inbound unavailable"]
+        for (phase, label) in labels {
+            XCTAssertEqual(FlightPresentation.inboundStatus(["inbound": ["status": phase]]), label)
+        }
+        XCTAssertEqual(FlightPresentation.inboundStatus([:]), "Inbound unavailable")
+        XCTAssertEqual(FlightPresentation.gate([:]), "Gate —")
+        XCTAssertEqual(FlightPresentation.gate(["departure_gate": "  "]), "Gate —")
+        let airborne = ["status": "AIRBORNE", "estimated_arrival": "2026-11-24T14:05:00Z"]
+        XCTAssertEqual(FlightPresentation.inboundStatus(["inbound": airborne]), "Inbound en route")
+        XCTAssertEqual(FlightPresentation.inboundStatus(["inbound": ["status": "AIRBORNE", "estimated_arrival": "invalid"],
+            "departure_timezone": "America/New_York"]), "Inbound en route")
+    }
+
     private func date(_ value: String) throws -> Date {
         try XCTUnwrap(FlightPresentation.departure(value))
     }
