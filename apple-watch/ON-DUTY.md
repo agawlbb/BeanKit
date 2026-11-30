@@ -15,10 +15,24 @@ falling back to estimated landing, in the displayed departure airport timezone.
 Missing estimates/zones never fall back to schedule or device timezone. Old snapshots
 remain readable and phone/watch/offline transport preserves the optional fields.
 
-Requires coordinated FlightSync server deployment and a new iPhone/watch app build;
-no HA update or new credentials. Neither production deployment nor a TestFlight
-release is authorized by the simulator-preview request. Synthetic Ultra 4 previews
-cover active/completed pages, late data, crew, completed crew and long gate text.
+FlightSync server source `89bd87d` is deployed and verified; no HA update or new
+credentials. Signed iPhone/watch release remains ON HOLD pending owner screenshot
+approval. Source `59d1953` passed all 159 Swift tests and watch/iPhone SDK typechecks:
+https://github.com/agawlbb/FanControl/actions/runs/46478896551
+Unsigned simulator preview succeeded on standard `xcode-27` with Xcode27.2:
+https://github.com/agawlbb/FanControl/actions/runs/46478895154
+The initial executed run exposed a narrow-nonbreaking-space mismatch in the ETA
+assertion; the test now tolerates Foundation's day-period spacing without changing
+application formatting. Earlier attempts failed runner acquisition before any code ran.
+
+Actual Apple Watch Ultra4 (49mm), watchOS27.2 captures were inspected: all six
+active-flight rows fit without clipping, including the long gate case; delayed data
+opens the active flight; completed page/crew omit gate and inbound; active crew puts
+inbound number, IATA pair and status below crew in the existing scroll view.
+Four approval PNGs remain under `build/flight-inbound-59d1953/` (focused, crew,
+completed and completed-crew); remove after owner review/app delivery. The temporary
+ZIP, duplicate delayed/long captures, selection JSON and unsigned workflow artifact
+were removed. No signed app or release was produced.
 Paired-device checks remain: actual text sizes, touch/Crown navigation, live update
 while crew is open, offline restoration and real source gate/inbound updates.
 
