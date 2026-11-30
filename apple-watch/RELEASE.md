@@ -1,3 +1,25 @@
+# Flight gate and inbound status — 0.13.6 (46), November 30, 2026
+
+The owner approved the Ultra 4 screenshot and explicitly requested app release.
+Active flight pages show flight number, IATA route, single-line departure and
+countdown rows, gate and inbound status on one screen. Tapping opens crew with
+inbound flight number, route and status below all crew in the existing scroll
+view. Completed flights omit gate/inbound on both surfaces. ETA uses the departure
+airport timezone; missing estimates and unknown phases never invent information.
+Old snapshots remain readable and the optional fields survive offline transfer.
+
+Feature source `59d1953` passed all 159 Swift tests and watch/iPhone SDK typechecks:
+https://github.com/agawlbb/FanControl/actions/runs/46478896551
+Actual Apple Watch Ultra4 (49mm), watchOS27.2 previews passed and were inspected:
+https://github.com/agawlbb/FanControl/actions/runs/46478895154
+FlightSync source `89bd87d` is deployed and verified. No HA deployment is needed.
+App Store Connect highest build is45; build46 is unused. Release0.13.6(46) is
+being prepared for the existing Internal group using the standard xcode-27 runner.
+Apple processing, exact-source checks and temporary signing cleanup are pending;
+this entry does not yet claim publication. No tester audience changes are requested.
+Paired-device live data, offline restoration, touch/Crown navigation and updates
+while the crew sheet is open remain physical checks.
+
 # Exclusive flight gestures and Close-only crew — 0.13.5 (45), November 24, 2026
 
 The owner explicitly requested release after the gesture fix. Flight pages use

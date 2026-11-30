@@ -16,8 +16,8 @@ Missing estimates/zones never fall back to schedule or device timezone. Old snap
 remain readable and phone/watch/offline transport preserves the optional fields.
 
 FlightSync server source `89bd87d` is deployed and verified; no HA update or new
-credentials. Signed iPhone/watch release remains ON HOLD pending owner screenshot
-approval. Source `59d1953` passed all 159 Swift tests and watch/iPhone SDK typechecks:
+credentials. The owner approved the screenshot and authorized the signed iPhone/watch release
+as 0.13.6(46); Apple processing and release verification are pending. Source `59d1953` passed all 159 Swift tests and watch/iPhone SDK typechecks:
 https://github.com/agawlbb/FanControl/actions/runs/46478896551
 Unsigned simulator preview succeeded on standard `xcode-27` with Xcode27.2:
 https://github.com/agawlbb/FanControl/actions/runs/46478895154
