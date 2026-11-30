@@ -15,7 +15,9 @@ final class FlightTripTests: XCTestCase {
         XCTAssertEqual(FlightPresentation.gate(row), "Gate B12")
         XCTAssertEqual(FlightPresentation.inbound(row)?["number"] as? String, "AA4321")
         XCTAssertEqual(FlightPresentation.airportPair(FlightPresentation.inbound(row)?["city_pair"] as? String), "DFW → BOS")
-        XCTAssertEqual(FlightPresentation.inboundStatus(row, locale: Locale(identifier: "en_US_POSIX")), "Inbound en route ETA 9:05 AM")
+        // Foundation may use a narrow nonbreaking space before the day period.
+        let status = FlightPresentation.inboundStatus(row, locale: Locale(identifier: "en_US_POSIX"))
+        XCTAssertEqual(status?.replacingOccurrences(of: "\u{202F}", with: " "), "Inbound en route ETA 9:05 AM")
         // A live update to completed must hide the same captured flight's details.
         row["completed"] = true
         XCTAssertNil(FlightPresentation.gate(row))
