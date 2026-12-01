@@ -9,7 +9,7 @@ settings:
     SWIFT_VERSION: '5.9'
     DEVELOPMENT_TEAM: FKR675M7PM
     MARKETING_VERSION: '0.14.1'
-    CURRENT_PROJECT_VERSION: '49'
+    CURRENT_PROJECT_VERSION: '50'
 packages:
   BeanKitCore:
     path: .

@@ -20,9 +20,9 @@ regression fixtures remain under `tests/fixtures/legacy_ha`; the server image
 contains only `server/`. The retired relay is not used.
 
 **Migration status:** the Tier 4 server is deployed. The owner authorized the
-ten-year HA token, app release and coordinated cutover. HA authentication awaits
-private token installation because the connected tool refuses credential creation;
-the app release is underway. The running HA integration remains active until
+ten-year HA token, app release and coordinated cutover. HA authentication and state
+synchronization are verified using the privately supplied token. Version 0.14.1
+(50) is available in Internal TestFlight. The running HA integration remains active until
 pairing and service routing are migrated. One-time phone/
 watch re-pairing is required. Existing Apple bundle identifiers and APNs topics
 are retained. FlightSync enables its BeanKit publisher through private runtime

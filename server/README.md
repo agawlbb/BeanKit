@@ -26,15 +26,17 @@ The source Compose example is resource-aligned; production uses the existing pro
 network and does not publish an application port. The collector identifies BeanKit
 as Tier 4, and all 35 prior study segments were preserved with a new arrival phase.
 
-**Remaining dependency:** the owner authorized a dedicated ten-year HA token and
-the coordinated deployment/app release. The HA connector refuses token creation
-by fixed policy; the owner must create it in Profile > Security and install it
-privately in `/etc/beankit/ha-token` (root:10001, mode 0640). No token was created.
-The connector is deliberately inactive and public health reports
-`ha_connected: false`, avoiding invalid HA logins. Existing HA/FlightSync senders
-and all other workload budgets remain unchanged. The authorized app release is
-underway; one-time re-pairing and coordinated FlightSync/legacy-HA cutover remain
-pending actual HA authentication and approved watch identities.
+**HA activated at 22:10:09 UTC:** the owner supplied the dedicated token through
+the private exchange after the connected tool refused credential creation. It is
+installed in `/etc/beankit/ha-token` (root:10001, mode 0640), expires November 28,
+2036, and authenticated native WebSocket/state synchronization succeeded. Only
+BeanKit restarted; health reports `ha_connected: true`. A new HA-activation study
+boundary preserves all earlier measurements. APNs signing is enabled; no live
+notification or physical command was sent. Existing HA/FlightSync senders and
+other workload budgets remain unchanged. Version 0.14.1 (50) is released to the
+existing Internal TestFlight group, with all 163 Swift tests and signing checks passing;
+owner phone setup, one-time watch pairing and coordinated FlightSync/legacy-HA
+cutover remain pending approved watch identities.
 
 ## Runtime
 

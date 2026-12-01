@@ -1,3 +1,37 @@
+# Standalone BeanKit backend — 0.14.1 (50), December 1, 2026
+
+Published and independently verified in the existing **Internal** TestFlight group
+as **0.14.1 (50)**. Apple build `00324dfb-7c1e-4c51-b8be-264d039aa73e` is VALID,
+not expired, IN_BETA_TESTING, with automatic notifications enabled and no non-exempt
+encryption. Existing audience unchanged. Exact signed source:
+`aaa11c58fb77562e094f8a3242d7f0fbfc0bbfbf`; tag `v0.14.1-build50`.
+
+The phone/watch now use the standalone BeanKit HTTPS API for durable commands,
+configuration, FlightSync data and notifications. Gray/teal receipt behavior,
+command deadlines and independent watch failures remain. Phone settings own
+setup, watch approval and panel administration. Direct HA/FlightSync app endpoints
+are replaced. One-time re-pairing is required; this is not an in-place pairing upgrade.
+
+All 163 Swift tests, signed iPhone/watch archive/export, production APNs
+entitlements, upload, Apple processing, Internal access and signing cleanup passed
+on standard `xcode-27`:
+https://github.com/agawlbb/BeanKit/actions/runs/46754865362
+Prior exact-application-source SDK typechecks passed in run 46723974816.
+The server is healthy with authenticated native HA WebSocket/state synchronization;
+the owner-supplied dedicated token expires November 28, 2036. Tier 4 limits and
+HA activation study boundary are recorded in vps_admin RUNBOOK.md.
+
+Update both apps, perform owner setup, approve the watch and configure panels.
+FlightSync publisher activation and three HA automation migrations need the approved
+new watch identity. The old HA integration remains active until those dependencies
+are migrated and its accepted work drained. No physical command or test notification
+was sent. Installed-device command feedback, wrist-down/recovery, APNs routing,
+flight refresh and playback checks remain; no device receipt is claimed.
+
+The disposable processing artifact was removed after independent Apple verification;
+artifact count is zero. No local IPA/archive/processing report was downloaded.
+No further app build is needed for this release; coordinated server cutover remains.
+
 # iPhone function pages — 0.14.1 (49), December 1, 2026
 
 The owner explicitly requested app release. The iPhone now has swipeable Messages,

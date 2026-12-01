@@ -4,19 +4,18 @@
 commands, configuration, flights and notifications. Phone settings provide server
 setup, watch approval, panel editing and revocation. Gray/teal command receipt
 behavior is retained. The watch can refresh flights directly without the phone.
-The custom HA integration is retired from deployable source. A coordinated server
-deployment and app release, plus one-time re-pairing, are required; these steps have
-not been performed. See [setup, APIs and cutover](../server/README.md).
+The custom HA integration is retired from deployable source. The server and native
+HA connection are deployed, and the apps are released. One-time owner setup/watch
+pairing and coordinated FlightSync/legacy-HA cutover remain. See
+[setup, APIs and cutover](../server/README.md).
 
 The release records below describe previously installed versions.
 
-**Current TestFlight release:** 0.14.1 (49), iOS 17+ and watchOS 10+.
-The iPhone pairs directly with FlightSync using a server secret. The flight tile
-shows the remaining trip and flight numbers, opening on the next flight at
-40 minutes after the latest departure estimate while retaining skipped flights
-above. FlightSync is deployed with direct phone pairing and push hints;
-existing HA controls remain compatible. See [release evidence](RELEASE.md) and
-[flight pairing and delivery](ON-DUTY.md).
+**Current TestFlight release:** 0.14.1 (50), iOS 17+ and watchOS 10+.
+Both apps use BeanKit exclusively. Connect the owner phone in settings, approve
+the watch, configure its panels and link the phone to that watch. FlightSync
+delivery needs the approved new watch ID before publisher activation. Existing
+flight/crew views are retained. See [release evidence](RELEASE.md).
 
 Active watch commands now submit immediately through foreground HTTPS, with one
 bounded background continuation when needed. See [release evidence](RELEASE.md).
