@@ -7,10 +7,15 @@ services:
     volumes:
       - /etc/beankit:/private
     read_only: true
-    mem_limit: 256m
-    memswap_limit: 256m
-    cpus: 1
+    # Provisional BeanKit allowance: measured ~114 MiB, with >50% headroom.
+    # Production deployment is maintained in vps_admin/infrastructure/apps/beankit.
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpu_shares: 1024
+    cgroup_parent: system.slice
     pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
     cap_drop:

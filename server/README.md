@@ -5,6 +5,34 @@ WebSocket connection, owns accepted commands, and sends notifications directly t
 Apple. FlightSync publishes data to BeanKit; neither app connects to FlightSync.
 There is no custom HA integration in the deployable source tree.
 
+## VPS rollout — December 1, 2026
+
+The server is deployed at `https://beankit.coffeybean.com` as container `BeanKit`,
+using application source `c5739dd` and image `beankit:vm-c5739dd` (manifest
+`sha256:e7de350d52e7a468eae2d35389a24403a4b83464ff1f0acdcd296c2d5559f073`).
+HTTPS/process health and unauthenticated API rejection are verified. The APNs key
+is held privately on the server and validates, but no notification was sent.
+
+Tier 4 uses 1024 CPU shares in `system.slice`, without quota/affinity restrictions.
+The provisional 192 MiB/no-swap limit comes from a 113.6 MiB observed VM maximum,
+with at least 50% headroom rounded up to 64 MiB. The same synthetic workload passed
+again under 192 MiB: 32 watches, 1,024 HA entities, 128 concurrent commands, flight/
+message data, encrypted reads, events and reconnects. PIDs are bounded to 64 and
+temporary storage to 16 MiB. This is not a finalized Tier 4 allowance.
+
+Canonical production Compose, routing, monitoring and measured evidence live in
+`agawlbb/vps_admin`: `infrastructure/apps/beankit/compose.yaml` and `RUNBOOK.md`.
+The source Compose example is resource-aligned; production uses the existing proxy
+network and does not publish an application port. The collector identifies BeanKit
+as Tier 4, and all 35 prior study segments were preserved with a new arrival phase.
+
+**Remaining dependency:** HA authentication awaits explicit approval to create a
+dedicated 365-day token using the connected HA administrator account. No token was
+created. The connector is deliberately inactive and public health reports
+`ha_connected: false`, avoiding invalid HA logins. Existing HA/FlightSync senders
+and all other workload budgets remain unchanged. The app build/release, one-time
+re-pairing and coordinated FlightSync/legacy-HA cutover remain pending.
+
 ## Runtime
 
 Run one Python 3.13 process with `server/requirements.txt`, or use the supplied
@@ -108,7 +136,8 @@ offline. Delivery queues are operational state, not a new message-history API.
 
 ## Coordinated migration
 
-This source migration is not deployed. The new service API and updated iPhone/watch
+The server component is deployed; the coordinated migration remains pending.
+The new service API and updated iPhone/watch
 apps must be installed together. Existing Apple identifiers/topics remain, but a
 one-time re-pair is required. Old apps do not speak this server API.
 
@@ -144,7 +173,7 @@ and watch notification permissions/routing, flight refresh/offline restoration,
 and user-authorized physical outcomes. Automated tests do not establish device
 receipt or physical completion.
 
-## Source verification — December 1, 2026
+## Initial source verification — December 1, 2026
 
 BeanKit source `4bda9de` is committed and pushed. The complete Python suite passed
 376 tests before the final expiry/capacity corrections; the affected API/APNs
@@ -156,7 +185,7 @@ FlightSync source `b97ba2e` is committed and pushed; all 63 publisher, push and
 progress tests passed, including three subtests, with Python compilation and diff
 checks. Only synthetic targets/credentials and a local test WebSocket were used.
 
-No service image, app archive, deployment, live notification, or physical command
-was produced. Test scratch and newly generated compiler caches were removed;
+That source-only task produced no image, app archive, deployment, live notification,
+or physical command. Test scratch and newly generated compiler caches were removed;
 installed dependencies and permanent credentials were preserved. Deployment and
 the coordinated app build/release remain pending explicit authorization.
