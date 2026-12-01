@@ -35,7 +35,7 @@ Rename validation: source `040de25` passed all 332 integration/relay tests, Pyth
 compilation, PHP syntax and real HA load/pairing/options/storage/reload checks in
 [run 46703501289](https://github.com/agawlbb/BeanKit/actions/runs/46703501289).
 The HA runtime check verifies legacy default-title migration, custom-title retention,
-existing panel configuration and durable-operation restoration. Apple core tests and
-iPhone/watch SDK typechecks for unchanged Apple source `e548189` are queued in
-[run 46703097059](https://github.com/agawlbb/BeanKit/actions/runs/46703097059);
-no app build or release was dispatched.
+existing panel configuration and durable-operation restoration. Release source `52b05b7` passed all 159 Swift tests and iPhone/watch SDK
+typechecks in [run 46704847980](https://github.com/agawlbb/BeanKit/actions/runs/46704847980).
+HA 0.14.1 is deployed and verified; see [deployment details](DEPLOYMENT-DIRECT-APNS.md).
+Apple 0.14.0 (48) release is tracked in [Apple release notes](apple-watch/RELEASE.md).

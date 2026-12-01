@@ -1,3 +1,29 @@
+# BeanKit branding deployment — December 1, 2026
+
+The owner explicitly requested deployment and app release. HA integration **0.14.1**,
+source `52b05b7cf631dba337dd02b2c14aa3d526a038a9`, is installed and loaded as
+**BeanKit** in the existing `fan_control` entry. All 25 source/brand files matched
+the pinned release hashes before and after the configuration-checked Core restart.
+One paired watch remains; owner/credential, companion, approved devices, panel
+roles, active selection, preferences and push-settings fingerprints are unchanged.
+The APNs signing key is unchanged. No integration errors were reported in the
+post-restart system log. No physical command or notification test was sent.
+
+Installation used the existing File editor API through the HA plugin. A source-only
+rollback copy at `/homeassistant/.beankit-release-52b05b7` was bounded below 8 MiB
+on verified ext4 storage and removed after live source/pairing/load verification.
+No private HA state or key was copied. Routine source rollback uses Git; preserve
+current runtime/pairing/operation state when restoring an earlier source version.
+
+The technical domain, services, storage, API paths, device IDs, APNs topics and
+existing installed-client compatibility remain unchanged. Local integration brand
+icons use HA's supported brand directory. Update the Apple apps separately to
+receive BeanKit names/icons; paired-device rendering and delivery remain manual
+checks. Integration regression evidence: 332 tests and real HA runtime checks in
+https://github.com/agawlbb/BeanKit/actions/runs/46703501289 .
+
+---
+
 # Direct APNs deployment — November 6, 2026
 
 HA integration **0.13.1**, source
