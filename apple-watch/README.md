@@ -13,10 +13,13 @@ FlightSync/legacy-HA cutover remains. See
 
 The release records below describe previously installed versions.
 
-**Current TestFlight release:** 0.14.1 (50), iOS 17+ and watchOS 10+.
-Both apps use BeanKit exclusively. Connect the owner phone in settings, approve
-the watch, configure its panels and link the phone to that watch. FlightSync
-delivery needs the approved new watch ID before publisher activation. Existing
+**Current TestFlight release:** 0.14.2 (51), iOS 17+ and watchOS 10+.
+Both apps use BeanKit exclusively. The configured phone automatically supplies
+the server to its OS-connected watch and links back after enrollment. Existing
+panels, preferences and downloaded music are retained. Open both updated apps;
+no watch URL entry or manual forget is needed. New installations set up the server
+on the phone and configure panels in phone settings. FlightSync delivery needs
+the resulting approved watch ID before publisher activation. Existing
 flight/crew views are retained. See [release evidence](RELEASE.md).
 
 Active watch commands now submit immediately through foreground HTTPS, with one

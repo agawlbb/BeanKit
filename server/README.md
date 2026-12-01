@@ -34,11 +34,11 @@ installed in `/etc/beankit/ha-token` (root:10001, mode 0640), expires November 2
 BeanKit restarted; health reports `ha_connected: true`. A new HA-activation study
 boundary preserves all earlier measurements. APNs signing is enabled; no live
 notification or physical command was sent. Existing HA/FlightSync senders and
-other workload budgets remain unchanged. Version 0.14.1 (50) is released to the
-existing Internal TestFlight group, with all 163 Swift tests and signing checks passing;
+other workload budgets remain unchanged. Version 0.14.2 (51) is released to the
+existing Internal TestFlight group, with all 167 Swift tests and signing checks passing.
 The owner phone setup is complete. The phone-led watch provisioning update is
 deployed from `5dc8521` as `beankit:vm-5dc8521`, with HA connected and the same
-Tier 4 limits. The signed 0.14.2 (51) app release is underway. Updating/opening
+Tier 4 limits. The signed 0.14.2 (51) app release is verified. Updating/opening
 both apps transfers the existing phone server setup to its OS-connected watch;
 watch URL entry, code comparison and forgetting downloaded music are unnecessary.
 FlightSync/legacy-HA cutover still needs the resulting approved watch identity.

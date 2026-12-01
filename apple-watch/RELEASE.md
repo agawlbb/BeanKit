@@ -1,3 +1,51 @@
+# Phone-led watch connection — 0.14.2 (51), December 1, 2026
+
+Finished and verified: server deployed and apps published to the existing
+**Internal** TestFlight group as **0.14.2 (51)**. Apple build
+`5b7034f4-4521-4773-9c2d-31bc6cabcd7a` is VALID, not expired, IN_BETA_TESTING,
+with automatic notifications enabled and no non-exempt encryption. Existing
+tester audience unchanged. Exact signed source:
+`5dc8521cd0c0b475550940ab3102c2c7c910e07a`; tag `v0.14.2-build51`.
+
+The phone now supplies its saved BeanKit server to the OS-connected watch and
+approves its watch-owned RSA pairing automatically. The watch keeps the private
+key; the owner credential stays on the phone, and the watch command credential
+is never sent to the phone. Existing watch ID, panels/roles, selected configuration
+and preferences are validated/imported. Scoped local music storage is retained
+without deleting downloads or resetting playback. Duplicate/lost responses and
+new temporary sessions reuse durable enrollment, preserving later edits and
+revocation. Recent command execution and alert grace finish before credentials
+change; no old physical intent is replayed on the new server. Sleeping devices
+resume through the saved phone context on activation or the next exchange.
+The Tiles screen identifies a pending watch connection instead of calling it a
+server outage. Existing phone setup is reused; no re-entry or forget is required.
+
+All 381 Python tests and compilation passed. All 167 Swift tests and both watch/
+iPhone SDK typechecks passed on standard `xcode-27`:
+https://github.com/agawlbb/BeanKit/actions/runs/46760708072
+Signed iPhone/watch archive/export, production APNs entitlements, upload, Apple
+processing, Internal-group access and temporary signing cleanup passed:
+https://github.com/agawlbb/BeanKit/actions/runs/46761349107
+
+Server `beankit:vm-5dc8521` is healthy with HA connected. The exact image passed an
+isolated enrollment/authentication/deduplication check with no network, under the
+unchanged 192 MiB/no-swap limit. Tier 4 budgets and HA credentials are unchanged;
+only BeanKit restarted. Infrastructure evidence is in vps_admin RUNBOOK.md.
+
+Update both apps and open BeanKit on the phone and connected watch. Do not forget
+the watch connection. Real-device background handoff, interrupted/restarted setup,
+retained playback/downloads, gray/teal behavior and APNs delivery remain device
+checks; automated checks do not prove device receipt or physical completion.
+No physical command or live notification test was sent. FlightSync/automation
+cutover and legacy HA retirement still need the installed watch to enroll.
+
+VM/VPS staging/backing files, VM test image and superseded VPS image removed;
+builder stopped and original shared cache preserved. Task pytest/bytecode scratch
+removed. Disposable processing artifact 15549440236 deleted after independent
+Apple verification; run artifact count zero. No local IPA/archive/report retained.
+No further app build or deployment is needed for this change; older coordinated
+service cutover remains pending watch installation/enrollment.
+
 # Standalone BeanKit backend — 0.14.1 (50), December 1, 2026
 
 Published and independently verified in the existing **Internal** TestFlight group

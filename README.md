@@ -21,8 +21,8 @@ contains only `server/`. The retired relay is not used.
 
 **Migration status:** the Tier 4 server is deployed. The owner authorized the
 ten-year HA token, app release and coordinated cutover. HA authentication and state
-synchronization are verified using the privately supplied token. Version 0.14.1
-(50) is available in Internal TestFlight. The running HA integration remains active until
+synchronization are verified using the privately supplied token. Version 0.14.2
+(51) is available in Internal TestFlight. The running HA integration remains active until
 pairing and service routing are migrated. The deployed phone-led provisioning API
 lets the updated phone transfer setup to its connected watch while retaining
 panels and downloaded music. Existing Apple bundle identifiers and APNs topics
