@@ -7,8 +7,19 @@ their existing precedence. No server deployment is needed.
 
 Feature source `509ce77` passed core tests and watch/iPhone SDK typechecks:
 https://github.com/agawlbb/FanControl/actions/runs/46640528496
-App Store Connect's latest uploaded build is 46. Release 0.13.7 (47) is being
-prepared for the existing Internal TestFlight group. Paired-watch playback,
+Published and independently verified in the existing **Internal** TestFlight
+group as 0.13.7 (47). Apple build `68c8b951-8ff4-4dbf-a5c6-7fba2e809176`
+is VALID, not expired, IN_BETA_TESTING, with automatic notifications enabled
+and no non-exempt encryption. Tester audience unchanged. Exact signed source:
+`84c1bbae382b9064926c18b010d7a6251c2a76e9`; tag `v0.13.7-build47`.
+All 159 Swift tests and watch/iPhone SDK typechecks passed for that source:
+https://github.com/agawlbb/FanControl/actions/runs/46640957156
+Signed archive/export, production APNs entitlements, upload, Apple processing,
+Internal-group access and temporary signing cleanup passed:
+https://github.com/agawlbb/FanControl/actions/runs/46640955901
+The disposable processing artifact was removed after verification. No local
+IPA/archive or processing report was downloaded. No deployment/app build remains
+pending. Update both iPhone and watch. Paired-watch playback,
 wrist-down/foreground restoration and subsequent manual swipes remain physical
 checks; automated checks do not establish device playback or rendering.
 
