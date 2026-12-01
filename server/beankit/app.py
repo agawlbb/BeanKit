@@ -442,10 +442,11 @@ def create_app(config, ha=None):
                         panels = [validate_panel(p) for p in source.get("panels", [])]
                         if len(entity_ids) + len(panels) > 16 or len({p["id"] for p in panels}) != len(panels):
                             raise ValueError("Invalid configuration")
-                        approved = set(entity_ids)
-                        approved.update(v for p in panels for k, v in p.items() if k.endswith("_entity") and v)
-                        if not backend.ha.ready or any(e not in backend.ha._states for e in approved):
-                            raise ValueError("HA entity unavailable")
+                        # Enrollment imports already captured, typed roles. A
+                        # removed entity or reconnect must not block the entire
+                        # watch. New configuration edits still require catalog
+                        # membership; commands keep their existing readiness,
+                        # permission and fresh-evidence checks.
                         selected = source.get("active", "")
                         candidates = entity_ids + ["panel." + p["id"] for p in panels]
                         if selected not in candidates and (selected or candidates):
@@ -455,7 +456,7 @@ def create_app(config, ha=None):
                                  "secret": secrets.token_hex(32), "revision": 1,
                                  "entity": selected if not selected.startswith("panel.") else "",
                                  "active_panel": selected[6:] if selected.startswith("panel.") else "",
-                                 "devices": [{"entity": e, "title": str(backend.ha._states[e].attributes.get("friendly_name", e))[:80]} for e in entity_ids],
+                                 "devices": [{"entity": e, "title": str(backend.ha._states[e].attributes.get("friendly_name", e) if e in backend.ha._states else e)[:80]} for e in entity_ids],
                                  "panels": panels}
                         settings = source.get("settings")
                         if settings is not None:

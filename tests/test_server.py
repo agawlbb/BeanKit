@@ -261,7 +261,7 @@ async def test_phone_pair_lost_response_and_restarted_session_preserve_newer_edi
 @pytest.mark.asyncio
 async def test_phone_pair_rejects_invalid_roles_collision_and_expiry(service):
     backend, client, owner = service
-    for overrides in [{'entities': ['lock.front']}, {'entities': ['fan.missing']}, {'active': 'fan.other'},
+    for overrides in [{'entities': ['lock.front']}, {'active': 'fan.other'},
                       {'panels': [{'type': 'fan', 'fan_entity': 'switch.example'}]},
                       {'settings': {'order': ['fan.other'], 'headset': 'Headset'}}]:
         _, _, request = phone_pair_request(backend, **overrides)
@@ -287,3 +287,42 @@ async def test_phone_pair_persistence_failure_has_no_credential_or_approval(serv
     assert backend.runtime['manager'].poll(created['device_token']) == {'status': 'pending'}
     backend.persist_acceptance = original
     assert (await client.post('/v1/owner/pair_phone', json=request, headers=owner)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_phone_enrollment_diagnostics_do_not_log_private_values(service, caplog):
+    import logging
+    backend, client, owner = service
+    _, _, request = phone_pair_request(backend)
+    backend.persist_acceptance = AsyncMock(side_effect=ValueError('synthetic-private-credential-and-url'))
+    with caplog.at_level(logging.WARNING):
+        result = await client.post('/v1/owner/pair_phone', json=request, headers=owner)
+    assert result.status_code == 400
+    assert 'Phone enrollment rejected: panel_or_envelope_invalid' in caplog.text
+    for private in ['synthetic-private-credential-and-url', owner['Authorization'], request['code'], request['installation_id'], request['fingerprint']]:
+        assert private not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_phone_migration_keeps_missing_legacy_roles_without_dispatch(service):
+    backend, client, owner = service
+    backend.ha.ready = False
+    panel = {'type': 'work_morning', 'id': 'morning', 'name': 'Work Morning',
+             'battery_entity': 'sensor.removed_battery', 'climate_entity': 'climate.removed_car',
+             'script_entity': 'script.removed_morning'}
+    _, _, request = phone_pair_request(backend, entities=['fan.removed'], panels=[panel], active='panel.morning')
+    result = await client.post('/v1/owner/pair_phone', json=request, headers=owner)
+    assert result.status_code == 200
+    watch = backend.runtime['manager'].watches['d'*32]
+    assert watch['devices'] == [{'entity': 'fan.removed', 'title': 'fan.removed'}]
+    assert watch['panels'][0]['climate_entity'] == 'climate.removed_car'
+    assert watch['active_panel'] == 'morning'
+    backend.ha.services.async_call.assert_not_awaited()
+    # Ordinary configuration edits still reject missing entities: this is only
+    # preservation of the owner's existing OS-connected watch configuration.
+    backend.ha.ready = True
+    result = await client.post('/v1/owner/configure', headers=owner, json={
+        'watch_id': 'd'*32, 'revision': 1, 'entities': ['fan.removed'], 'panels': [], 'active': 'fan.removed'})
+    assert result.status_code == 400
+    assert watch['revision'] == 1
+    assert backend.runtime['manager'].watches['a'*32]['secret'] == 'b'*64
