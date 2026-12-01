@@ -19,9 +19,11 @@ The custom HA integration is eliminated from deployable source. Its historical
 regression fixtures remain under `tests/fixtures/legacy_ha`; the server image
 contains only `server/`. The retired relay is not used.
 
-**Migration status:** the Tier 4 server is deployed; HA authentication approval
-and the coordinated app build/release and service cutover remain pending. Existing
-apps and the running HA integration are unchanged until that cutover. One-time phone/
+**Migration status:** the Tier 4 server is deployed. The owner authorized the
+ten-year HA token, app release and coordinated cutover. HA authentication awaits
+private token installation because the connected tool refuses credential creation;
+the app release is underway. The running HA integration remains active until
+pairing and service routing are migrated. One-time phone/
 watch re-pairing is required. Existing Apple bundle identifiers and APNs topics
 are retained. FlightSync enables its BeanKit publisher through private runtime
 configuration; the new app no longer connects directly to FlightSync.
