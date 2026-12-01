@@ -1,6 +1,6 @@
 # BeanKit for iPhone and Apple Watch
 
-**Current TestFlight release:** 0.13.5 (45), iOS 17+ and watchOS 10+.
+**Current TestFlight release:** 0.14.1 (49), iOS 17+ and watchOS 10+.
 The iPhone pairs directly with FlightSync using a server secret. The flight tile
 shows the remaining trip and flight numbers, opening on the next flight at
 40 minutes after the latest departure estimate while retaining skipped flights
@@ -110,7 +110,7 @@ For instructions to run tests, build on GitHub's Mac runner, configure Apple
 signing credentials, and publish to internal TestFlight directly from this
 repository, see [GitHub builds and TestFlight setup](GITHUB-TESTFLIGHT.md).
 
-Current version: **0.13.5 (45)**; iOS 17+, watchOS 10+, HA 0.14.0. Published to the existing Internal TestFlight group. Flight tiles show flight number, city pair, departure in each departure airport’s local timezone and countdown; vertical swipes and Crown detents select earlier/following flight pages. Supported airport codes display as IATA. Tap a flight for crew names and employee numbers; use the native Close button to go back to that flight. Swipe/tap recognition is exclusive, with dominant-axis diagonal routing. Earlier rows show arrival time and caption-sized Completed; the opening focus and 40-minute rule are unchanged. Compact spacing keeps the countdown visible. Update both iPhone and watch. Paired-device paging, Crown focus and crew tap/return remain physical checks. Podcast shows compact series/episode titles, playback, Mark Complete and visible native iPhone volume without scrolling. Paired-watch Crown response remains a physical check.
+Current version: **0.14.1 (49)**; iOS 17+, watchOS 10+, existing HA compatibility unchanged. Published to the existing Internal TestFlight group. The iPhone now has swipeable Messages, Watch Tiles, Podcasts, and Exercise Music pages with labeled tabs. New messages take opening priority, then playing podcasts, then the saved page. Update both iPhone and watch. Device gestures, retained search/scroll position, notification routing and uninterrupted playback/transfers remain physical checks. See [release evidence](RELEASE.md).
 `swift test` runs core regression tests. XcodeGen uses `project.yml` to generate
 the iPhone, watch and complication targets. GitHub app builds and TestFlight publication run only by explicit dispatch. Inspect workflow triggers before pushing; do not run release workflows
 for documentation maintenance.

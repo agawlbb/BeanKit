@@ -1,3 +1,33 @@
+# iPhone function pages — 0.14.1 (49), December 1, 2026
+
+The owner explicitly requested app release. The iPhone now has swipeable Messages,
+Watch Tiles, Podcasts, and Exercise Music pages with labeled bottom navigation and
+Settings on each page. New messages select Messages immediately; opening prioritizes
+unpresented messages, then a playing podcast, then the saved page. Message deletion
+is in message details; tile/music ordering and music removal use Edit controls.
+Playback, transfers and existing HA/watch command behavior are preserved.
+
+Published and independently verified in the existing **Internal** TestFlight group
+as **0.14.1 (49)**. Apple build `ce3bbe29-9c55-41a0-90d7-62ac2b76b6a2` is VALID,
+not expired, IN_BETA_TESTING, with automatic notifications enabled and no non-exempt
+encryption. Tester audience unchanged. Exact signed source:
+`af234080c02186b090637a13e2408a371def4eab`; tag `v0.14.1-build49`.
+
+All 162 Swift tests and watch/iPhone SDK typechecks passed for the release source:
+https://github.com/agawlbb/BeanKit/actions/runs/46714215678
+Signed archive/export, production APNs entitlements, upload, Apple processing,
+Internal-group access and temporary signing cleanup passed on standard `xcode-27`:
+https://github.com/agawlbb/BeanKit/actions/runs/46714215172
+Feature source `ea4e6ca` also passed all 332 Python tests and Python compilation.
+
+Update both apps in TestFlight. Swipe/tab consistency, retained podcast search and
+scroll, VoiceOver/large text, editing, podcast seeking, foreground/background
+notification routing and uninterrupted playback/transfers remain device checks.
+No HA deployment was needed and no physical command or test notification was sent.
+No local IPA/archive or raw processing report was downloaded. The disposable
+workflow processing artifact was removed after independent Apple verification.
+No deployment or app build remains pending for this release.
+
 # BeanKit rename and coffee-bag icon — 0.14.0 (48), December 1, 2026
 
 The owner explicitly requested HA deployment and app release. FanControl is now
