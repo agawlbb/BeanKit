@@ -3,6 +3,7 @@ import asyncio
 import copy
 import hashlib
 import json
+import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -25,6 +26,8 @@ from .domain.protocol import address, devices, seal_response, envelope
 from .domain import companion, vehicle_operations as operations
 from .domain.push import PushCoordinator, registration
 from .domain.notifications import notification_text
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def digest(value):
@@ -325,6 +328,16 @@ def create_app(config, ha=None):
 
     @app.exception_handler(ValueError)
     async def invalid(request, error):
+        if request.url.path == "/v1/owner/pair_phone":
+            # Fixed codes only: never put request bodies, entity IDs, pairing
+            # codes, URLs or credentials into enrollment diagnostics.
+            code = {"Invalid watch installation": "installation_invalid",
+                    "Pairing expired or fingerprint mismatch": "pairing_mismatch_or_expired",
+                    "Invalid configuration": "configuration_invalid",
+                    "HA entity unavailable": "entity_missing_or_ha_offline",
+                    "Invalid opening tile": "selection_invalid",
+                    "Invalid preferences": "preferences_invalid"}.get(str(error), "panel_or_envelope_invalid")
+            _LOGGER.warning("Phone enrollment rejected: %s", code)
         return JSONResponse({"error": "Request rejected"}, status_code=400)
 
     @app.get("/health")
