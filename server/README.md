@@ -26,12 +26,15 @@ The source Compose example is resource-aligned; production uses the existing pro
 network and does not publish an application port. The collector identifies BeanKit
 as Tier 4, and all 35 prior study segments were preserved with a new arrival phase.
 
-**Remaining dependency:** HA authentication awaits explicit approval to create a
-dedicated 365-day token using the connected HA administrator account. No token was
-created. The connector is deliberately inactive and public health reports
+**Remaining dependency:** the owner authorized a dedicated ten-year HA token and
+the coordinated deployment/app release. The HA connector refuses token creation
+by fixed policy; the owner must create it in Profile > Security and install it
+privately in `/etc/beankit/ha-token` (root:10001, mode 0640). No token was created.
+The connector is deliberately inactive and public health reports
 `ha_connected: false`, avoiding invalid HA logins. Existing HA/FlightSync senders
-and all other workload budgets remain unchanged. The app build/release, one-time
-re-pairing and coordinated FlightSync/legacy-HA cutover remain pending.
+and all other workload budgets remain unchanged. The authorized app release is
+underway; one-time re-pairing and coordinated FlightSync/legacy-HA cutover remain
+pending actual HA authentication and approved watch identities.
 
 ## Runtime
 
