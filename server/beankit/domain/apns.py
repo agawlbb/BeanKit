@@ -93,7 +93,7 @@ class APNs:
             self.cached = (dict(settings), now, token)
             return token
 
-    async def send(self, target, payload, *, settings, update_id, push_type, collapse_id, current):
+    async def send(self, target, payload, *, settings, update_id, push_type, collapse_id, current, expires_at=None):
         # Fixed hosts/topics and strict tokens prevent credentials leaking to another host.
         token = target.get("device_token", "")
         environment = target.get("environment")
@@ -113,7 +113,7 @@ class APNs:
             raise
         except (OSError, ValueError, TypeError, UnsupportedAlgorithm):
             return {"http_status": 503, "error": "apns_credentials_unavailable"}
-        if not current():
+        if not current() or expires_at is not None and time.time() >= expires_at:
             return {"http_status": 409, "error": "superseded"}
         try:
             host = "api.push.apple.com" if environment == "production" else "api.sandbox.push.apple.com"
@@ -121,7 +121,7 @@ class APNs:
                        "apns-topic": PHONE_TOPIC if destination == "phone" else WATCH_TOPIC,
                        "apns-id": update_id, "apns-push-type": push_type,
                        "apns-priority": "10" if push_type == "alert" else "5",
-                       "apns-expiration": str(int(time.time()) + 300),
+                       "apns-expiration": str(int(expires_at) if expires_at is not None else int(time.time()) + 300),
                        "apns-collapse-id": collapse_id, "content-type": "application/json"}
             # No transport retries: a lost response cannot prove nondelivery.
             async with asyncio.timeout(REQUEST_TIMEOUT):

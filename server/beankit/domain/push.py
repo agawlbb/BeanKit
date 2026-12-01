@@ -114,11 +114,11 @@ class PushCoordinator:
         if watch_id not in self.tasks:
             self.tasks[watch_id] = self.hass.async_create_background_task(self.flush(watch_id), "BeanKit push hint")
 
-    async def send(self, target, payload, *, update_id, push_type, collapse_id, current):
+    async def send(self, target, payload, *, update_id, push_type, collapse_id, current, expires_at=None):
         settings = dict(self.settings)
         result = await self.apns.send(target, payload, settings=settings, update_id=update_id,
                                       push_type=push_type, collapse_id=collapse_id,
-                                      current=lambda: not self.closed and not self.runtime.get("unloading")
+                                      expires_at=expires_at, current=lambda: not self.closed and not self.runtime.get("unloading")
                                       and self.settings == settings and configured(settings) and current())
         if self.status(result) == 410:
             # Expire only this exact registration, never a replacement received in flight.
@@ -210,7 +210,8 @@ class PushCoordinator:
                        sound="default", **{"thread-id": "fancontrol-" + op["id"]})
         return await self.send(target, {"aps": aps, "fancontrol": {"operation_id": op["id"]}},
             update_id=str(uuid.uuid5(uuid.NAMESPACE_URL, op["id"] + ":" + op["status"])),
-            push_type="alert" if failed else "background", collapse_id="fc-" + op["id"], current=current)
+            push_type="alert" if failed else "background", collapse_id="fc-" + op["id"], current=current,
+            expires_at=op["issued"] / 1000 + 600)
 
     async def persist(self):
         from . import save

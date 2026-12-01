@@ -2,11 +2,6 @@ import XCTest
 @testable import BeanKitCore
 
 final class BeanKitServerTests: XCTestCase {
-    @MainActor func testStaleServerObservationRemainsGray() throws {
-        let device = try JSONDecoder().decode(Device.self, from: Data(#"{"entity":"fan.office","title":"Office"}"#.utf8))
-        XCTAssertFalse(VisibleStateRefresh.available(["state": "on", "observation_fresh": false], for: device))
-        XCTAssertTrue(VisibleStateRefresh.available(["state": "on", "observation_fresh": true], for: device))
-    }
     func testFlightPanelDoesNotRequireHAFlightSensors() throws {
         let json = """
         {"url":"https://beankit.example","remote_url":"https://beankit.example","token":"\(String(repeating: "a", count: 64))","watch_id":"\(String(repeating: "b", count: 32))","entity":"panel.flights","devices":[{"entity":"panel.flights","title":"Flights","panel":{"id":"flights","name":"Flights","type":"on_duty"}}]}

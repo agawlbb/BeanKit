@@ -281,7 +281,7 @@ class Backend:
                         await self.persist_deliveries()
                     payload = {"aps": {"alert": {"title": job["title"], "body": job["message"]}, "sound": "default"},
                                "fancontrol": {"notification": True, "update_id": job["id"], "watch_id": job["watch_id"], "sent_at_ms": job["accepted_ms"]}}
-                    result = await self.runtime["push"].send(target, payload, update_id=job["id"], push_type="alert", collapse_id="bk-" + job["id"], current=current)
+                    result = await self.runtime["push"].send(target, payload, update_id=job["id"], push_type="alert", collapse_id="bk-" + job["id"], current=current, expires_at=job["expires"])
                     async with self.delivery_lock:
                         code = result["http_status"]
                         job["status"] = "accepted_by_apns" if code == 202 else "unconfirmed" if code == 0 else "failed"

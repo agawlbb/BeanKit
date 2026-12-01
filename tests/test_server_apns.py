@@ -12,7 +12,15 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 from server.beankit.domain.apns import APNs, credentials, PHONE_TOPIC, WATCH_TOPIC
-from .test_push import setup_push
+from .test_push import setup_push as legacy_push
+from server.beankit.domain.push import PushCoordinator
+
+
+def setup_push():
+    hass, manager, watch_id, old = legacy_push()
+    push = hass.data["fan_control"]["push"] = PushCoordinator(hass, old.runtime)
+    push.send = AsyncMock(return_value=202)
+    return hass, manager, watch_id, push
 
 SETTINGS = {"enabled": True, "team_id": "SYNTHETIC1", "key_id": "SYNTHETIC2"}
 UPDATE = "12345678-1234-4234-a234-123456789abc"
@@ -41,7 +49,18 @@ def setup(tmp_path, monkeypatch):
 async def deliver(apns, target=None, **kwargs):
     return await apns.send(target or TARGET, {"aps": {"alert": {"title": "Title", "body": "Body"}}},
                            settings=SETTINGS, update_id=UPDATE, push_type="alert", collapse_id="fc-"+UPDATE,
-                           current=kwargs.get("current", lambda: True))
+                           current=kwargs.get("current", lambda: True), expires_at=kwargs.get("expires_at"))
+
+
+@pytest.mark.asyncio
+async def test_event_expiry_is_not_extended_and_expired_events_do_not_connect(setup, monkeypatch):
+    apns, _, _, requests, _, client = setup
+    monkeypatch.setattr("server.beankit.domain.apns.time.time", lambda: 1800000000)
+    assert (await deliver(apns, expires_at=1800000010))["http_status"] == 202
+    assert requests[0].headers["apns-expiration"] == "1800000010"
+    assert (await deliver(apns, expires_at=1800000000))["http_status"] == 409
+    assert len(requests) == 1
+    await client.aclose()
 
 
 @pytest.mark.asyncio
