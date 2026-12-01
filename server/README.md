@@ -143,3 +143,20 @@ wrist-down/navigation, direct watch cellular commands, HA/server recovery, phone
 and watch notification permissions/routing, flight refresh/offline restoration,
 and user-authorized physical outcomes. Automated tests do not establish device
 receipt or physical completion.
+
+## Source verification — December 1, 2026
+
+BeanKit source `4bda9de` is committed and pushed. The complete Python suite passed
+376 tests before the final expiry/capacity corrections; the affected API/APNs
+checks then passed 37 tests, followed by all 11 API tests after the capacity fix.
+Python compilation and Git diff checks passed. All 163 Swift core tests and both
+watch/iPhone SDK typechecks passed on standard `xcode-27` in
+[the exact-source validation run](https://github.com/agawlbb/BeanKit/actions/runs/46723974816).
+FlightSync source `b97ba2e` is committed and pushed; all 63 publisher, push and
+progress tests passed, including three subtests, with Python compilation and diff
+checks. Only synthetic targets/credentials and a local test WebSocket were used.
+
+No service image, app archive, deployment, live notification, or physical command
+was produced. Test scratch and newly generated compiler caches were removed;
+installed dependencies and permanent credentials were preserved. Deployment and
+the coordinated app build/release remain pending explicit authorization.
