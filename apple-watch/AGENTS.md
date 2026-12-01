@@ -4,8 +4,11 @@
 
 The user approved the standalone BeanKit server migration. Apps use `/v1` endpoints
 on the paired BeanKit server exclusively, including FlightSync data. Phone settings
-own pairing approval, HA entity/panel configuration and revocation. One-time
-re-pairing is required. This supersedes references below to HA as the app endpoint,
+own pairing approval, HA entity/panel configuration and revocation. Phone-led
+provisioning transfers the configured server to the OS-connected watch, using
+watch-owned RSA pairing and owner-phone approval. Preserve existing panels,
+preferences and downloaded music; do not require manual watch URL entry or
+forgetting its connection for server migration. This supersedes references below to HA as the app endpoint,
 operation owner, settings host, or holder of Apple signing credentials. BeanKit now
 owns those responsibilities; preserve all existing command deadlines, durable
 handoff, gray/teal receipt semantics, stale-callback protection and independent

@@ -23,8 +23,9 @@ contains only `server/`. The retired relay is not used.
 ten-year HA token, app release and coordinated cutover. HA authentication and state
 synchronization are verified using the privately supplied token. Version 0.14.1
 (50) is available in Internal TestFlight. The running HA integration remains active until
-pairing and service routing are migrated. One-time phone/
-watch re-pairing is required. Existing Apple bundle identifiers and APNs topics
+pairing and service routing are migrated. The deployed phone-led provisioning API
+lets the updated phone transfer setup to its connected watch while retaining
+panels and downloaded music. Existing Apple bundle identifiers and APNs topics
 are retained. FlightSync enables its BeanKit publisher through private runtime
 configuration; the new app no longer connects directly to FlightSync.
 

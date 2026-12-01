@@ -5,8 +5,10 @@ commands, configuration, flights and notifications. Phone settings provide serve
 setup, watch approval, panel editing and revocation. Gray/teal command receipt
 behavior is retained. The watch can refresh flights directly without the phone.
 The custom HA integration is retired from deployable source. The server and native
-HA connection are deployed, and the apps are released. One-time owner setup/watch
-pairing and coordinated FlightSync/legacy-HA cutover remain. See
+HA connection are deployed. Phone-led provisioning uses the configured phone to
+connect its OS-paired watch automatically, retaining panels and downloaded music.
+Update/open both apps; do not forget the watch connection. Coordinated
+FlightSync/legacy-HA cutover remains. See
 [setup, APIs and cutover](../server/README.md).
 
 The release records below describe previously installed versions.

@@ -10,6 +10,7 @@ There is no custom HA integration in the deployable source tree.
 The server is deployed at `https://beankit.coffeybean.com` as container `BeanKit`,
 using application source `c5739dd` and image `beankit:vm-c5739dd` (manifest
 `sha256:e7de350d52e7a468eae2d35389a24403a4b83464ff1f0acdcd296c2d5559f073`).
+This initial image was superseded by the phone-led provisioning deployment below.
 HTTPS/process health and unauthenticated API rejection are verified. The APNs key
 is held privately on the server and validates, but no notification was sent.
 
@@ -35,8 +36,12 @@ boundary preserves all earlier measurements. APNs signing is enabled; no live
 notification or physical command was sent. Existing HA/FlightSync senders and
 other workload budgets remain unchanged. Version 0.14.1 (50) is released to the
 existing Internal TestFlight group, with all 163 Swift tests and signing checks passing;
-owner phone setup, one-time watch pairing and coordinated FlightSync/legacy-HA
-cutover remain pending approved watch identities.
+The owner phone setup is complete. The phone-led watch provisioning update is
+deployed from `5dc8521` as `beankit:vm-5dc8521`, with HA connected and the same
+Tier 4 limits. The signed 0.14.2 (51) app release is underway. Updating/opening
+both apps transfers the existing phone server setup to its OS-connected watch;
+watch URL entry, code comparison and forgetting downloaded music are unnecessary.
+FlightSync/legacy-HA cutover still needs the resulting approved watch identity.
 
 ## Runtime
 
@@ -82,6 +87,7 @@ Responses are never cached. `GET /health` reports process/HA connectivity only.
 | `/owner/setup` | Single-use setup credential; issues the owner phone credential |
 | `/pair/create`, `/pair/poll`, `/pair/acknowledge` | Existing RSA pairing envelope and temporary polling token; Apple watches only |
 | `/owner/pair_lookup`, `/owner/pair_approve` | Owner Bearer credential; compare the fingerprint shown on the watch |
+| `/owner/pair_phone` | Owner phone approves its OS-paired watch's code/fingerprint; validates/imports existing configuration and returns only its watch ID |
 | `/owner/watches`, `/owner/catalog`, `/owner/configuration`, `/owner/configure` | Owner administration, entity discovery, and revision-checked panel configuration |
 | `/owner/link`, `/owner/revoke` | Link the observation-only phone credential, or revoke the watch and companion |
 | `/owner/operation_submit`, `/owner/operation_status`, `/owner/operation_cancel` | Owner-authenticated phone command access using the shared operation engine |
@@ -142,15 +148,29 @@ offline. Delivery queues are operational state, not a new message-history API.
 ## Coordinated migration
 
 The server component is deployed; the coordinated migration remains pending.
-The new service API and updated iPhone/watch
-apps must be installed together. Existing Apple identifiers/topics remain, but a
-one-time re-pair is required. Old apps do not speak this server API.
+The new service API and updated iPhone/watch apps must be installed together.
+Existing Apple identifiers/topics remain. The phone supplies its configured HTTPS
+address over WatchConnectivity and approves only its OS-paired watch's enrollment
+request. The watch keeps the RSA private key and installs the encrypted credential;
+no owner credential is sent to the watch or command key to the phone.
+
+Existing watch ID, panels/roles, opening selection and phone preferences are
+imported with server validation. Duplicate replies/new temporary pairing sessions
+reuse durable enrollment and retain newer server edits. Revoked watches cannot
+silently reenroll. Recent command execution/alert windows finish before changing
+credentials; old intents are never replayed against the new server. Existing
+verified music storage is retained through a scoped local alias, without erasing
+downloads or resetting playback. Enrollment itself never wakes a vehicle. If a
+device sleeps or connectivity fails, saved server context retries on activation
+or the next phone/watch exchange. No extra URL entry or manual forget is needed.
 
 1. Prepare BeanKit's private config, storage, TLS route, HA access, and APNs key.
    Do not change the running HA sender yet.
 2. Deploy the prepared service and coordinated app release when authorized. Set
-   up the owner phone, pair the watch, and recreate approved panels in phone
-   settings. On Duty uses BeanKit flight data and needs no HA flight sensors.
+   up the owner phone and open the updated connected watch app. Enrollment and
+   phone linking happen automatically, retaining its existing configuration.
+   New installations configure panels in phone settings. On Duty uses BeanKit
+   flight data and needs no HA flight sensors.
 3. Configure FlightSync's `FLIGHTSYNC_BEANKIT_CONFIG_FILE` with BeanKit URL,
    private service `token_file`, and approved `watch_ids`. Its startup publisher
    seeds the current canonical snapshot and retries its SQLite outbox. The old
