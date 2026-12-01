@@ -25,9 +25,9 @@ pairings, operation queues, automations, keychain entries, URL schemes, APNs top
 payload keys and `/config/fancontrol-apns.p8` remain compatible. External FlightSync
 and retired relay endpoints are unchanged. Historical release records retain original names.
 
-Install the updated integration and release the updated Apple apps separately; source
-renaming alone does not change installed apps. Rename the existing App Store Connect
-display metadata during that authorized release, without creating new app records.
+HA 0.14.1 is deployed and BeanKit 0.14.0 (48) is available in the existing Internal
+TestFlight group. Update both Apple apps to receive the new name and icon. The
+existing App Store Connect record now reads BeanKit; no new app record was created.
 Real-device upgrade, icon rendering, pairing retention and APNs receipt require checks
 after installation. No physical vehicle commands are needed for this rename.
 

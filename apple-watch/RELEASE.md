@@ -1,3 +1,37 @@
+# BeanKit rename and coffee-bag icon — 0.14.0 (48), December 1, 2026
+
+The owner explicitly requested HA deployment and app release. FanControl is now
+**BeanKit** on iPhone, Apple Watch, Home Assistant and App Store Connect, using
+the supplied coffee-bag artwork with edge-to-edge backgrounds for native masks.
+The existing app record, bundle IDs, signing/APNs identities, keychain namespaces,
+URL schemes and HA protocol/storage/service identifiers are preserved for upgrades.
+HA 0.14.1 is deployed and loaded; its 25 source/brand files and unchanged pairing/
+configuration/APNs-key fingerprints were verified after the checked restart.
+
+Published and independently verified in the existing **Internal** TestFlight group
+as **0.14.0 (48)**. Apple app record `6824292561` reads **BeanKit**. Build
+`b9dd57fa-e827-4f08-bdbc-06bbd3e0ddd3` is VALID, not expired, IN_BETA_TESTING,
+with automatic notifications enabled and no non-exempt encryption. The existing
+tester audience is unchanged. Exact signed/deployed source:
+`52b05b7cf631dba337dd02b2c14aa3d526a038a9`; tag `v0.14.0-build48`.
+
+All 159 Swift tests and watch/iPhone SDK typechecks passed:
+https://github.com/agawlbb/BeanKit/actions/runs/46704847980
+Signed archive/export, production APNs entitlements, upload, Apple processing,
+Internal-group access and temporary signing cleanup passed on the standard
+`xcode-27` runner:
+https://github.com/agawlbb/BeanKit/actions/runs/46704848434
+All 332 integration/relay tests and real HA runtime checks passed before the
+version-only release bump:
+https://github.com/agawlbb/BeanKit/actions/runs/46703501289
+
+Update both apps in TestFlight. Device icon/name rendering, in-place pairing
+retention and real APNs delivery remain paired-device checks. No physical command
+or notification test was sent. No local IPA/archive or raw processing report was
+downloaded. HA source rollback staging was removed after verification; the
+workflow's disposable processing artifact is removed after independent verification.
+No deployment/app build remains pending for this release.
+
 # Podcast opening tile — 0.13.7 (47), December 1, 2026
 
 The owner explicitly requested app release. Opening Podcast playback from a

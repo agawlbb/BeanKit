@@ -1,5 +1,13 @@
 # BeanKit for Home Assistant
 
+## BeanKit branding — 0.14.1
+
+Deployed and verified December 1, 2026 with local brand icons and the same
+`fan_control` domain, services, API routes, storage and pairings. The existing
+configuration entry now displays BeanKit; user-defined names are preserved.
+See [deployment verification](DEPLOYMENT-DIRECT-APNS.md). BeanKit Apple
+0.14.0 (48) is available in the existing Internal TestFlight group.
+
 ## Phone-only messages — 0.14.0
 
 HA sends the full title/body and send timestamp in the APNs alert, without saving
