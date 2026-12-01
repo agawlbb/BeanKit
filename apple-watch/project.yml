@@ -8,8 +8,8 @@ settings:
   base:
     SWIFT_VERSION: '5.9'
     DEVELOPMENT_TEAM: FKR675M7PM
-    MARKETING_VERSION: '0.13.6'
-    CURRENT_PROJECT_VERSION: '46'
+    MARKETING_VERSION: '0.13.7'
+    CURRENT_PROJECT_VERSION: '47'
 packages:
   FanControlCore:
     path: .

@@ -1,3 +1,17 @@
+# Podcast opening tile — 0.13.7 (47), December 1, 2026
+
+The owner explicitly requested app release. Opening Podcast playback from a
+vehicle panel now saves Podcast as the watch's local opening tile. Foreground
+entry restores it; later swipes and HA selection/configuration changes retain
+their existing precedence. No server deployment is needed.
+
+Feature source `509ce77` passed core tests and watch/iPhone SDK typechecks:
+https://github.com/agawlbb/FanControl/actions/runs/46640528496
+App Store Connect's latest uploaded build is 46. Release 0.13.7 (47) is being
+prepared for the existing Internal TestFlight group. Paired-watch playback,
+wrist-down/foreground restoration and subsequent manual swipes remain physical
+checks; automated checks do not establish device playback or rendering.
+
 # Flight gate and inbound status — 0.13.6 (46), November 30, 2026
 
 The owner approved the Ultra 4 screenshot and explicitly requested app release.
