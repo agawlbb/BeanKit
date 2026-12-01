@@ -1,7 +1,7 @@
 {
   "domain": "fan_control",
   "name": "BeanKit",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "config_flow": true,
   "documentation": "https://github.com/agawlbb/BeanKit",
   "issue_tracker": "https://github.com/agawlbb/BeanKit/issues",
