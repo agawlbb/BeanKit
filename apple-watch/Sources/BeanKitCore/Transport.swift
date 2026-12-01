@@ -42,7 +42,8 @@ public actor Integration {
         let packet = prepared.packet
         let aad = prepared.aad
         let key = SymmetricKey(data: try Data(hex: connection.token))
-        let result = try await http.post(address, path: "v1/watch/request", body: packet, maximumResponseBytes: body["action"] as? String == "exercise_music_chunk" ? 524288 : 262144)
+        let largeResponse = ["exercise_music_chunk", "flight_snapshot"].contains(body["action"] as? String ?? "")
+        let result = try await http.post(address, path: "v1/watch/request", body: packet, maximumResponseBytes: largeResponse ? 524288 : 262144)
         let plain = try open(result, key: key, aad: aad + ":response")
         guard let json = try JSONSerialization.jsonObject(with: plain) as? [String: Any] else { throw ControlError.invalidResponse }
         return json

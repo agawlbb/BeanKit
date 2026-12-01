@@ -53,6 +53,8 @@ async def body(request, limit=262144):
 def flight_data(value):
     if not isinstance(value, dict) or value.get("version") != 1 or type(value.get("available")) is not bool:
         raise ValueError("Invalid flight data")
+    if len(json.dumps(value).encode()) > 262144:
+        raise ValueError("Flight snapshot too large")
     flights = value.get("flights")
     if not isinstance(flights, list) or len(flights) > 200:
         raise ValueError("Invalid flights")
@@ -461,7 +463,7 @@ def create_app(config, ha=None):
     @app.post("/v1/services/{kind}")
     async def publish(kind: str, request: Request):
         backend = request.app.state.backend
-        value = await body(request)
+        value = await body(request, 524288)
         watch_id = value.get("watch_id")
         capability = "notifications" if kind == "notifications" else "selection" if kind == "selection" else "data:flights" if kind == "data" and value.get("type") == "flights" else ""
         service = backend.authorize_service(request, capability, watch_id)

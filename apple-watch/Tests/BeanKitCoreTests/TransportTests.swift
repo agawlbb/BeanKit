@@ -52,6 +52,8 @@ final class TransportTests: XCTestCase {
         }
         let chunk = try await c.request(["action":"exercise_music_chunk","name":"01 song.mp3","offset":0])
         XCTAssertEqual(Data(base64Encoded:chunk["data"] as! String)?.count,196608)
+        let flights = try await c.request(["action":"flight_snapshot"])
+        XCTAssertEqual(Data(base64Encoded:flights["data"] as! String)?.count,196608)
         do { _ = try await c.request(["action":"state","entity":"fan.test"]); XCTFail("Ordinary reads must retain the small limit") } catch {}
     }
     func testAmbiguousCommandNeverFallsBackToAnotherEndpoint() async throws {

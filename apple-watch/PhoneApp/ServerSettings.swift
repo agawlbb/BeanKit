@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import UIKit
 import Security
 import BeanKitCore
 
@@ -272,16 +271,6 @@ private struct PanelEditor: View {
             if type == "work_morning" {
                 TextField("Climate label", text: text("climate_label"))
                 TextField("Action label", text: text("script_label"))
-            }
-            if ["work_morning", "driving", "exercise"].contains(type) {
-                ColorPicker("Color", selection: Binding(get: {
-                    let rgb = draft.value["color"] as? [Int] ?? [0, 128, 128]
-                    return Color(red: Double(rgb[0]) / 255, green: Double(rgb[1]) / 255, blue: Double(rgb[2]) / 255)
-                }, set: { color in
-                    var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
-                    UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-                    draft.value["color"] = [red, green, blue].map { Int(($0 * 255).rounded()) }
-                }), supportsOpacity: false)
             }
         }
         .navigationTitle("Panel")
