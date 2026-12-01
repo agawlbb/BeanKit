@@ -11,7 +11,7 @@ destination = root / "dist" / f"fan_control-{version}.zip"
 destination.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(source.rglob("*")):
-        if path.is_file() and path.suffix in {".py", ".json", ".yaml"} and "__pycache__" not in path.parts:
+        if path.is_file() and (path.suffix in {".py", ".json", ".yaml"} or (path.parent == source / "brand" and path.suffix == ".png")) and "__pycache__" not in path.parts:
             entry = zipfile.ZipInfo(path.relative_to(root).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
             entry.external_attr = 0o100644 << 16
