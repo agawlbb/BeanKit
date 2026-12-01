@@ -119,7 +119,7 @@ final class RemoteHandoffTests: XCTestCase {
     func testConnectionErrorsAreUsefulAndContainNoCredentials() {
         XCTAssertEqual(ConnectionCheck.failureMessage(URLError(.timedOut)), "Connection timed out.")
         XCTAssertEqual(ConnectionCheck.failureMessage(URLError(.cannotFindHost)), "DNS lookup failed.")
-        XCTAssertEqual(ConnectionCheck.failureMessage(ControlError.rejected(403)), "Pairing rejected by Home Assistant.")
+        XCTAssertEqual(ConnectionCheck.failureMessage(ControlError.rejected(403)), "Pairing rejected by BeanKit server.")
         XCTAssertTrue(ConnectionCheck.failureMessage(URLError(.serverCertificateUntrusted)).contains("certificate"))
         XCTAssertTrue(ConnectionCheck.failureMessage(ControlError.invalidConfiguration).contains("remote HTTPS"))
     }

@@ -1,3 +1,19 @@
+## Current endpoint — December 1, 2026
+
+The standalone BeanKit server replaces HA as the app endpoint and durable command
+owner. The foreground request and background continuation both use
+`/v1/watch/request` with the same captured operation ID, absolute intent, target,
+original deadline, and existing encrypted packet format. No local fallback or
+phone dependency is added. Teal means authenticated durable BeanKit ownership.
+Failure alerts come from BeanKit using its server-held Apple credentials. Existing
+gray/teal presentation, local handoff fallback, lifecycle and stale-callback rules
+remain. Phone administration replaces HA's pairing/configuration UI, and a one-time
+re-pair is required. See [server migration](../server/README.md).
+
+The records below describe historical HA-owned delivery. New code must use the
+standalone service. Source is prepared for a coordinated deployment/app release;
+neither is authorized by source implementation alone.
+
 ## Foreground command handoff — November 1, 2026
 
 User-authorized task `fix/foreground-command-handoff`, based on canonical main

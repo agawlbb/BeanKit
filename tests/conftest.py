@@ -4,6 +4,7 @@ import sys
 import types
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures/legacy_ha"))
 for name in ("homeassistant", "homeassistant.components", "homeassistant.components.http", "homeassistant.components.select", "homeassistant.core", "homeassistant.exceptions", "homeassistant.helpers", "homeassistant.helpers.entity", "homeassistant.helpers.storage", "homeassistant.helpers.dispatcher", "homeassistant.config_entries", "homeassistant.helpers.selector", "homeassistant.helpers.network"):
     sys.modules[name] = types.ModuleType(name)
 sys.modules["homeassistant.components.http"].HomeAssistantView = type("HomeAssistantView", (), {})

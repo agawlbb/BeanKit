@@ -16,7 +16,7 @@ from homeassistant.auth.const import GROUP_ID_ADMIN
 
 async def main():
     with tempfile.TemporaryDirectory() as directory:
-        source = Path(__file__).resolve().parents[1] / "custom_components"
+        source = Path(__file__).resolve().parents[1] / "tests/fixtures/legacy_ha/custom_components"
         shutil.copytree(source, Path(directory) / "custom_components", ignore=shutil.ignore_patterns("__pycache__"))
         hass = HomeAssistant(directory)
         # Dependencies are provisioned before this isolated test. Never let HA's

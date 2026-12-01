@@ -133,6 +133,9 @@ import BeanKitCore
             guard !Task.isCancelled, ticket == generation, visible, let d = device else { return }
             if d.panel?.type == "on_duty" {
                 refreshFlightTrip()
+                await WatchFlightSync.refresh(connection)
+                guard !Task.isCancelled, ticket == generation, visible else { return }
+                refreshFlightTrip()
                 return
             }
             let client = Integration(connection)

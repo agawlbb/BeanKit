@@ -11,7 +11,7 @@ from pathlib import Path
 import json
 
 def test_translations_are_utf8_and_match():
-    root = Path(__file__).resolve().parents[1] / "custom_components/fan_control"
+    root = Path(__file__).resolve().parent / "fixtures/legacy_ha/custom_components/fan_control"
     assert json.loads((root/"strings.json").read_text(encoding="utf-8")) == json.loads((root/"translations/en.json").read_text(encoding="utf-8"))
 
 def flow_setup():

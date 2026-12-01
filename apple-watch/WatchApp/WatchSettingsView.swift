@@ -67,8 +67,8 @@ struct WatchSettingsView: View {
                         Button("Forget connection", role: .destructive) { confirmForget = true }
                     }
                 } else {
-                    Section("Home Assistant") {
-                        TextField("https://home.example", text: $address)
+                    Section("BeanKit server") {
+                        TextField("https://beankit.example", text: $address)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .disabled(pairing != nil)
                         Button(pairing == nil ? "Pair watch" : "Cancel pairing", action: pair)
@@ -109,7 +109,7 @@ struct WatchSettingsView: View {
                 guard response["devices"] is [[String: Any]], response["entity"] is String else {
                     throw ControlError.invalidResponse
                 }
-                result = "Connected to Home Assistant."
+                result = "Connected to BeanKit server."
             } catch { result = ConnectionCheck.failureMessage(error) }
             guard !Task.isCancelled else { return }
             connectionCheck = nil

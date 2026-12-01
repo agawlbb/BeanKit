@@ -65,7 +65,7 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
     }
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         PhoneModel.shared.pushToken = deviceToken.map { String(format: "%02x", $0) }.joined()
-        Task { await PhoneModel.shared.registerPush(); await PhoneModel.shared.registerFlightPush() }
+        Task { await PhoneModel.shared.registerPush() }
     }
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         if userInfo["flightsync"] as? Bool == true {
@@ -92,7 +92,8 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
         Task {
             PhoneModel.shared.record("phone_received", updateID: update)
             let success = await PhoneModel.shared.refresh(updateID: update)
-            completionHandler(success ? .newData : .failed)
+            let flights = await PhoneModel.shared.refreshFlights()
+            completionHandler(success || flights ? .newData : .failed)
         }
     }
 }

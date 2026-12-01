@@ -1,41 +1,34 @@
 # BeanKit
 
-BeanKit combines the Home Assistant integration and the iPhone/Apple Watch apps.
-The retired Wear OS app is archived separately and is not part of this repository.
+BeanKit is a general-purpose iPhone and Apple Watch app backed by one server.
+Apps submit commands and fetch data from BeanKit; the server connects to Home
+Assistant through its native WebSocket API and accepts updates from FlightSync
+and other authorized services. BeanKit holds the Apple notification credentials.
 
-- [Home Assistant integration and setup](HOME-ASSISTANT.md): `custom_components/fan_control/`, with `hacs.json` at the repository root for HACS compatibility.
-- [iPhone and Apple Watch apps](apple-watch/README.md): `apple-watch/`, including Swift sources, tests and XcodeGen configuration.
-- [Apple signing and TestFlight](apple-watch/GITHUB-TESTFLIGHT.md): the existing Apple identifiers and credentials are retained.
+- [Server setup, APIs, and coordinated migration](server/README.md)
+- [iPhone and Apple Watch sources](apple-watch/README.md)
+- [Durable command contract](COMMAND-OPERATIONS.md)
+- [Apple signing and TestFlight](apple-watch/GITHUB-TESTFLIGHT.md)
 
-Run HA checks from the repository root; run Swift checks from `apple-watch/`.
-GitHub checks test source changes. App builds and TestFlight publication require explicit workflow dispatch and separate user authorization.
+Gray means command handoff is pending; teal means BeanKit has durably received
+and owns the command. The server continues accepted work independently of app
+navigation and sends terminal failures to the watch. Physical completion remains
+a separate observation.
 
-Both original Git histories and release tags are retained. See [migration details](REPOSITORY-MIGRATION.md).
+The custom HA integration is eliminated from deployable source. Its historical
+regression fixtures remain under `tests/fixtures/legacy_ha`; the server image
+contains only `server/`. The retired relay is not used.
 
-## BeanKit rename compatibility
+**Migration status:** source implementation; deployment and a coordinated app
+build/release remain pending and require explicit authorization. Existing apps
+and the running HA integration are unchanged until that cutover. One-time phone/
+watch re-pairing is required. Existing Apple bundle identifiers and APNs topics
+are retained. FlightSync enables its BeanKit publisher through private runtime
+configuration; the new app no longer connects directly to FlightSync.
 
-BeanKit is the new name of FanControl. The GitHub repository and canonical VM checkout
-are `agawlbb/BeanKit` and `/home/dev/projects/BeanKit`. Apple projects and the
-shared Swift package use BeanKit names. The iPhone and watch retain their existing
-App Store records and `dev.fancontrol` bundle identifiers so releases upgrade in place.
+Run Python checks from the root and Swift checks from `apple-watch/`. GitHub source
+checks use standard hosted runners. App builds and TestFlight releases require
+separate authorization and manual workflow dispatch.
 
-Home Assistant displays BeanKit but intentionally retains `custom_components/fan_control`,
-the `fan_control` services, API routes, storage and device identifiers. Existing
-pairings, operation queues, automations, keychain entries, URL schemes, APNs topics,
-payload keys and `/config/fancontrol-apns.p8` remain compatible. External FlightSync
-and retired relay endpoints are unchanged. Historical release records retain original names.
-
-HA 0.14.1 is deployed and BeanKit 0.14.0 (48) is available in the existing Internal
-TestFlight group. Update both Apple apps to receive the new name and icon. The
-existing App Store Connect record now reads BeanKit; no new app record was created.
-Real-device upgrade, icon rendering, pairing retention and APNs receipt require checks
-after installation. No physical vehicle commands are needed for this rename.
-
-Rename validation: source `040de25` passed all 332 integration/relay tests, Python
-compilation, PHP syntax and real HA load/pairing/options/storage/reload checks in
-[run 46703501289](https://github.com/agawlbb/BeanKit/actions/runs/46703501289).
-The HA runtime check verifies legacy default-title migration, custom-title retention,
-existing panel configuration and durable-operation restoration. Release source `52b05b7` passed all 159 Swift tests and iPhone/watch SDK
-typechecks in [run 46704847980](https://github.com/agawlbb/BeanKit/actions/runs/46704847980).
-HA 0.14.1 is deployed and verified; see [deployment details](DEPLOYMENT-DIRECT-APNS.md).
-Apple 0.14.0 (48) release is tracked in [Apple release notes](apple-watch/RELEASE.md).
+Both original Git histories and release tags remain. See
+[repository migration history](REPOSITORY-MIGRATION.md). Never reintroduce Wear OS.

@@ -132,7 +132,7 @@ extension Notification.Name { static let commandOutcomeSaved = Notification.Name
         try? save()
         logger.info("operation=\(id, privacy: .public) upload=remote")
         let packet = try CommandEnvelope.prepare(body, connection: entry.connection)
-        var request = URLRequest(url: try entry.connection.remoteAddress().appendingPathComponent("api/fan_control/watch/request"))
+        var request = URLRequest(url: try entry.connection.remoteAddress().appendingPathComponent("v1/watch/request"))
         request.timeoutInterval = max(0.1, Connection.handoffSeconds - Date().timeIntervalSince(entry.issued))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -168,7 +168,7 @@ extension Notification.Name { static let commandOutcomeSaved = Notification.Name
                     let parts = (task.taskDescription ?? "").components(separatedBy: "|")
                     guard let id = parts.first, let entry = self.entries[id],
                           entry.awaitingHandoff(), parts.count == 4, parts[2] == "remote",
-                          task.originalRequest?.url == (try? entry.connection.remoteAddress().appendingPathComponent("api/fan_control/watch/request")) else {
+                          task.originalRequest?.url == (try? entry.connection.remoteAddress().appendingPathComponent("v1/watch/request")) else {
                         task.cancel(); continue
                     }
                 }

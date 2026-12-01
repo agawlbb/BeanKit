@@ -1,5 +1,23 @@
 # Unified BeanKit repository
 
+## Current architecture — December 1, 2026
+
+The user approved replacing the custom HA integration with the standalone service
+in `server/`. Phone and watch use BeanKit's HTTPS API; BeanKit owns durable commands,
+configuration, FlightSync data delivery, and direct APNs signing. HA is accessed
+through its native WebSocket API. Full panel/device administration belongs in phone
+settings. Read `server/README.md` before changing this architecture.
+
+This supersedes HA-owned command, pairing, configuration and signing-key placement
+requirements below. Preserve their durable acceptance, permission, timing, fresh
+evidence, cancellation, supersession, one-shot ambiguity and notification-isolation
+invariants with BeanKit as the owner. Do not restore the retired hosted relay.
+The former integration is a test-only fixture under `tests/fixtures/legacy_ha`;
+never ship it or reintroduce a deployable custom component. Preserve its regression
+tests alongside the standalone worker/API tests. Production cutover and app release
+remain pending and require explicit authorization; source removal does not unload
+the currently running HA integration. No physical actions are authorized by tests.
+
 ## Development location
 
 All development and image builds use VM-laptop. Follow the canonical VM/build,

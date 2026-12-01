@@ -36,6 +36,8 @@ fan_control_music/
 *.[aA][aA][cC]
 
 *.p8
+beankit.json
+beankit.sqlite3*
 
 .venv-ha/
 

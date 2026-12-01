@@ -1,3 +1,11 @@
+# Current source architecture
+
+BeanKit now uses a standalone server and HA's native WebSocket API. The custom
+integration is no longer deployable source. Configure approved controls and panels
+in the phone app. See [server setup and migration](server/README.md). Production
+cutover, existing automation migration and the coordinated app release remain
+pending; the following sections are historical integration documentation.
+
 # BeanKit for Home Assistant
 
 ## BeanKit branding — 0.14.1

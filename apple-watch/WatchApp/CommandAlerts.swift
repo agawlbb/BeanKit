@@ -114,10 +114,10 @@ import BeanKitCore
                   CommandAlertPolicy.localOutcome(latest, state: state, current: Vault.load()), !wasDelivered(id) else { return }
             let content = UNMutableNotificationContent()
             let handoffFailed = state["local_error"] as? Bool == true
-            content.title = handoffFailed ? "Home Assistant handoff failed"
+            content.title = handoffFailed ? "BeanKit server handoff failed"
                 : state["operation_status"] as? String == "failed" ? "BeanKit request failed" : "BeanKit not confirmed"
-            content.body = handoffFailed ? "The watch could not confirm that Home Assistant received your request."
-                : "Home Assistant could not confirm the requested outcome."
+            content.body = handoffFailed ? "The watch could not confirm that BeanKit server received your request."
+                : "BeanKit server could not confirm the requested outcome."
             content.sound = .default
             content.userInfo = ["operation_id": id, "kind": "outcome", "issued_at_ms": latest.issued.timeIntervalSince1970 * 1000]
             trace(id, "alert_submit_started")

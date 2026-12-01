@@ -43,7 +43,7 @@ struct ControlsView: View {
                 } else {
                     Image(systemName: "fan.fill").font(.largeTitle).foregroundStyle(.mint)
                     Text("BeanKit").font(.headline)
-                    Text("Connect to Home Assistant").font(.caption)
+                    Text("Connect to BeanKit server").font(.caption)
                     Button("Pair watch") { setup = true }
                 }
             }.padding(.horizontal, 5)

@@ -22,6 +22,7 @@ import Foundation
     }
 
     public static func available(_ state: [String: Any], for device: Device) -> Bool {
+        if state["observation_fresh"] as? Bool == false { return false }
         if ["fan", "light", "switch", "input_boolean"].contains(device.domain) {
             return ["on", "off"].contains(state["state"] as? String ?? "")
         }

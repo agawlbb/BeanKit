@@ -142,7 +142,8 @@ extension Panel {
         }
         switch type {
         case "on_duty":
-            guard !vehicle, awake_entity == nil, entity(city_pair_entity, domains: "sensor"), entity(departure_entity, domains: "sensor") else { throw ControlError.invalidConfiguration }
+            guard !vehicle, awake_entity == nil,
+                  (city_pair_entity == nil && departure_entity == nil || entity(city_pair_entity, domains: "sensor") && entity(departure_entity, domains: "sensor")) else { throw ControlError.invalidConfiguration }
         case "fan":
             guard entity(fan_entity, domains: "fan") else { throw ControlError.invalidConfiguration }
         case "driving":

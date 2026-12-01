@@ -15,11 +15,12 @@ public final class HTTP: @unchecked Sendable {
         session = URLSession(configuration: configuration, delegate: RedirectPolicy(), delegateQueue: nil)
     }
     deinit { session.invalidateAndCancel() }
-    public func post(_ base: String, path: String, body: [String: Any], token: String? = nil, maximumResponseBytes: Int = 24576) async throws -> [String: Any] {
+    public func post(_ base: String, path: String, body: [String: Any], token: String? = nil, authorization: String? = nil, maximumResponseBytes: Int = 24576) async throws -> [String: Any] {
         let url = try Connection.address(base).appendingPathComponent(path)
         var r = URLRequest(url: url); r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { r.setValue(token, forHTTPHeaderField: "X-Fan-Control-Pairing") }
+        if let authorization { r.setValue("Bearer " + authorization, forHTTPHeaderField: "Authorization") }
         r.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await session.data(for: r)
         try Task.checkCancellation()
@@ -41,7 +42,7 @@ public actor Integration {
         let packet = prepared.packet
         let aad = prepared.aad
         let key = SymmetricKey(data: try Data(hex: connection.token))
-        let result = try await http.post(address, path: "api/fan_control/watch/request", body: packet, maximumResponseBytes: body["action"] as? String == "exercise_music_chunk" ? 524288 : 262144)
+        let result = try await http.post(address, path: "v1/watch/request", body: packet, maximumResponseBytes: body["action"] as? String == "exercise_music_chunk" ? 524288 : 262144)
         let plain = try open(result, key: key, aad: aad + ":response")
         guard let json = try JSONSerialization.jsonObject(with: plain) as? [String: Any] else { throw ControlError.invalidResponse }
         return json

@@ -1,5 +1,17 @@
 ## Product scope
 
+## Current backend — December 1, 2026
+
+The user approved the standalone BeanKit server migration. Apps use `/v1` endpoints
+on the paired BeanKit server exclusively, including FlightSync data. Phone settings
+own pairing approval, HA entity/panel configuration and revocation. One-time
+re-pairing is required. This supersedes references below to HA as the app endpoint,
+operation owner, settings host, or holder of Apple signing credentials. BeanKit now
+owns those responsibilities; preserve all existing command deadlines, durable
+handoff, gray/teal receipt semantics, stale-callback protection and independent
+watch failure notification behavior. Read `../server/README.md`. App builds,
+releases, deployment and physical command checks still need explicit authorization.
+
 Do not add user-facing features, controls, screens or workflows unless the user
 requested them or they are necessary to complete the requested behavior. Ask before
 adding optional UI. Keep changes limited to the requested scope.

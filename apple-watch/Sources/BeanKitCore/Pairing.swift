@@ -19,15 +19,15 @@ public final class Pairing {
         let algorithm = Data([0x30,0x0d,0x06,0x09,0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01,0x05,0x00])
         let spki = der(0x30, algorithm + der(0x03, Data([0]) + pkcs1))
         let fingerprint = Data(SHA256.hash(data: spki)).hex.prefix(12).uppercased()
-        let created = try await http.post(address, path: "api/fan_control/pair/create", body: ["public_key": spki.base64EncodedString(), "platform": "watch_os"])
+        let created = try await http.post(address, path: "v1/pair/create", body: ["public_key": spki.base64EncodedString(), "platform": "watch_os"])
         guard let code = created["code"] as? String, code.range(of: "^[0-9]{8}$", options: .regularExpression) != nil,
               let token = created["device_token"] as? String, token.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
               created["fingerprint"] as? String == fingerprint, let expiry = created["expires_at"] as? Double,
               expiry > Date().timeIntervalSince1970, expiry <= Date().timeIntervalSince1970 + 610 else { throw ControlError.invalidResponse }
-        await progress("Code: \(code)\nFingerprint: \(fingerprint)\nIn Home Assistant choose BeanKit → Configure → Pair a watch. Compare every fingerprint character.")
+        await progress("Code: \(code)\nFingerprint: \(fingerprint)\nApprove this code in BeanKit on your phone. Compare every fingerprint character.")
         while Date().timeIntervalSince1970 < expiry {
             try await Task.sleep(nanoseconds: 5_000_000_000)
-            let response = try await http.post(address, path: "api/fan_control/pair/poll", body: [:], token: token)
+            let response = try await http.post(address, path: "v1/pair/poll", body: [:], token: token)
             if response["status"] as? String == "pending" { continue }
             guard response["status"] as? String == "ready", let envelope = response["envelope"] as? [String: Any], envelope["version"] as? Int == 1,
                   let wrappedText = envelope["wrapped_key"] as? String, let wrapped = Data(base64Encoded: wrappedText), wrapped.count == 256,
@@ -38,7 +38,7 @@ public final class Pairing {
             try Task.checkCancellation()
             try Vault.save(connection)
             guard Vault.load() == connection else { throw ControlError.invalidConfiguration }
-            _ = try await http.post(address, path: "api/fan_control/pair/acknowledge", body: [:], token: token)
+            _ = try await http.post(address, path: "v1/pair/acknowledge", body: [:], token: token)
             return connection
         }
         throw ControlError.notConfirmed

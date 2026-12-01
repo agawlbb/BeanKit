@@ -57,7 +57,6 @@ import BeanKitCore
         foregroundWork = Task {
             await loadDeliveredMessages()
             await registerPush()
-            await registerFlightPush()
             while !Task.isCancelled {
                 expireMessages()
                 _ = await refresh()
@@ -139,6 +138,19 @@ import BeanKitCore
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: PhoneDelegate.refreshID)
         try? BGTaskScheduler.shared.submit(request)
     }
+    func installServerGrant(_ grant: [String: Any]) throws {
+        let data = try JSONSerialization.data(withJSONObject: grant)
+        let next = try JSONDecoder().decode(Connection.self, from: data).validated()
+        guard next.companion == true else { throw ControlError.invalidConfiguration }
+        receive(["grant": data])
+        guard connection?.token == next.token else { throw ControlError.invalidConfiguration }
+    }
+    func serverRevoked(_ watchID: String) {
+        guard connection?.watch_id == watchID else { return }
+        foregroundWork?.cancel(); connection = nil; snapshot = nil; Vault.clear()
+        PhoneFlightSync.shared.forget(); flightSyncPaired = false
+        clearMessages(); saveMessages(); publish()
+    }
     func link() {
         guard session.activationState == .activated, session.isReachable else { error = "Open BeanKit on your watch."; return }
         session.sendMessage(["action": "link"], replyHandler: nil, errorHandler: { _ in Task { @MainActor in self.error = "Watch unavailable" } })
@@ -180,7 +192,7 @@ import BeanKitCore
         } catch {
             guard connection?.token == original.token, !Task.isCancelled else { return false }
             record("phone_failed", updateID: updateID)
-            self.error = "Home Assistant unavailable"
+            self.error = "BeanKit server unavailable"
             await flushReceipts()
             return false
         }
@@ -195,26 +207,9 @@ import BeanKitCore
         refreshedAt = Date(timeIntervalSince1970: Double(next.atMS) / 1000); error = ""
         publish()
     }
-    func pairFlightSync(_ secret: String) async -> Bool {
-        do {
-            try await PhoneFlightSync.shared.pair(secret: secret)
-            flightSyncPaired = true
-            await registerFlightPush()
-            publish()
-            return true
-        } catch {
-            self.error = "FlightSync pairing failed. Check the server secret and FlightSync server configuration."
-            return false
-        }
-    }
-    func registerFlightPush() async {
-        guard let token = pushToken,
-              let environment = Bundle.main.object(forInfoDictionaryKey: "FanControlAPNSEnvironment") as? String else { return }
-        await PhoneFlightSync.shared.register(token: token, environment: environment == "development" ? "sandbox" : "production")
-    }
     @discardableResult func refreshFlights() async -> Bool {
         let success = await PhoneFlightSync.shared.refresh()
-        if success { publish() }
+        if success { flightSyncPaired = PhoneFlightSync.shared.paired; publish() }
         return success
     }
     func saveSettings() {

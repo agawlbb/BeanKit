@@ -1,5 +1,15 @@
 # BeanKit for iPhone and Apple Watch
 
+**Current source migration:** both apps now use the standalone BeanKit server for
+commands, configuration, flights and notifications. Phone settings provide server
+setup, watch approval, panel editing and revocation. Gray/teal command receipt
+behavior is retained. The watch can refresh flights directly without the phone.
+The custom HA integration is retired from deployable source. A coordinated server
+deployment and app release, plus one-time re-pairing, are required; these steps have
+not been performed. See [setup, APIs and cutover](../server/README.md).
+
+The release records below describe previously installed versions.
+
 **Current TestFlight release:** 0.14.1 (49), iOS 17+ and watchOS 10+.
 The iPhone pairs directly with FlightSync using a server secret. The flight tile
 shows the remaining trip and flight numbers, opening on the next flight at

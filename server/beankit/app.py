@@ -1,0 +1,537 @@
+"""BeanKit's app API, owner administration, and scoped service publishing."""
+import asyncio
+import copy
+import hashlib
+import json
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+import re
+import secrets
+import time
+import uuid
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from .ha import HA, HomeAssistantError, async_dispatcher_send
+from .storage import Database
+from .domain import save
+from .domain.const import DOMAIN
+from .domain.manager import Manager
+from .domain.panels import configuration, find_panel, panel_state, validate_panel
+from .domain.protocol import address, devices, seal_response
+from .domain import companion, vehicle_operations as operations
+from .domain.push import PushCoordinator, registration
+from .domain.notifications import notification_text
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+async def body(request, limit=262144):
+    raw = bytearray()
+    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        raise HTTPException(415, "JSON required")
+    async with asyncio.timeout(5):
+        async for chunk in request.stream():
+            raw.extend(chunk)
+            if len(raw) > limit:
+                raise HTTPException(413, "Request too large")
+    try:
+        value = json.loads(raw)
+        if not isinstance(value, dict):
+            raise ValueError()
+        json.dumps(value, allow_nan=False)
+        return value
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(400, "Invalid JSON") from None
+
+
+def flight_data(value):
+    if not isinstance(value, dict) or value.get("version") != 1 or type(value.get("available")) is not bool:
+        raise ValueError("Invalid flight data")
+    flights = value.get("flights")
+    if not isinstance(flights, list) or len(flights) > 200:
+        raise ValueError("Invalid flights")
+    index = value.get("focused_flight_index")
+    if index is not None and (type(index) is not int or not 0 <= index < max(1, len(flights))):
+        raise ValueError("Invalid flight index")
+    for flight in flights:
+        for key in ("number", "city_pair", "departure", "arrival"):
+            text = flight.get(key) if isinstance(flight, dict) else None
+            if not isinstance(text, str) or not text or len(text) > 160:
+                raise ValueError("Invalid flight")
+        for key in ("departure", "arrival"):
+            if datetime.fromisoformat(flight[key].replace("Z", "+00:00")).tzinfo is None:
+                raise ValueError("Flight date requires timezone")
+        crew = flight.get("crew") or []
+        if not isinstance(crew, list) or len(crew) > 20:
+            raise ValueError("Invalid crew")
+        for member in crew:
+            if not isinstance(member, dict) or not isinstance(member.get("employee_number"), str) or not 1 <= len(member["employee_number"]) <= 160:
+                raise ValueError("Invalid crew member")
+            for key in ("first_name", "last_name"):
+                if member.get(key) is not None and (not isinstance(member[key], str) or len(member[key]) > 255):
+                    raise ValueError("Invalid crew name")
+        for key in ("departure_timezone", "scheduled_departure", "scheduled_arrival", "actual_departure", "actual_arrival", "status", "route", "departure_gate"):
+            if flight.get(key) is not None and (not isinstance(flight[key], str) or len(flight[key]) > (4096 if key == "route" else 160)):
+                raise ValueError("Invalid flight field")
+        inbound = flight.get("inbound")
+        if inbound is not None:
+            if not isinstance(inbound, dict):
+                raise ValueError("Invalid inbound flight")
+            for key in ("number", "city_pair", "status", "estimated_arrival"):
+                if inbound.get(key) is not None and (not isinstance(inbound[key], str) or len(inbound[key]) > (64 if key == "status" else 160)):
+                    raise ValueError("Invalid inbound field")
+    if value.get("source_last_success") is not None and not isinstance(value["source_last_success"], str):
+        raise ValueError("Invalid source timestamp")
+    return value
+
+
+class Backend:
+    def __init__(self, config, ha=None):
+        self.config = config
+        self.public_url = address(config["public_url"], external=True)
+        self.db = Database(Path(config["private_dir"]) / "beankit.sqlite3")
+        self.ha = ha or HA(config["ha_url"], Path(config["ha_token_file"]).read_text().strip(), config["private_dir"])
+        self.state, self.deliveries, self.attempts = {}, {}, {}
+        self.admin_lock, self.delivery_lock = asyncio.Lock(), asyncio.Lock()
+        self.runtime = None
+        self.worker = None
+
+    async def start(self):
+        self.state = await self.db.store("owner").async_load() or {}
+        self.deliveries = await self.db.store("deliveries").async_load() or {}
+        store = self.db.store("devices")
+        saved = await store.async_load() or {}
+        self.runtime = {"manager": Manager(saved.get("watches"), nonces=saved.get("nonces")),
+                        "store": store, "lock": asyncio.Lock(), "operation_store": self.db.store("operations"),
+                        "push_settings": self.config.get("apns", {})}
+        self.ha.data[DOMAIN] = self.runtime
+        self.runtime["push"] = PushCoordinator(self.ha, self.runtime)
+        await operations.restore(self.ha, self.runtime, await self.runtime["operation_store"].async_load())
+        # An interrupted notification dispatch is ambiguous and must not be replayed.
+        for job in self.deliveries.values():
+            if job.get("status") == "dispatching":
+                job["status"] = "unconfirmed"
+        await self.persist_deliveries()
+        await self.ha.start()
+        self.runtime["push"].updated()
+        self.worker = asyncio.create_task(self.deliver())
+
+    async def close(self):
+        self.runtime["unloading"] = True
+        self.worker.cancel()
+        await asyncio.gather(self.worker, return_exceptions=True)
+        tasks = [op["task"] for op in self.runtime.get("vehicle_operations", {}).values()]
+        tasks += list(self.runtime.get("operation_notifications", {}).values())
+        tasks += [wake["task"] for wake in self.runtime.get("vehicle_wakes", {}).values()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await operations.persist(self.runtime)
+        await self.runtime["push"].close()
+        await self.ha.close()
+        await self.db.close()
+
+    async def persist_deliveries(self):
+        await self.db.store("deliveries").async_save(self.deliveries)
+
+    async def persist_acceptance(self):
+        await self.db.save_many({"owner": self.state, "deliveries": self.deliveries,
+                                "devices": {"watches": self.runtime["manager"].watches,
+                                            "nonces": self.runtime["manager"].nonces,
+                                            "push_settings": self.runtime.get("push_settings", {})}})
+
+    async def operation(self, watch_id, watch, value, received):
+        result = operations.handle(self.ha, self.runtime, watch_id, watch, value, received_ms=received)
+        await operations.persist(self.runtime)
+        op = self.runtime.get("vehicle_operations", {}).get((watch_id, value["operation_id"]))
+        if op:
+            operations.event(op, "accepted")
+            await operations.persist(self.runtime)
+            if op.get("gate"):
+                op["gate"].set()
+            result = operations.snapshot(self.ha, op)
+        return result
+
+    def authorize_owner(self, request):
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        expected = self.state.get("credential_hash", "")
+        if not expected or not secrets.compare_digest(digest(token), expected):
+            raise HTTPException(401, "Owner authentication required")
+
+    def authorize_service(self, request, capability, watch_id):
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        for name, scope in self.config.get("services", {}).items():
+            if secrets.compare_digest(digest(token), scope.get("credential_hash", "")):
+                if capability not in scope.get("capabilities", []) or watch_id not in scope.get("watch_ids", []):
+                    raise HTTPException(403, "Service scope denied")
+                return name
+        raise HTTPException(401, "Service authentication required")
+
+    def rate_limit(self, request, action, maximum):
+        now = time.monotonic()
+        self.attempts = {key: [t for t in values if t > now - 60] for key, values in self.attempts.items() if values and values[-1] > now - 60}
+        key = (request.client.host if request.client else "unknown", action)
+        if key not in self.attempts and len(self.attempts) >= 128:
+            raise HTTPException(429, "Try later")
+        queue = self.attempts.setdefault(key, [])
+        if len(queue) >= maximum:
+            raise HTTPException(429, "Try later")
+        queue.append(now)
+
+    async def request(self, packet, received):
+        runtime = self.runtime
+        async with runtime["lock"]:
+            watch, value = runtime["manager"].authenticate(packet)
+            secret = watch["companion"]["secret"] if packet.get("credential") == "companion" else watch["secret"]
+            await save(runtime)
+            action = value.get("action")
+            if action in ("companion_grant", "companion_revoke", "companion_snapshot", "companion_settings", "companion_push_register", "companion_unlink"):
+                result = companion.handle(self.ha, watch, value)
+                await save(runtime)
+                async_dispatcher_send(self.ha, "updated")
+            elif action == "config":
+                result = configuration(watch)
+            elif action in ("operation_submit", "operation_status", "operation_cancel"):
+                result = await self.operation(packet["watch_id"], watch, value, received)
+            elif action == "push_register":
+                if value.get("purpose") not in (None, "command_outcomes"):
+                    raise ValueError("Invalid notification purpose")
+                field = "command_push_registration" if value.get("purpose") else "push_registration"
+                if field != "push_registration" or watch.get(field, {}).get("destination") != "phone":
+                    watch[field] = registration(value)
+                await save(runtime)
+                for op in runtime.get("vehicle_operations", {}).values():
+                    if op["watch_id"] == packet["watch_id"]:
+                        operations.queue_outcome(self.ha, runtime, op)
+                result = {"status": "registered_with_server"}
+            elif action == "push_receipts":
+                from .domain.push_trace import record_events
+                result = record_events(watch, packet["watch_id"], value.get("events"))
+                await save(runtime)
+            elif action == "panel_state":
+                result = operations.observed(self.ha, find_panel(watch, value.get("panel_id")))
+            elif action == "state":
+                entity = value.get("entity")
+                if entity not in [d["entity"] for d in watch["devices"]]:
+                    raise ValueError("Device not approved")
+                result = operations.observed(self.ha, {"type": "device", "entity": entity})
+            elif action == "flight_snapshot":
+                result = self.flight_snapshot(packet["watch_id"])
+            else:
+                raise ValueError("Unsupported action; commands require durable operations")
+            return seal_response(secret, packet, result)
+
+    def flight_snapshot(self, watch_id):
+        record = self.state.get("data", {}).get(watch_id, {}).get("flights")
+        if record is None:
+            return {"version": 1, "available": False, "flights": [], "beankit_configured": False}
+        result = copy.deepcopy(record["payload"])
+        if time.time() > record["expires"]:
+            result["available"] = False
+        result["beankit_configured"] = True
+        result["generation"] = record["generation"]
+        return result
+
+    async def deliver(self):
+        while True:
+            try:
+                for key in list(self.deliveries):
+                    async with self.delivery_lock:
+                        job = self.deliveries.get(key)
+                        if not job:
+                            continue
+                        if time.time() > job["expires"] + 86400:
+                            del self.deliveries[key]
+                            await self.persist_deliveries()
+                            continue
+                        if job["status"] != "pending":
+                            continue
+                        if time.time() < job.get("retry_at", 0):
+                            continue
+                        watch = self.runtime["manager"].watches.get(job["watch_id"])
+                        service = self.config.get("services", {}).get(job["service"], {})
+                        if (not watch or digest(watch["secret"]) != job["recipient_hash"]
+                                or service.get("credential_hash") != job["service_hash"]):
+                            job["status"] = "cancelled"
+                        elif time.time() >= job["expires"]:
+                            job["status"] = "expired"
+                        if job["status"] != "pending":
+                            await self.persist_deliveries()
+                            continue
+                        field = "push_registration" if job["destination"] == "phone" else "command_push_registration"
+                        target = dict(watch.get(field, {}))
+                        target["destination"] = job["destination"]
+                        if not target.get("device_token"):
+                            continue
+                        credential = watch.get("companion", {}).get("secret") if job["destination"] == "phone" else watch["secret"]
+                        def current():
+                            latest = self.runtime["manager"].watches.get(job["watch_id"])
+                            current_credential = (watch.get("companion", {}).get("secret") if job["destination"] == "phone" else watch.get("secret"))
+                            current_target = dict(watch.get(field, {}))
+                            current_target["destination"] = job["destination"]
+                            return (latest is watch and current_credential == credential and credential is not None
+                                    and current_target == target and digest(watch["secret"]) == job["recipient_hash"])
+                        job["status"] = "dispatching"
+                        await self.persist_deliveries()
+                    payload = {"aps": {"alert": {"title": job["title"], "body": job["message"]}, "sound": "default"},
+                               "fancontrol": {"notification": True, "update_id": job["id"], "watch_id": job["watch_id"], "sent_at_ms": job["accepted_ms"]}}
+                    result = await self.runtime["push"].send(target, payload, update_id=job["id"], push_type="alert", collapse_id="bk-" + job["id"], current=current)
+                    async with self.delivery_lock:
+                        code = result["http_status"]
+                        job["status"] = "accepted_by_apns" if code == 202 else "unconfirmed" if code == 0 else "failed"
+                        if result.get("apns_status") in (429, 500, 503):
+                            job["status"] = "pending"
+                            job["retry_at"] = time.time() + 15
+                        job["result"] = result
+                        if job["status"] != "pending":
+                            job.pop("message", None)
+                            job.pop("title", None)
+                        await self.persist_deliveries()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                # A job saved at the dispatch boundary is never blindly replayed.
+                pass
+            await asyncio.sleep(1)
+
+
+def create_app(config, ha=None):
+    @asynccontextmanager
+    async def lifespan(app):
+        backend = Backend(config, ha)
+        app.state.backend = backend
+        await backend.start()
+        try:
+            yield
+        finally:
+            await backend.close()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def privacy(request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.exception_handler(ValueError)
+    async def invalid(request, error):
+        return JSONResponse({"error": "Request rejected"}, status_code=400)
+
+    @app.get("/health")
+    async def health(request: Request):
+        return {"status": "running", "ha_connected": request.app.state.backend.ha.ready}
+
+    @app.post("/v1/owner/setup")
+    async def setup(request: Request):
+        backend = request.app.state.backend
+        backend.rate_limit(request, "setup", 5)
+        value = await body(request, 4096)
+        async with backend.admin_lock:
+            expected = backend.config.get("setup_credential_hash", "")
+            if backend.state.get("credential_hash") or not expected or not secrets.compare_digest(digest(value.get("credential", "")), expected):
+                raise HTTPException(403, "Setup unavailable")
+            token = secrets.token_hex(32)
+            backend.state["credential_hash"] = digest(token)
+            try:
+                await backend.db.store("owner").async_save(backend.state)
+            except Exception:
+                backend.state.pop("credential_hash", None)
+                raise
+            return {"token": token, "url": backend.public_url}
+
+    @app.post("/v1/pair/{action}")
+    async def pair(action: str, request: Request):
+        backend = request.app.state.backend
+        backend.rate_limit(request, action, 5 if action == "create" else 30)
+        value = await body(request, 4096)
+        async with backend.runtime["lock"]:
+            manager = backend.runtime["manager"]
+            if action == "create" and value.get("platform") == "watch_os":
+                return manager.create(value["public_key"], "watch_os")
+            if action in ("poll", "acknowledge"):
+                return manager.poll(request.headers.get("X-Fan-Control-Pairing", ""), action == "acknowledge")
+            raise ValueError("Unsupported pairing action")
+
+    @app.post("/v1/watch/request")
+    async def watch(request: Request):
+        received = int(time.time() * 1000)
+        packet = await body(request, 24576)
+        try:
+            return await request.app.state.backend.request(packet, received)
+        except (ValueError, KeyError, TypeError, HomeAssistantError):
+            raise HTTPException(403, "Request rejected") from None
+        except Exception as error:
+            from cryptography.exceptions import InvalidTag
+            if isinstance(error, InvalidTag):
+                raise HTTPException(403, "Request rejected") from None
+            raise
+
+    @app.post("/v1/owner/{action}")
+    async def owner(action: str, request: Request):
+        backend = request.app.state.backend
+        backend.authorize_owner(request)
+        value = await body(request)
+        runtime = backend.runtime
+        async with runtime["lock"]:
+            manager = runtime["manager"]
+            if action == "catalog":
+                if not backend.ha.ready:
+                    raise HTTPException(503, "Home Assistant unavailable")
+                return {"entities": [{"id": entity, "name": state.attributes.get("friendly_name", entity)} for entity, state in sorted(backend.ha._states.items())]}
+            if action == "watches":
+                return {"watches": [{"id": key, "name": watch["name"]} for key, watch in manager.watches.items()]}
+            if action == "pair_lookup":
+                session = manager.lookup(value["code"])
+                return {"fingerprint": session["fingerprint"]}
+            if action == "pair_approve":
+                session = manager.lookup(value["code"])
+                if value.get("fingerprint") != session["fingerprint"]:
+                    raise ValueError("Fingerprint mismatch")
+                config = {"name": value.get("name", "Watch")[:80], "url": backend.public_url, "remote_url": backend.public_url,
+                          "entity": "", "devices": [], "panels": [], "owner_id": backend.ha.owner_id, "platform": "watch_os"}
+                watch_id = manager.approve(value["code"], config)
+                try:
+                    await save(runtime)
+                except Exception:
+                    manager.watches.pop(watch_id, None)
+                    session.pop("envelope", None)
+                    session.pop("watch_id", None)
+                    raise
+                return {"watch_id": watch_id}
+            watch_id = value.get("watch_id")
+            watch = manager.watches.get(watch_id)
+            if watch is None:
+                raise HTTPException(404, "Watch unavailable")
+            if action in ("operation_submit", "operation_status", "operation_cancel"):
+                return await backend.operation(watch_id, watch, {**value, "action": action}, int(time.time() * 1000))
+            if action == "configuration":
+                return {"revision": watch["revision"], "devices": watch["devices"], "panels": watch.get("panels", []), "active": configuration(watch)["entity"]}
+            if action == "configure":
+                if value.get("revision") != watch["revision"]:
+                    raise HTTPException(409, "Refresh configuration first")
+                entity_ids = value.get("entities", [])
+                if entity_ids:
+                    devices(entity_ids)
+                panels = [validate_panel(panel) for panel in value.get("panels", [])]
+                if len(entity_ids) + len(panels) > 16 or len({p["id"] for p in panels}) != len(panels):
+                    raise ValueError("Invalid panel count or duplicate ID")
+                approved = set(entity_ids)
+                approved.update(v for p in panels for k, v in p.items() if k.endswith("_entity") and v)
+                if not backend.ha.ready or any(entity not in backend.ha._states for entity in approved):
+                    raise ValueError("HA entity unavailable")
+                if any(p["type"] == "work_morning" and backend.ha._states[p["battery_entity"]].attributes.get("unit_of_measurement") != "%" for p in panels):
+                    raise ValueError("Select a percentage battery sensor")
+                selected = value.get("active", "")
+                candidates = entity_ids + ["panel." + p["id"] for p in panels]
+                if selected not in candidates and (selected or candidates):
+                    raise ValueError("Select an approved opening tile")
+                previous = copy.deepcopy(watch)
+                watch.update(devices=[{"entity": entity, "title": str(backend.ha._states[entity].attributes.get("friendly_name", entity))[:80]} for entity in entity_ids],
+                             panels=panels, active_panel=selected[6:] if selected.startswith("panel.") else "", entity=selected if not selected.startswith("panel.") else "", revision=watch["revision"] + 1)
+                try:
+                    await save(runtime)
+                except Exception:
+                    watch.clear()
+                    watch.update(previous)
+                    raise
+                async_dispatcher_send(backend.ha, "updated")
+                return {"revision": watch["revision"]}
+            if action == "link":
+                result = companion.handle(backend.ha, watch, {"action": "companion_grant"})
+                await save(runtime)
+                return {**result, "watch_id": watch_id}
+            if action == "revoke":
+                del manager.watches[watch_id]
+                try:
+                    await save(runtime)
+                except Exception:
+                    manager.watches[watch_id] = watch
+                    raise
+                return {"status": "revoked"}
+            raise ValueError("Unsupported owner action")
+
+    @app.post("/v1/services/{kind}")
+    async def publish(kind: str, request: Request):
+        backend = request.app.state.backend
+        value = await body(request)
+        watch_id = value.get("watch_id")
+        capability = "notifications" if kind == "notifications" else "selection" if kind == "selection" else "data:flights" if kind == "data" and value.get("type") == "flights" else ""
+        service = backend.authorize_service(request, capability, watch_id)
+        identity = value.get("event_id")
+        if not isinstance(identity, str) or not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,128}", identity):
+            raise ValueError("Invalid event ID")
+        ttl = value.get("ttl_seconds", 300)
+        if type(ttl) is not int or not 1 <= ttl <= 43200:
+            raise ValueError("Invalid expiry")
+        async with backend.runtime["lock"]:
+            watch = backend.runtime["manager"].watches.get(watch_id)
+            if watch is None:
+                raise HTTPException(404, "Watch unavailable")
+            recipient_hash = digest(watch["secret"])
+        key = service + ":" + identity
+        payload_hash = digest(json.dumps(value, sort_keys=True, separators=(",", ":")))
+        async with backend.delivery_lock:
+            old = backend.deliveries.get(key)
+            if old:
+                if old["payload_hash"] != payload_hash:
+                    raise HTTPException(409, "Event ID payload changed")
+                # A prior write failure must never turn an in-memory duplicate into
+                # an acknowledgment of ownership that was not committed.
+                await backend.persist_acceptance()
+                return {"id": old["id"], "status": old["status"]}
+            if len(backend.deliveries) >= 4096:
+                raise HTTPException(503, "Delivery queue full")
+            job = {"id": str(uuid.uuid4()), "service": service, "service_hash": backend.config["services"][service]["credential_hash"],
+                   "watch_id": watch_id, "recipient_hash": recipient_hash, "payload_hash": payload_hash,
+                   "expires": time.time() + ttl, "accepted_ms": int(time.time() * 1000), "status": "pending"}
+            if kind == "notifications":
+                destination = value.get("destination", "phone")
+                if destination not in ("phone", "watch"):
+                    raise ValueError("Invalid destination")
+                job.update(title=notification_text(value.get("title", "BeanKit"), 200), message=notification_text(value.get("message"), 1500), destination=destination)
+            elif kind == "data" and value.get("type") == "flights" and value.get("version") == 1:
+                payload = flight_data(value.get("payload"))
+                async with backend.admin_lock:
+                    data = backend.state.setdefault("data", {}).setdefault(watch_id, {})
+                    # Monotonic producer revisions prevent delayed updates reverting the tile.
+                    revision = value.get("revision")
+                    current_data = data.get("flights", {})
+                    if type(revision) is not int or revision < 1 or revision <= current_data.get("revision", 0):
+                        raise HTTPException(409, "Stale data revision")
+                    data["flights"] = {"payload": payload, "expires": job["expires"], "revision": revision,
+                                       "generation": max(current_data.get("generation", 0) + 1, job["accepted_ms"])}
+                job["status"] = "stored"
+            elif kind == "selection":
+                async with backend.runtime["lock"]:
+                    if backend.runtime["manager"].watches.get(watch_id) is not watch:
+                        raise HTTPException(404, "Watch unavailable")
+                    active = value.get("active")
+                    if active not in [d["entity"] for d in configuration(watch)["devices"]]:
+                        raise ValueError("Select an approved tile")
+                    watch["active_panel"] = active[6:] if active.startswith("panel.") else ""
+                    if not active.startswith("panel."):
+                        watch["entity"] = active
+                    watch["revision"] += 1
+                job["status"] = "stored"
+            else:
+                raise ValueError("Unsupported delivery type")
+            backend.deliveries[key] = job
+            await backend.persist_acceptance()
+        if job["status"] == "stored":
+            backend.runtime["push"].queue(watch_id, "configuration")
+        return JSONResponse({"id": job["id"], "status": job["status"]}, status_code=202)
+
+    return app
+
+
+def configured_app():
+    config = json.loads(Path(os.environ["BEANKIT_CONFIG_FILE"]).read_text())
+    return create_app(config)

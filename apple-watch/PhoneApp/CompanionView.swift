@@ -20,7 +20,7 @@ struct CompanionView: View {
             if model.connection == nil {
                 NavigationStack {
                     List {
-                        Button("Link watch", action: model.link)
+                        NavigationLink("Connect to BeanKit") { ServerSettingsView() }
                         if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
                     }.navigationTitle("BeanKit")
                 }
@@ -215,26 +215,13 @@ private struct ExerciseMusicView: View {
 private struct SettingsView: View {
     @ObservedObject private var model = PhoneModel.shared
     @State private var headset = ""
-    @State private var flightSecret = ""
-    @State private var pairingFlight = false
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
     @State private var enablingNotifications = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     var body: some View {
         Form {
-            Section("FlightSync") {
-                if model.flightSyncPaired { Text("Paired").foregroundStyle(.secondary) }
-                SecureField("Server secret", text: $flightSecret)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button(model.flightSyncPaired ? "Pair again" : "Pair FlightSync") {
-                    pairingFlight = true
-                    Task { @MainActor in
-                        defer { pairingFlight = false }
-                        if await model.pairFlightSync(flightSecret) { flightSecret = "" }
-                    }
-                }.disabled(pairingFlight || flightSecret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+            NavigationLink("BeanKit server") { ServerSettingsView() }
             Section("Headset") {
                 TextField("Name", text: $headset)
                     .autocorrectionDisabled()

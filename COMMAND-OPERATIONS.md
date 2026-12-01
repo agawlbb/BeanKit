@@ -1,4 +1,21 @@
-# Durable Apple command operations — HA 0.9.0
+# Durable Apple command operations
+
+## Current source — standalone BeanKit server
+
+BeanKit now owns the durable operation engine in `server/beankit/domain/` and
+persists it in SQLite before acceptance or dispatch. Apps submit to
+`/v1/watch/request`; owner-authenticated phone submissions use the same engine.
+HA service calls and evidence reads use its native WebSocket API. The existing
+180-second delivery deadline, 15-second read-only grace, captured target/intent,
+deduplication, cancellation, restart recovery and one-shot dispatch boundaries
+remain. Teal means BeanKit durably received the command, not physical success.
+BeanKit holds the Apple key and sends final watch failures through the isolated
+watch destination. See [server API and coordinated migration](server/README.md).
+
+Deployment and the coordinated app build remain pending. The prior integration
+implementation and its regression tests are retained only as test fixtures.
+
+## Historical HA 0.9.0 contract and release record
 
 Apple 0.8.0 submits `operation_submit` for every HA control (vehicle aliases remain
 compatible). Required fields are operation_id (UUID), issued_at_ms, absolute command,
