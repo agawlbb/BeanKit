@@ -318,6 +318,11 @@ async def test_phone_migration_keeps_missing_legacy_roles_without_dispatch(servi
     assert watch['panels'][0]['climate_entity'] == 'climate.removed_car'
     assert watch['active_panel'] == 'morning'
     backend.ha.services.async_call.assert_not_awaited()
+    linked = (await client.post('/v1/owner/link', json={'watch_id': 'd'*32}, headers=owner)).json()
+    snapshot_request = packet('d'*32, linked['token'], {'action': 'companion_snapshot'})
+    snapshot_request['credential'] = 'companion'
+    assert (await client.post('/v1/watch/request', json=snapshot_request)).status_code == 200
+    backend.ha.services.async_call.assert_not_awaited()
     # Ordinary configuration edits still reject missing entities: this is only
     # preservation of the owner's existing OS-connected watch configuration.
     backend.ha.ready = True
