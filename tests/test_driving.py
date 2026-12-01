@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import pytest
 from custom_components.fan_control.panels import validate_panel, panel_state, panel_command, configuration
-from custom_components.fan_control.config_flow import FanControlOptions
+from custom_components.fan_control.config_flow import BeanKitOptions
 from custom_components.fan_control import WatchView
 from .test_api import runtime, request
 from .test_protocol import packet
@@ -143,7 +143,7 @@ async def test_explicit_wake_is_role_scoped_and_does_not_need_online_car():
 async def test_native_driving_add_edit_selection_and_removal_do_not_call_devices():
     hass, manager, watch_id, states = setup_driving()
     manager.watches[watch_id]["panels"] = []
-    flow = FanControlOptions(); flow.hass = hass; flow.watch_id = watch_id
+    flow = BeanKitOptions(); flow.hass = hass; flow.watch_id = watch_id
     assert "add_driving" in (await flow.async_step_panel_menu())["menu_options"]
     assert (await flow.async_step_add_driving())["step_id"] == "driving"
     assert (await flow.async_step_driving(PANEL))["type"] == "create_entry"
@@ -158,7 +158,7 @@ async def test_native_driving_add_edit_selection_and_removal_do_not_call_devices
 @pytest.mark.asyncio
 async def test_native_form_rejects_wrong_roles_missing_entities_unsupported_covers_and_changed_id():
     hass, manager, watch_id, states = setup_driving()
-    flow = FanControlOptions(); flow.hass = hass; flow.watch_id = watch_id; flow.editing_panel = "driving"
+    flow = BeanKitOptions(); flow.hass = hass; flow.watch_id = watch_id; flow.editing_panel = "driving"
     for value in ({**PANEL, "id": "other"}, {**PANEL, "trunk_entity": "cover.missing"}):
         assert (await flow.async_step_driving(value))["errors"] == {"base": "invalid_panel"}
     states["cover.example_trunk"].attributes["supported_features"] = 1

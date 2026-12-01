@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import pytest
 from custom_components.fan_control.panels import validate_panel, panel_state, panel_command, configuration
 from custom_components.fan_control.companion import handle
-from custom_components.fan_control.config_flow import FanControlOptions
+from custom_components.fan_control.config_flow import BeanKitOptions
 from custom_components.fan_control.push import dependencies
 from .test_notifications import setup
 
@@ -32,7 +32,7 @@ def test_roles_cannot_authorize_other_domains(role):
 @pytest.mark.asyncio
 async def test_native_panel_create_edit_and_snapshot_messages():
     hass, manager, wid, push, watch = setup()
-    flow = FanControlOptions(); flow.hass = hass; flow.watch_id = wid
+    flow = BeanKitOptions(); flow.hass = hass; flow.watch_id = wid
     assert (await flow.async_step_add_on_duty())["step_id"] == "on_duty"
     assert (await flow.async_step_on_duty(PANEL))["type"] == "create_entry"
     assert (await flow.async_step_edit_panel({"panel_id": "on_duty"}))["step_id"] == "on_duty"

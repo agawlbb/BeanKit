@@ -1,4 +1,4 @@
-name: FanControlWatch
+name: BeanKitWatch
 options:
   bundleIdPrefix: dev.fancontrol
   deploymentTarget:
@@ -11,7 +11,7 @@ settings:
     MARKETING_VERSION: '0.13.7'
     CURRENT_PROJECT_VERSION: '47'
 packages:
-  FanControlCore:
+  BeanKitCore:
     path: .
 targets:
   ActivePanelComplication:
@@ -32,12 +32,12 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
-  FanControlWatch:
+  BeanKitWatch:
     type: application
     platform: watchOS
     sources: [WatchApp]
     dependencies:
-      - package: FanControlCore
+      - package: BeanKitCore
       - target: ActivePanelComplication
         embed: true
     settings:
@@ -54,13 +54,13 @@ targets:
         Release:
           APNS_ENVIRONMENT: production
     entitlements:
-      path: WatchApp/FanControlWatch.entitlements
+      path: WatchApp/BeanKitWatch.entitlements
       properties:
         aps-environment: development
     info:
       path: WatchApp/Info.plist
       properties:
-        CFBundleDisplayName: Fan Control
+        CFBundleDisplayName: BeanKit
         CFBundlePackageType: APPL
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -78,13 +78,13 @@ targets:
             CFBundleURLSchemes: [fancontrol]
     scheme:
       gatherCoverageData: false
-  FanControl:
+  BeanKit:
     type: application
     platform: iOS
     sources: [PhoneApp]
     dependencies:
-      - package: FanControlCore
-      - target: FanControlWatch
+      - package: BeanKitCore
+      - target: BeanKitWatch
         embed: true
         link: false
         copy:
@@ -105,13 +105,13 @@ targets:
         Release:
           APNS_ENVIRONMENT: production
     entitlements:
-      path: PhoneApp/FanControl.entitlements
+      path: PhoneApp/BeanKit.entitlements
       properties:
         aps-environment: development
     info:
       path: PhoneApp/Info.plist
       properties:
-        CFBundleDisplayName: Fan Control
+        CFBundleDisplayName: BeanKit
         CFBundlePackageType: APPL
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

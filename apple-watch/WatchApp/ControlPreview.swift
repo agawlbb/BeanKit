@@ -1,6 +1,6 @@
 #if DEBUG
 import Foundation
-import FanControlCore
+import BeanKitCore
 
 // Explicit simulator-only launch fixtures; never pair, save credentials or send requests.
 enum ControlPreview {

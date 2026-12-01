@@ -1,7 +1,7 @@
 import Foundation
 import WatchConnectivity
 import WatchKit
-import FanControlCore
+import BeanKitCore
 
 extension Notification.Name { static let companionSnapshotSaved = Notification.Name("companionSnapshotSaved") }
 

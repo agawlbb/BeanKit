@@ -1,6 +1,6 @@
 import Foundation
 import UserNotifications
-import FanControlCore
+import BeanKitCore
 
 // Independent of view lifetime and network delivery. Cancel only with matching
 // confirmation; an HTTP completion or accepted/pending operation is insufficient.

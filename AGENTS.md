@@ -1,4 +1,4 @@
-# Unified FanControl repository
+# Unified BeanKit repository
 
 ## Development location
 
@@ -12,13 +12,13 @@ Home Assistant lives at the root. Apple apps live under `apple-watch/`; apply
 that directory's AGENTS.md for Apple work. Never reintroduce Wear OS source.
 Run tools from each component's directory. Root `.github/workflows/` owns all
 workflows; builds and releases require explicit user authorization. The canonical
-checkout is `/home/dev/projects/FanControl` after migration acceptance.
+checkout is `/home/dev/projects/BeanKit` after migration acceptance.
 
 # Home Assistant integration development
 
 ## Repository workflow
 
-Canonical repository: `agawlbb/FanControl`; default branch: `main`.
+Canonical repository: `agawlbb/BeanKit`; default branch: `main`.
 Follow the VM-wide working procedure in `/home/dev/projects/AGENTS.md`.
 Use the existing checkout on `main`, one task at a time; no routine task
 branches, extra worktrees or ownership claims. Commit and push completed source changes to `main`.

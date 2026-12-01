@@ -1,5 +1,5 @@
 import SwiftUI
-import FanControlCore
+import BeanKitCore
 
 struct PodcastView: View {
     @ObservedObject private var player = PodcastPlayer.shared

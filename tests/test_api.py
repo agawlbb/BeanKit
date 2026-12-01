@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 from custom_components.fan_control import PairView, WatchView, async_setup_entry, command, read_body
 from custom_components.fan_control.manager import Manager
-from custom_components.fan_control.config_flow import FanControlOptions
+from custom_components.fan_control.config_flow import BeanKitOptions
 from custom_components.fan_control.select import WatchSelection
 from .test_protocol import CONFIG, packet, session
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -75,7 +75,7 @@ def test_unapproved_commands(entity, action):
 async def test_native_pairing_flow_and_revoke():
     hass, manager, _, _ = runtime()
     created = session(manager, rsa.generate_private_key(public_exponent=65537, key_size=2048))
-    flow = FanControlOptions(); flow.hass = hass
+    flow = BeanKitOptions(); flow.hass = hass
     assert (await flow.async_step_init())["type"] == "menu"
     assert (await flow.async_step_pair({"code": created["code"]}))["step_id"] == "confirm"
     assert (await flow.async_step_confirm({"matches": False}))["step_id"] == "confirm"

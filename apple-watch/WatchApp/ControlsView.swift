@@ -1,5 +1,5 @@
 import SwiftUI
-import FanControlCore
+import BeanKitCore
 
 struct ControlsView: View {
     @StateObject private var model = WatchModel()
@@ -42,7 +42,7 @@ struct ControlsView: View {
                     Text("No panel selected").font(.headline)
                 } else {
                     Image(systemName: "fan.fill").font(.largeTitle).foregroundStyle(.mint)
-                    Text("Fan Control").font(.headline)
+                    Text("BeanKit").font(.headline)
                     Text("Connect to Home Assistant").font(.caption)
                     Button("Pair watch") { setup = true }
                 }

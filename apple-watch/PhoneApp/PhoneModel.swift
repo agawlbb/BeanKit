@@ -3,7 +3,7 @@ import SwiftUI
 import WatchConnectivity
 import BackgroundTasks
 import UserNotifications
-import FanControlCore
+import BeanKitCore
 
 @MainActor final class PhoneModel: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = PhoneModel()
@@ -140,7 +140,7 @@ import FanControlCore
         try? BGTaskScheduler.shared.submit(request)
     }
     func link() {
-        guard session.activationState == .activated, session.isReachable else { error = "Open Fan Control on your watch."; return }
+        guard session.activationState == .activated, session.isReachable else { error = "Open BeanKit on your watch."; return }
         session.sendMessage(["action": "link"], replyHandler: nil, errorHandler: { _ in Task { @MainActor in self.error = "Watch unavailable" } })
     }
     func unlink() {

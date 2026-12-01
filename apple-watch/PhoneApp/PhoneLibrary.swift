@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import CryptoKit
 import WatchConnectivity
-import FanControlCore
+import BeanKitCore
 
 @MainActor final class PhoneLibrary: ObservableObject {
     static let shared = PhoneLibrary()

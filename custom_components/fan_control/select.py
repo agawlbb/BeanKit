@@ -50,7 +50,7 @@ class WatchSelection(SelectEntity):
     @property
     def device_info(self):
         watch = self.watch or {}
-        return DeviceInfo(identifiers={(DOMAIN, self.watch_id)}, name=watch.get("name", "Watch"), manufacturer="Fan Control", model="Apple Watch" if watch.get("platform") == "watch_os" else "Wear OS watch")
+        return DeviceInfo(identifiers={(DOMAIN, self.watch_id)}, name=watch.get("name", "Watch"), manufacturer="BeanKit", model="Apple Watch" if watch.get("platform") == "watch_os" else "Wear OS watch")
 
     @property
     def watch(self):

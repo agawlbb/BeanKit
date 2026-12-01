@@ -1,14 +1,14 @@
 {
-  "title": "Fan Control",
+  "title": "BeanKit",
   "config": {
     "step": {
       "user": {
-        "title": "Set up Fan Control",
+        "title": "Set up BeanKit",
         "description": "Enable local watch pairing. After adding the integration, choose Configure to approve your watch and select its devices."
       }
     },
     "abort": {
-      "already_configured": "Fan Control is already configured."
+      "already_configured": "BeanKit is already configured."
     }
   },
   "options": {
@@ -77,7 +77,7 @@
           "activate_panel": "Select active panel",
           "add_exercise": "Add Exercise panel",
           "add_driving": "Add Driving panel",
-          "add_fan": "Add Fan Control panel",
+          "add_fan": "Add BeanKit panel",
           "add_on_duty": "Add On Duty panel"
         }
       },
@@ -151,7 +151,7 @@
         }
       },
       "fan": {
-        "title": "Fan Control panel",
+        "title": "BeanKit panel",
         "description": "Choose a fan. This panel is optional, like Exercise, Driving and Work Morning. Panel IDs must be unique for this watch and remain unchanged when editing.",
         "data": {
           "id": "Panel ID",

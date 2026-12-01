@@ -1,4 +1,4 @@
-name: Fan Control Watch TestFlight
+name: BeanKit Watch TestFlight
 on:
   push:
     branches: [codex/fancontrol-watch-testflight]
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: false
         with:
-          name: FanControlWatch-signed
+          name: BeanKitWatch-signed
           path: build/signed/*.ipa
           if-no-files-found: error
           retention-days: 7

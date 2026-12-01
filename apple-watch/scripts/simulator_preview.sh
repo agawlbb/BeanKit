@@ -16,7 +16,7 @@ if os.environ.get('FLIGHT_PREVIEW_ONLY') == 'true' and (not preferred or 'Ultra 
     raise SystemExit('Flight regression requires the Ultra 4 device type before creating any simulator')
 if preferred and not any(device['name']==preferred['name'] for _, device in candidates):
     runtime=sorted({runtime for runtime, _ in candidates})[-1]
-    result=subprocess.run(['xcrun', 'simctl', 'create', 'FanControl Ultra Preview', preferred['identifier'], runtime],
+    result=subprocess.run(['xcrun', 'simctl', 'create', 'BeanKit Ultra Preview', preferred['identifier'], runtime],
                           capture_output=True, text=True)
     if result.returncode == 0:
         created_udid=result.stdout.strip()
@@ -48,7 +48,7 @@ cleanup_simulator() {
 }
 trap cleanup_simulator EXIT
 xcrun simctl bootstatus "$udid" -b
-xcrun simctl install "$udid" build/Build/Products/Debug-watchsimulator/FanControlWatch.app
+xcrun simctl install "$udid" build/Build/Products/Debug-watchsimulator/BeanKitWatch.app
 if [[ "${FLIGHT_PREVIEW_ONLY:-false}" == true ]]; then
     for mode in focused completed delayed crew completed-crew long; do
         if [[ "$mode" == focused ]]; then

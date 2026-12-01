@@ -107,7 +107,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.upload }}
         with:
-          name: FanControlWatch-signed
+          name: BeanKitWatch-signed
           path: |
             apple-watch/build/signed/*.ipa
           if-no-files-found: error
@@ -116,7 +116,7 @@ jobs:
         if: ${{ always() && inputs.upload }}
         uses: actions/upload-artifact@v4
         with:
-          name: FanControlWatch-TestFlight-processing
+          name: BeanKitWatch-TestFlight-processing
           path: apple-watch/build/testflight-processing.json
           if-no-files-found: ignore
           retention-days: 7

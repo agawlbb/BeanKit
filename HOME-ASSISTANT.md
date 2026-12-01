@@ -1,4 +1,4 @@
-# Fan Control for Home Assistant
+# BeanKit for Home Assistant
 
 ## Phone-only messages — 0.14.0
 
@@ -23,17 +23,17 @@ HA base `e6fcd334780ef9afe30f69b15783204e1126e7db`.
 
 Deployed November 6, 2026; see [deployment evidence](DEPLOYMENT-DIRECT-APNS.md).
 
-HA sends all Fan Control push traffic directly to Apple's APNs service over
+HA sends all BeanKit push traffic directly to Apple's APNs service over
 HTTP/2: iPhone automation alerts, passive snapshot refreshes and watch command
 outcomes. There is no relay URL, relay shared secret, relay registration call or
 relay database in the active delivery path. Existing iPhone/watch apps and HA
-pairings remain compatible. The Fan Control iPhone topic stays
+pairings remain compatible. The BeanKit iPhone topic stays
 `dev.fancontrol.watch`; watch outcomes stay on `dev.fancontrol.watch.watchkitapp`.
 
 Install the APNs P-256 `.p8` signing key as `/config/fancontrol-apns.p8` with mode
-`0600` and an owner readable by HA. In **Fan Control → Configure → Apple push
+`0600` and an owner readable by HA. In **BeanKit → Configure → Apple push
 notifications**, enter the Apple Team ID and APNs Key ID, then enable push.
-The key must authorize both Fan Control app topics in the environment used by
+The key must authorize both BeanKit app topics in the environment used by
 registered devices. Key IDs are saved through HA's native options flow; the key
 itself remains outside the integration source and diagnostics. Protect this file
 in HA backups as you would pairing credentials. Never put it in Git or send it
@@ -67,9 +67,9 @@ Live APNs acceptance is checked separately during credential migration.
 
 ## Automation notifications — 0.11.0
 
-Home Assistant automations and scripts can call **Fan Control: Send notification**
-(`fan_control.send_notification`). Select the Fan Control Apple Watch device whose
-linked **Fan Control iPhone app** should receive the alert, then enter a title and
+Home Assistant automations and scripts can call **BeanKit: Send notification**
+(`fan_control.send_notification`). Select the BeanKit Apple Watch device whose
+linked **BeanKit iPhone app** should receive the alert, then enter a title and
 message. This does not use the Home Assistant Companion app or its notify services.
 
 ```yaml
@@ -81,19 +81,19 @@ data:
 ```
 
 Use the action's Recipient picker to populate `device_id`; it is HA's device ID,
-not the watch's pairing ID. Title defaults to Fan Control (maximum 200 UTF-8 bytes);
+not the watch's pairing ID. Title defaults to BeanKit (maximum 200 UTF-8 bytes);
 message is required (maximum 1500 UTF-8 bytes). Unicode and line breaks are supported.
 The action is available to administrators and automations. It sends one notification
 to the selected watch's linked phone, without changing selection or waking vehicles.
 
-Requires this integration, direct APNs credentials, and a Fan Control iPhone build
+Requires this integration, direct APNs credentials, and a BeanKit iPhone build
 containing the Notifications settings section. Link the phone to the selected watch,
-enable Apple push in Fan Control's HA options, then open Fan Control on iPhone and use
+enable Apple push in BeanKit's HA options, then open BeanKit on iPhone and use
 **Settings → Notifications → Enable notifications**. If permission was denied, use
-**Notification settings** to change it in iOS. FanControl 0.10.0 (24) and HA 0.12.0
+**Notification settings** to change it in iOS. BeanKit 0.10.0 (24) and HA 0.12.0
 are released/deployed; see [On Duty activation and deployment evidence](ON-DUTY.md).
 
-HA sends a visible APNs alert directly to Fan Control's iPhone topic
+HA sends a visible APNs alert directly to BeanKit's iPhone topic
 `dev.fancontrol.watch`. It does not wait for background execution on either app.
 Apple may display it on the watch instead, depending on device state, mirroring,
 Focus and notification settings. Successful action completion means APNs accepted
@@ -122,7 +122,7 @@ receives an Apple private key or HA admin token. Phone
 registration replaces the legacy watch destination for that watch. Diagnostics
 distinguish phone receipt/save and watch save; missing evidence remains unknown.
 
-# Fan Control for Home Assistant
+# BeanKit for Home Assistant
 
 > **Wear OS maintenance paused — October 20, 2026.** The Wear OS app is no longer actively maintained as of this date. Wear OS code changes and builds are paused unless explicitly requested by the maintainer. Existing Wear OS source and releases remain available, but updates and fixes should not be expected during the pause. This pause applies only to Wear OS; Apple Watch and the shared Home Assistant integration are outside its scope.
 
@@ -130,31 +130,31 @@ Licensed under GNU AGPL-3.0-only. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.
 
 Pair and configure a standalone Wear OS watch entirely inside Home Assistant. The watch discovers HA on home Wi-Fi, displays an eight-digit code and fingerprint, and receives its selected devices and local/remote addresses after you approve pairing. No password or HA access token needs to be typed on the watch. No hosted website or phone companion is required.
 
-Requires Home Assistant 2026.10 or newer and the integration-enabled Fan Control watch app. This is an initial custom integration, not an official Home Assistant component.
+Requires Home Assistant 2026.10 or newer and the integration-enabled BeanKit watch app. This is an initial custom integration, not an official Home Assistant component.
 
 ## Configurable watch panels
 
 Available starting with HA 0.5.2: Apple Watch Driving panels support an optional **Podcast script** selector in the native panel editor. Select `script.baby_blue_podcast_play` to start the first unfinished episode from the selected queue on Spotify Joe's current device. The role is stored per panel as `podcast_entity`; only that approved script can be dispatched by the `podcast` command. Missing, running, unknown or unavailable scripts cannot dispatch. Podcast availability is independent of vehicle wake state. Existing Driving panels remain compatible without this optional role. The 0.5.2 Podcast update passed 172 integration tests and was deployed on October 20, 2026. Its selector and saved script links were verified through native options flows; playback was not executed for validation. Later 0.6.0 source work is separate from this deployment.
 
-In **Settings → Devices & services → Fan Control → Configure → Manage watch panels**, choose a watch and **Add Work Morning panel**. Select a battery percentage sensor, a climate power entity (or switch/input boolean), and a script using HA entity pickers. Panel names and button labels are editable; no personal entity IDs are compiled into the watch. Battery sensors must use `%`; climate entities must support HA power on/off. Missing sensor values show `?%`, unavailable climate controls are disabled, and running scripts cannot be started again from the panel.
+In **Settings → Devices & services → BeanKit → Configure → Manage watch panels**, choose a watch and **Add Work Morning panel**. Select a battery percentage sensor, a climate power entity (or switch/input boolean), and a script using HA entity pickers. Panel names and button labels are editable; no personal entity IDs are compiled into the watch. Battery sensors must use `%`; climate entities must support HA power on/off. Missing sensor values show `?%`, unavailable climate controls are disabled, and running scripts cannot be started again from the panel.
 
 The Work Morning layout places battery percentage on the left and the climate toggle on the right of its top row, with a full-width script button in the bottom row. A script response confirms dispatch, not that the entire script completed. Existing fan controls and their speed mapping remain unchanged. The app shows only the HA-selected panel.
 
-Choose **Select active panel** in the panel manager, or use the watch's new **Tile panel** select entity in an automation with `select.select_option`. Its options are `devices` and your stable panel IDs (default `work_morning`). Alternatively call **Fan Control: Set active watch panel** (`fan_control.set_active_panel`) with the Watch ID and Panel ID. `devices` restores the active device controls. The existing **Tile device** selector and `fan_control.set_active_device` also restore device controls when selecting a device.
+Choose **Select active panel** in the panel manager, or use the watch's new **Tile panel** select entity in an automation with `select.select_option`. Its options are `devices` and your stable panel IDs (default `work_morning`). Alternatively call **BeanKit: Set active watch panel** (`fan_control.set_active_panel`) with the Watch ID and Panel ID. `devices` restores the active device controls. The existing **Tile device** selector and `fan_control.set_active_device` also restore device controls when selecting a device.
 
 Panels are stored per watch. Up to eight panels and sixteen total device/panel pages are supported. Their configured roles authorize only percentage reads, climate power, and their selected script; the watch cannot substitute another entity or an arbitrary service. Panel ID stays fixed when editing so automations do not break. Changing panel entities invalidates existing tile buttons until refresh. Removing the active panel falls back to device controls. For Apple clients, routine updates arrive through phone snapshots; direct command validation remains on the watch. Background checks read selection/configuration only; they do not read device state, wake a vehicle, or run commands, and they do not hold Wi-Fi on.
 
 
 ## Install
 
-Copy `custom_components/fan_control` into the same directory under your Home Assistant configuration directory. Restart Home Assistant, then choose **Settings → Devices & services → Add integration → Fan Control**. No changes to `configuration.yaml` are needed.
+Copy `custom_components/fan_control` into the same directory under your Home Assistant configuration directory. Restart Home Assistant, then choose **Settings → Devices & services → Add integration → BeanKit**. No changes to `configuration.yaml` are needed.
 
 HACS can also install it as a custom Integration repository when the repository is accessible to HACS. Private repositories may require access that HACS's normal GitHub authorization does not provide; manual installation works without giving HACS additional GitHub permissions.
 
 ## Pair and configure
 
 1. On Apple Watch, enter your local or HTTPS HA address and choose Pair.
-2. Keep the watch's pairing screen visible. On a phone or computer, open **Settings → Devices & services → Fan Control → Configure → Pair a watch**.
+2. Keep the watch's pairing screen visible. On a phone or computer, open **Settings → Devices & services → BeanKit → Configure → Pair a watch**.
 3. Enter the eight-digit code. Compare **all 12 fingerprint characters** with the watch and confirm only when they match.
 4. Name the watch, select an administrator who owns its access, approve devices/panels and an opening selection (a fan is optional). Local and remote addresses default from HA's network settings; review them before approving. The remote address must use HTTPS and already provide working remote access (including Home Assistant Cloud).
 5. The watch stores its connection settings securely. Add the Active Panel complication if desired; opening restores HA selection.
@@ -165,7 +165,7 @@ To change devices, use **Configure → Configure watch devices and addresses**. 
 
 Fans retain power controls and six speeds mapped to **16, 33, 50, 66, 83, 100 percent**. Lights, switches and input booleans support power controls; scripts and scenes have a Run button. Additional device types can be added with explicit control adapters and server allowlists.
 
-Use the **Fan Control: Set active watch device** action (`fan_control.set_active_device`) in any automation or script. Select an entity already approved for that watch and supply its full Watch ID, shown on the watch's setup screen. This changes the desired tile device without turning the physical device on or off. Apple clients receive selection through phone snapshots and visible entry validation. A tap on a stale tile is converted into a refresh if the active device changed, rather than controlling the newly selected device.
+Use the **BeanKit: Set active watch device** action (`fan_control.set_active_device`) in any automation or script. Select an entity already approved for that watch and supply its full Watch ID, shown on the watch's setup screen. This changes the desired tile device without turning the physical device on or off. Apple clients receive selection through phone snapshots and visible entry validation. A tap on a stale tile is converted into a refresh if the active device changed, rather than controlling the newly selected device.
 
 Each paired watch also has a **Tile device** select entity in HA. You can choose its active device from that dropdown or use the standard **Select: Select option** action in automations, without entering a watch ID. A revoked watch's selector becomes unavailable.
 
@@ -203,7 +203,7 @@ Live verification on Home Assistant 2026.10.1 also confirmed integration loading
 
 ## Removing watch devices
 
-Open a Fan Control watch device in **Settings → Devices & services → Devices**, then choose **Delete** from its menu. HA removes its registry device and associated entities; the integration first revokes its watch credential and pending pairing handoff. This also works for previously revoked, unavailable watch devices. Removing the active watch requires pairing it again before use.
+Open a BeanKit watch device in **Settings → Devices & services → Devices**, then choose **Delete** from its menu. HA removes its registry device and associated entities; the integration first revokes its watch credential and pending pairing handoff. This also works for previously revoked, unavailable watch devices. Removing the active watch requires pairing it again before use.
 
 
 ## Optional vehicle wake on visible entry
@@ -237,7 +237,7 @@ Integration 0.3.3 schedules the one-time Exercise music request five seconds aft
 
 ## Driving tile (watch 1.5.0 / integration 0.4.0)
 
-In Fan Control's native HA Configure flow, choose Manage watch panels, select
+In BeanKit's native HA Configure flow, choose Manage watch panels, select
 the watch and Add Driving panel. Select distinct garage and trunk `cover`
 entities with explicit open/close support, the vehicle's climate entity, wake
 button and online binary sensor. Add the separate **Driving** tile on the watch.
@@ -297,7 +297,7 @@ Deployment validation: 163 integration tests and Python compilation passed.
 
 ## Apple Watch setup (0.5.0)
 
-Apple Watch pairing accepts the watch name, owner and HA addresses without requiring a fan. Add Fan Control as an optional panel in Manage watch panels, alongside Exercise, Driving and Work Morning. The first panel on a watch without devices becomes active. Existing Android and Apple Watch device approvals remain supported.
+Apple Watch pairing accepts the watch name, owner and HA addresses without requiring a fan. Add BeanKit as an optional panel in Manage watch panels, alongside Exercise, Driving and Work Morning. The first panel on a watch without devices becomes active. Existing Android and Apple Watch device approvals remain supported.
 
 Exercise explicitly requires a playlist when its optional Spotify player is selected. Leave both blank to skip Spotify. Invalid submissions retain their field values, including the watch name. Only Driving has a car identification color picker. Device registry names update from the saved watch configuration, and authenticated watchOS identification repairs legacy Apple Watch records on first connection from watch app 0.2.0.
 
@@ -341,7 +341,7 @@ Delivery ends 180 seconds after the tap; a final 15 seconds allows read-only evi
 checks. Exercise alerts remain silent during normal wake/retry delays. Missing evidence
 is reported as **not confirmed**, not proof of physical failure. Unlock and climate-on
 are required for Stop; 63 F remains best effort. Scripts/horn acknowledge dispatch only,
-and ambiguous one-shot requests are never replayed by FanControl.
+and ambiguous one-shot requests are never replayed by BeanKit.
 
 The morning Exercise automation now uses Joe's arrival alone at either exercise
 location during 06:00–09:00, avoiding delayed car GPS. Configuration changes and

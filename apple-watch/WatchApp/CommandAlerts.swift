@@ -1,6 +1,6 @@
 import Foundation
 import UserNotifications
-import FanControlCore
+import BeanKitCore
 
 // Short handoff failures are local. Accepted execution failures use HA outcome APNs.
 @MainActor final class CommandAlerts: NSObject, UNUserNotificationCenterDelegate {
@@ -115,7 +115,7 @@ import FanControlCore
             let content = UNMutableNotificationContent()
             let handoffFailed = state["local_error"] as? Bool == true
             content.title = handoffFailed ? "Home Assistant handoff failed"
-                : state["operation_status"] as? String == "failed" ? "Fan Control request failed" : "Fan Control not confirmed"
+                : state["operation_status"] as? String == "failed" ? "BeanKit request failed" : "BeanKit not confirmed"
             content.body = handoffFailed ? "The watch could not confirm that Home Assistant received your request."
                 : "Home Assistant could not confirm the requested outcome."
             content.sound = .default

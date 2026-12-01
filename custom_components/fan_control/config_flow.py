@@ -15,23 +15,23 @@ from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 
-class FanControlFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class BeanKitFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input=None):
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
         if user_input is not None:
-            return self.async_create_entry(title="Fan Control", data={})
+            return self.async_create_entry(title="BeanKit", data={})
         return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return FanControlOptions()
+        return BeanKitOptions()
 
 
-class FanControlOptions(config_entries.OptionsFlow):
+class BeanKitOptions(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         # HA protects native options endpoints with require_admin. Options context
         # does not carry the browser's user ID, so select an active admin owner explicitly.
@@ -255,7 +255,7 @@ class FanControlOptions(config_entries.OptionsFlow):
         existing = {**existing, **(user_input or {})}
         return self.async_show_form(step_id="fan", errors=errors, data_schema=vol.Schema({
             vol.Required("id", default=existing.get("id", "fan")): str,
-            vol.Required("name", default=existing.get("name", "Fan Control")): str,
+            vol.Required("name", default=existing.get("name", "BeanKit")): str,
             vol.Required("fan_entity", **({"default": existing["fan_entity"]} if existing.get("fan_entity") else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain="fan")),
         }))
 

@@ -109,7 +109,7 @@ async def test_watch_outcome_registration_is_separate_from_phone(monkeypatch):
     assert (await push.command_outcome(op))["http_status"] == 202
     assert push.send.await_args_list[0].args[0]["destination"] == "watch"
     assert push.send.await_args_list[0].args[0]["device_token"] == "a"*64
-    assert push.send.await_args_list[0].args[1]["aps"]["alert"]["title"] == "Fan Control request failed"
+    assert push.send.await_args_list[0].args[1]["aps"]["alert"]["title"] == "BeanKit request failed"
     assert push.send.await_args_list[0].kwargs["push_type"] == "alert"
 
 @pytest.mark.asyncio

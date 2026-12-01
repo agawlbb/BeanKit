@@ -48,12 +48,12 @@ jobs:
         run: xcodegen generate
       - name: Compile iPhone simulator companion
         if: ${{ !inputs.preview_only }}
-        run: xcodebuild -project FanControlWatch.xcodeproj -scheme FanControl -destination 'generic/platform=iOS Simulator' -derivedDataPath build-phone CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKit -destination 'generic/platform=iOS Simulator' -derivedDataPath build-phone CODE_SIGNING_ALLOWED=NO build
       - name: Capture iPhone companion
         if: ${{ !inputs.validation_only && !inputs.preview_only }}
         run: bash scripts/phone_preview.sh
       - name: Compile watchOS simulator app
-        run: xcodebuild -project FanControlWatch.xcodeproj -scheme FanControlWatch -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKitWatch -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Capture watch simulator first launch
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.validation_only) }}
         env:
@@ -67,17 +67,17 @@ jobs:
           fi
       - name: Compile unsigned watchOS archive
         if: ${{ !inputs.validation_only && !inputs.preview_only }}
-        run: xcodebuild -project FanControlWatch.xcodeproj -scheme FanControl -destination 'generic/platform=iOS' -archivePath build/FanControlWatch.xcarchive CODE_SIGNING_ALLOWED=NO archive
+        run: xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKit -destination 'generic/platform=iOS' -archivePath build/BeanKitWatch.xcarchive CODE_SIGNING_ALLOWED=NO archive
       - uses: actions/upload-artifact@v4
         with:
-          name: FanControlWatch-unsigned
+          name: BeanKitWatch-unsigned
           path: |
             apple-watch/build/watch-*.png
             apple-watch/build/watch-simulator-selection.json
             apple-watch/build/phone-*.png
-            apple-watch/build-phone/Build/Products/Debug-iphonesimulator/FanControl.app
-            apple-watch/build/FanControlWatch.xcarchive
-            apple-watch/build/Build/Products/Debug-watchsimulator/FanControlWatch.app
+            apple-watch/build-phone/Build/Products/Debug-iphonesimulator/BeanKit.app
+            apple-watch/build/BeanKitWatch.xcarchive
+            apple-watch/build/Build/Products/Debug-watchsimulator/BeanKitWatch.app
           retention-days: 7
 
 

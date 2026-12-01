@@ -1,4 +1,4 @@
-"""Wait for the uploaded FanControl build to finish Apple's processing."""
+"""Wait for the uploaded BeanKit build to finish Apple's processing."""
 import base64
 import json
 import os
@@ -31,7 +31,7 @@ def request(path, body=None):
         return json.loads(content) if content else {}
 
 apps = request('apps?' + urllib.parse.urlencode({'filter[bundleId]': 'dev.fancontrol.watch'}))['data']
-assert len(apps) == 1, 'FanControl App Store Connect app missing or ambiguous'
+assert len(apps) == 1, 'BeanKit App Store Connect app missing or ambiguous'
 app = apps[0]['id']
 if os.environ.get('CHECK_BUILD_NUMBER_ONLY') == 'true':
     # Inspect uploaded builds before creating an archive or submitting anything.

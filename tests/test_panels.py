@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 import pytest
 from custom_components.fan_control.panels import validate_panel, configuration, panel_state, panel_command
-from custom_components.fan_control.config_flow import FanControlOptions
+from custom_components.fan_control.config_flow import BeanKitOptions
 from custom_components.fan_control.select import PanelSelection
 from custom_components.fan_control import WatchView
 from .test_api import runtime, request
@@ -62,7 +62,7 @@ def test_running_script_is_not_dispatched_again():
 @pytest.mark.asyncio
 async def test_panel_flow_and_selector_do_not_control_physical_devices():
     hass, manager, watch_id, _ = with_panel(); manager.watches[watch_id]["panels"] = []
-    flow = FanControlOptions(); flow.hass = hass
+    flow = BeanKitOptions(); flow.hass = hass
     assert (await flow.async_step_panels({"watch_id": watch_id}))["type"] == "menu"
     assert (await flow.async_step_add_panel())["step_id"] == "panel"
     assert (await flow.async_step_panel(PANEL))["type"] == "create_entry"
@@ -80,7 +80,7 @@ async def test_panel_flow_and_selector_do_not_control_physical_devices():
 @pytest.mark.asyncio
 async def test_active_panel_form_defaults_to_saved_selection():
     hass, manager, watch_id, _ = with_panel()
-    flow = FanControlOptions(); flow.hass = hass; flow.watch_id = watch_id
+    flow = BeanKitOptions(); flow.hass = hass; flow.watch_id = watch_id
     manager.watches[watch_id]["active_panel"] = "work_morning"
     result = await flow.async_step_activate_panel()
     key = next(key for key in result["data_schema"].schema if str(key) == "panel_id")

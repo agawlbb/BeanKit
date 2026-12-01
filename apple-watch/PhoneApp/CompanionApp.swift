@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import BackgroundTasks
 import UserNotifications
-import FanControlCore
+import BeanKitCore
 
 @main struct CompanionApp: App {
     @UIApplicationDelegateAdaptor(PhoneDelegate.self) private var delegate

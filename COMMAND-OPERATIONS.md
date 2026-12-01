@@ -43,7 +43,7 @@ The HA workflow was temporarily enabled for validation and restored to its prior
 manually disabled state. No live HA service command or deployment was performed.
 
 Apple 0.8.0/build 17 implementation and 42 core tests plus unsigned iPhone/watch
-simulator build evidence are documented in FanControlWatch/COMMAND-DELIVERY.md.
+simulator build evidence are documented in BeanKitWatch/COMMAND-DELIVERY.md.
 Both components must be installed together before evaluating the new command API.
 Paired-device cellular, immediate wrist-down/navigation, sleeping-car and physical
 state checks remain required; automated tests use synthetic targets only.

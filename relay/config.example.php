@@ -1,6 +1,6 @@
 <?php
 // Install OUTSIDE every public document root: /home/negaau5/fancontrol-private/config.php
-// Directory mode 0700, files 0600. Never put this file or the .p8 key in FanControl/.
+// Directory mode 0700, files 0600. Never put this file or the .p8 key in BeanKit/.
 return [
     'enabled' => false,
     'team_id' => '',

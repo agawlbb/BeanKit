@@ -1,5 +1,5 @@
 import SwiftUI
-import FanControlCore
+import BeanKitCore
 
 @MainActor enum PushDiagnostics {
     static let shared = PushTrace()

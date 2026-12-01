@@ -13,7 +13,7 @@ PY
 )
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
-xcrun simctl install "$udid" build-phone/Build/Products/Debug-iphonesimulator/FanControl.app
+xcrun simctl install "$udid" build-phone/Build/Products/Debug-iphonesimulator/BeanKit.app
 xcrun simctl launch "$udid" dev.fancontrol.watch
 sleep 3
 xcrun simctl io "$udid" screenshot build/phone-first-launch.png

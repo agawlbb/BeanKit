@@ -47,7 +47,7 @@ def request(path, body=None):
 identifier = "dev.fancontrol.watch.watchkitapp.activepanel"
 result = request("bundleIds?"+urllib.parse.urlencode({"filter[identifier]":identifier}))
 if not result["data"]:
-    result = request("bundleIds", {"data":{"type":"bundleIds", "attributes":{"identifier":identifier,"name":"Fan Control Active Panel Complication","platform":"IOS"}}})
+    result = request("bundleIds", {"data":{"type":"bundleIds", "attributes":{"identifier":identifier,"name":"BeanKit Active Panel Complication","platform":"IOS"}}})
     print("Registered active-panel complication bundle ID")
 else:
     print("Active-panel complication bundle ID already registered")

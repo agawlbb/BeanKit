@@ -9,14 +9,14 @@ python3 scripts/register_bundle.py
 swift test
 xcodegen generate
 mkdir -p build
-xcodebuild -project FanControlWatch.xcodeproj -scheme FanControl -configuration Release \
-  -jobs 2 -destination 'generic/platform=iOS' -archivePath build/FanControlWatch.xcarchive \
+xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKit -configuration Release \
+  -jobs 2 -destination 'generic/platform=iOS' -archivePath build/BeanKitWatch.xcarchive \
   DEVELOPMENT_TEAM="$IOS_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" -allowProvisioningUpdates "${auth[@]}" archive
 python3 - <<'PY'
 import os, plistlib
 from pathlib import Path
-archive=Path('build/FanControlWatch.xcarchive/Products/Applications')
+archive=Path('build/BeanKitWatch.xcarchive/Products/Applications')
 apps=list(archive.glob('*.app'))
 assert len(apps)==1, 'Missing distribution container'
 watch=list((apps[0]/'Watch').glob('*.app'))
@@ -38,7 +38,7 @@ Path('build/ExportOptions.plist').write_bytes(plistlib.dumps({
     'signingStyle':'automatic','manageAppVersionAndBuildNumber':False,'destination':'export'}))
 PY
 
-xcodebuild -exportArchive -archivePath build/FanControlWatch.xcarchive -exportPath build/signed \
+xcodebuild -exportArchive -archivePath build/BeanKitWatch.xcarchive -exportPath build/signed \
   -exportOptionsPlist build/ExportOptions.plist -allowProvisioningUpdates "${auth[@]}"
 # Archive with the existing imported identity; distribution signing happens at export.
 python3 - <<'PY'
@@ -72,7 +72,7 @@ from pathlib import Path
 p=Path('build/ExportOptions.plist'); options=plistlib.loads(p.read_bytes())
 options['destination']='upload'; Path('build/UploadOptions.plist').write_bytes(plistlib.dumps(options))
 PY
-  xcodebuild -exportArchive -archivePath build/FanControlWatch.xcarchive -exportPath build/upload \
+  xcodebuild -exportArchive -archivePath build/BeanKitWatch.xcarchive -exportPath build/upload \
     -exportOptionsPlist build/UploadOptions.plist -allowProvisioningUpdates "${auth[@]}"
 fi
 

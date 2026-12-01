@@ -133,11 +133,11 @@ async def test_exercise_configuration_form_and_reads_are_passive():
     from .test_api import runtime, request
     from .test_protocol import packet
     from custom_components.fan_control import WatchView
-    from custom_components.fan_control.config_flow import FanControlOptions
+    from custom_components.fan_control.config_flow import BeanKitOptions
     hass, manager, watch_id, _ = runtime()
     _, states = fixture()
     hass.states.get = states.get
-    flow = FanControlOptions(); flow.hass = hass; flow.watch_id = watch_id; flow.editing_panel = None
+    flow = BeanKitOptions(); flow.hass = hass; flow.watch_id = watch_id; flow.editing_panel = None
     assert (await flow.async_step_exercise(PANEL))["type"] == "create_entry"
     secret = manager.watches[watch_id]["secret"]
     for body in ({"action":"config"}, {"action":"panel_state", "panel_id":"exercise"}):

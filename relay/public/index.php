@@ -17,7 +17,7 @@ function refresh_payload(string $update, string $watch): string {
 function outcome_payload(string $operation, string $status): string {
     $failed = in_array($status, ['failed','unconfirmed'], true);
     $aps = $failed
-        ? ['alert'=>['title'=>$status === 'failed' ? 'Fan Control request failed' : 'Fan Control not confirmed',
+        ? ['alert'=>['title'=>$status === 'failed' ? 'BeanKit request failed' : 'BeanKit not confirmed',
                      'body'=>$status === 'failed' ? 'Home Assistant could not complete your request.' : 'Home Assistant could not confirm the requested outcome.'],
            'sound'=>'default', 'content-available'=>1, 'thread-id'=>'fancontrol-'.$operation]
         : ['content-available'=>1];
@@ -64,7 +64,7 @@ function jwt(array $config): string {
 try {
     if (($_SERVER['HTTPS'] ?? '') !== 'on') { reply(403, ['error'=>'https_required']); }
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        reply(200, ['service'=>'FanControl push relay','protocol'=>1,'status'=>'available','authentication'=>'required']);
+        reply(200, ['service'=>'BeanKit push relay','protocol'=>1,'status'=>'available','authentication'=>'required']);
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         header('Allow: GET, POST'); reply(405, ['error'=>'method_not_allowed']);

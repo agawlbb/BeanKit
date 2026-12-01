@@ -11,7 +11,7 @@ installation only; it does not change an installed Home Assistant server.
 Run inside VM development (`dev bash`); check that the project environment exists:
 
 ```bash
-cd /home/dev/projects/FanControl
+cd /home/dev/projects/BeanKit
 .venv-ha/bin/python scripts/check_test_dependencies.py
 .venv-ha/bin/python scripts/runtime_check.py
 ```

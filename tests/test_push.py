@@ -119,12 +119,12 @@ async def test_revoked_during_attempt_persistence_never_gets_refresh():
 
 @pytest.mark.asyncio
 async def test_apple_settings_persist_across_configuration_and_stop_selection(monkeypatch):
-    from custom_components.fan_control.config_flow import FanControlOptions
+    from custom_components.fan_control.config_flow import BeanKitOptions
     from custom_components.fan_control import save
     from custom_components.fan_control.exercise import select_driving_after_stop
     from .test_stop_driving import setup
     hass, _, watch, data, key, op = setup()
-    flow = FanControlOptions(); flow.hass = hass
+    flow = BeanKitOptions(); flow.hass = hass
     from custom_components.fan_control import apns
     monkeypatch.setattr(apns, "credentials", lambda *args: object())
     settings = {"enabled": True, "team_id":"SYNTHETIC1", "key_id":"SYNTHETIC2"}
@@ -142,7 +142,7 @@ async def test_apple_settings_persist_across_configuration_and_stop_selection(mo
 
 @pytest.mark.asyncio
 async def test_changing_apple_settings_cancels_old_delivery():
-    from custom_components.fan_control.config_flow import FanControlOptions
+    from custom_components.fan_control.config_flow import BeanKitOptions
     hass, manager, watch_id, push = setup_push()
     started = asyncio.Event()
     async def send(*args, **kwargs):
@@ -152,7 +152,7 @@ async def test_changing_apple_settings_cancels_old_delivery():
     push.updated()
     old_task = push.tasks[watch_id]
     await started.wait()
-    flow = FanControlOptions(); flow.hass = hass
+    flow = BeanKitOptions(); flow.hass = hass
     await flow.async_step_push({"enabled":False,"team_id":"SYNTHETIC3","key_id":"SYNTHETIC4"})
     assert old_task.cancelled()
     assert not push.tasks and not push.pending and push.apns.cached is None

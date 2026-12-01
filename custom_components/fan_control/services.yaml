@@ -43,7 +43,7 @@ send_notification:
   fields:
     device_id:
       name: Recipient
-      description: Select the Fan Control Apple Watch whose linked iPhone should receive the alert.
+      description: Select the BeanKit Apple Watch whose linked iPhone should receive the alert.
       required: true
       selector:
         device:
@@ -51,7 +51,7 @@ send_notification:
             - integration: fan_control
     title:
       name: Title
-      description: Up to 200 UTF-8 bytes. Defaults to Fan Control.
+      description: Up to 200 UTF-8 bytes. Defaults to BeanKit.
       example: Garage still open
       selector:
         text:

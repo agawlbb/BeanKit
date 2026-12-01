@@ -1,5 +1,5 @@
 import SwiftUI
-import FanControlCore
+import BeanKitCore
 
 /// Crew scrolling owns the Crown while presented; the flight page stays selected.
 struct FlightCrewView: View {

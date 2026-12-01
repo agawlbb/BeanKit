@@ -24,7 +24,7 @@ def notification_text(value, limit):
 
 SCHEMA = vol.Schema({
     vol.Required("device_id"): str,
-    vol.Optional("title", default="Fan Control"): lambda value: notification_text(value, 200),
+    vol.Optional("title", default="BeanKit"): lambda value: notification_text(value, 200),
     vol.Required("message"): lambda value: notification_text(value, 1500),
 })
 
@@ -38,9 +38,9 @@ def register_service(hass, runtime):
         identities = [value for domain, value in device.identifiers if domain == DOMAIN] if device else []
         if (device is None or runtime["entry"].entry_id not in device.config_entries
                 or len(identities) != 1):
-            raise HomeAssistantError("Select a Fan Control Apple Watch with a linked iPhone")
+            raise HomeAssistantError("Select a BeanKit Apple Watch with a linked iPhone")
         if runtime["manager"].watches.get(identities[0], {}).get("platform") != "watch_os":
-            raise HomeAssistantError("Select a Fan Control Apple Watch")
+            raise HomeAssistantError("Select a BeanKit Apple Watch")
         return identities[0]
 
     async def send_notification(call):

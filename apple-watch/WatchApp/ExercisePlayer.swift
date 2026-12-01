@@ -3,7 +3,7 @@ import AVFoundation
 import CryptoKit
 import WatchKit
 import WatchConnectivity
-import FanControlCore
+import BeanKitCore
 
 // The player belongs to the process, not the visible panel. Wrist-down and panel
 // navigation must not destroy ongoing audio. No HA/vehicle result confirms music.

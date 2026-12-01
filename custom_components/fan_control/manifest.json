@@ -1,10 +1,10 @@
 {
   "domain": "fan_control",
-  "name": "Fan Control",
+  "name": "BeanKit",
   "version": "0.14.0",
   "config_flow": true,
-  "documentation": "https://github.com/agawlbb/FanControl",
-  "issue_tracker": "https://github.com/agawlbb/FanControl/issues",
+  "documentation": "https://github.com/agawlbb/BeanKit",
+  "issue_tracker": "https://github.com/agawlbb/BeanKit/issues",
   "dependencies": [
     "http",
     "network"

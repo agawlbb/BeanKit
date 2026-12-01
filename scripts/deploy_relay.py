@@ -1,4 +1,4 @@
-"""Deploy one pinned FanControl public entry using existing cPanel credentials.
+"""Deploy one pinned BeanKit public entry using existing cPanel credentials.
 
 Never reads or writes the provider key, private config, registration database or
 another website. Called only by an explicitly authorized release workflow.
@@ -51,7 +51,7 @@ class Client:
 
 def deploy(sha, client=None):
     if not re.fullmatch(r"[a-f0-9]{40}",sha): raise ValueError("Pinned source required")
-    with urllib.request.urlopen("https://raw.githubusercontent.com/agawlbb/FanControl/"+sha+"/relay/public/index.php",timeout=30) as response:
+    with urllib.request.urlopen("https://raw.githubusercontent.com/agawlbb/BeanKit/"+sha+"/relay/public/index.php",timeout=30) as response:
         source=response.read()
     if not source.startswith(b"<?php") or b"function outcome_payload" not in source: raise ValueError("Relay source rejected")
     client=client or Client()
@@ -66,7 +66,7 @@ def deploy(sha, client=None):
     try:
         with urllib.request.urlopen("https://coffeybean.com/FanControl/",timeout=30) as response:
             discovery=json.load(response)
-        if discovery.get("service") != "FanControl push relay" or discovery.get("status") != "available":
+        if discovery.get("service") != "BeanKit push relay" or discovery.get("status") != "available":
             raise ValueError("Unexpected discovery")
     except Exception:
         client.upload(PUBLIC_DIR,"index.php",previous)
@@ -79,5 +79,5 @@ def deploy(sha, client=None):
 if __name__ == "__main__":
     try: deploy(os.environ["FANCONTROL_SOURCE_SHA"])
     except Exception as error:
-        print("FanControl-only relay deployment failed: "+type(error).__name__)
+        print("BeanKit-only relay deployment failed: "+type(error).__name__)
         raise SystemExit(1) from None

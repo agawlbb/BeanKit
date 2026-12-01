@@ -1,12 +1,12 @@
-# Historical FanControl relay — retired from HA 0.13.0
+# Historical BeanKit relay — retired from HA 0.13.0
 
 HA now sends directly to Apple's APNs service. This directory and its tests are
-retained for recovery/history; do not deploy it as part of current Fan Control
+retained for recovery/history; do not deploy it as part of current BeanKit
 setup. See the repository README for direct signing-key configuration. Retiring
 the live endpoint must preserve private rollback data and follow verified direct
 activation; do not revoke a signing key still used by HA.
 
-# FanControl APNs relay
+# BeanKit APNs relay
 
 Public endpoint: `https://coffeybean.com/FanControl/` (the directory URL may redirect from the slashless form; POST directly to the trailing slash).
 
@@ -96,12 +96,12 @@ SQLite registrations migrate to destination=watch. The fixed phone topic is
 dev.fancontrol.watch; watch registrations retain the configured watch topic.
 Arbitrary client topics are rejected. Deploy this public entry with HA 0.7.0.
 
-## Automation alerts to Fan Control on iPhone
+## Automation alerts to BeanKit on iPhone
 
 The authenticated `notify` action accepts `watch_id` ending in `.notifications`,
 a UUID `update_id`, `title` (1–200 UTF-8 bytes) and `message` (1–1500 UTF-8 bytes).
 Blank text, unsupported fields and watch destinations are rejected. HA registers
-this separate identity with `destination=phone` and the Fan Control iPhone token
+this separate identity with `destination=phone` and the BeanKit iPhone token
 before each invocation. The APNs topic is fixed to `dev.fancontrol.watch`; this is
 not the Home Assistant Companion app. The relay sends `apns-push-type: alert`,
 priority 10, default sound and a five-minute expiry. Each invocation uses a unique

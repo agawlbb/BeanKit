@@ -1,4 +1,4 @@
-# Fan Control for iPhone and Apple Watch
+# BeanKit for iPhone and Apple Watch
 
 **Current TestFlight release:** 0.13.5 (45), iOS 17+ and watchOS 10+.
 The iPhone pairs directly with FlightSync using a server secret. The flight tile
@@ -16,7 +16,7 @@ without a command tap or phone. Local command alerts reconcile saved timers on
 recovery, suppress obsolete callbacks and avoid duplicate notifications. The
 release passed 85 Swift tests, iPhone/watch source typechecks and signed upload checks.
 
-Independent watchOS 10+ SwiftUI client for the [Fan Control HA integration](https://github.com/agawlbb/FanControl), ported from [Android 1.5.3](https://github.com/agawlbb/FanControl/tree/841587d42c391afaac4df77621c7428dd250b2c9).
+Independent watchOS 10+ SwiftUI client for the [BeanKit HA integration](https://github.com/agawlbb/BeanKit), ported from [Android 1.5.3](https://github.com/agawlbb/BeanKit/tree/841587d42c391afaac4df77621c7428dd250b2c9).
 
 ## Phone-only messages — 0.11.1 (27)
 
@@ -44,20 +44,20 @@ on the installed iPhone update.
 ## Home Assistant automation alerts
 
 This source adds **Settings → Notifications → Enable notifications** to the
-Fan Control iPhone app. Enable alerts after linking the phone; if permission is
+BeanKit iPhone app. Enable alerts after linking the phone; if permission is
 denied, **Notification settings** opens the app's iOS notification settings.
 Foreground alerts are also presented for the currently linked watch.
 
 With HA integration 0.13.1 configured for direct APNs delivery, an automation can call
-`fan_control.send_notification`, choosing the Fan Control watch device, title and
-message. Alerts go directly to **Fan Control on iPhone** (`dev.fancontrol.watch`),
+`fan_control.send_notification`, choosing the BeanKit watch device, title and
+message. Alerts go directly to **BeanKit on iPhone** (`dev.fancontrol.watch`),
 without the Home Assistant Companion app or background app execution. Apple may
 present them on the paired watch, subject to normal routing/notification settings.
 Watch command failure alerts keep their existing separate destination.
 
 HA holds the APNs signing key privately and sends directly to Apple over HTTP/2.
 The old hosted relay is retired. See the
-[verified HA deployment](https://github.com/agawlbb/FanControl/blob/main/DEPLOYMENT-DIRECT-APNS.md).
+[verified HA deployment](https://github.com/agawlbb/BeanKit/blob/main/DEPLOYMENT-DIRECT-APNS.md).
 This transport migration changes no app payload or pairing contract.
 
 Automation alerts and readable in-app messages are included in 0.10.0 (24).
@@ -93,7 +93,7 @@ retains correlated push attempts, phone receipt/save and watch-save events.
 ## Pairing and controls
 
 Enter the HA local or HTTPS address on the watch, choose Pair, then approve its
-eight-digit code and compare the full fingerprint in HA's native Fan Control
+eight-digit code and compare the full fingerprint in HA's native BeanKit
 configuration. Configure devices, panels and opening selection in HA. Remote
 addresses require HTTPS. Add the Active Panel complication in the watch face editor.
 

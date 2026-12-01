@@ -1,6 +1,6 @@
 import pytest
 from custom_components.fan_control.panels import validate_panel, configuration
-from custom_components.fan_control.config_flow import FanControlOptions
+from custom_components.fan_control.config_flow import BeanKitOptions
 from .test_driving import PANEL as DRIVING, setup_driving
 from .test_panels import PANEL as MORNING
 
@@ -24,7 +24,7 @@ def test_invalid_colors_are_rejected_for_every_panel_type(panel, color):
 @pytest.mark.asyncio
 async def test_native_driving_form_has_color_picker_and_edit_preserves_color_without_physical_actions():
     hass, manager, watch_id, states = setup_driving()
-    flow=FanControlOptions(); flow.hass=hass; flow.watch_id=watch_id; flow.editing_panel="driving"
+    flow=BeanKitOptions(); flow.hass=hass; flow.watch_id=watch_id; flow.editing_panel="driving"
     form=await flow.async_step_driving()
     assert any(str(key)=="color" for key in form["data_schema"].schema)
     assert (await flow.async_step_driving({**DRIVING,"color":[255,255,255]}))["type"]=="create_entry"

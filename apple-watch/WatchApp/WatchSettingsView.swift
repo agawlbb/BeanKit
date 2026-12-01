@@ -1,5 +1,5 @@
 import SwiftUI
-import FanControlCore
+import BeanKitCore
 
 // The long-press sheet and settings preview share one native watch layout.
 struct WatchSettingsView: View {

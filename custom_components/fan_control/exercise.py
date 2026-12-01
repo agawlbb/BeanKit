@@ -120,7 +120,7 @@ def schedule_music(hass, runtime, watch_id, panel, context):
                 return
             await start_music(hass, expected_panel, context)
 
-    task = hass.async_create_task(deliver(), "Fan Control delayed music")
+    task = hass.async_create_task(deliver(), "BeanKit delayed music")
     tasks[key] = task
     def finished(completed):
         if tasks.get(key) is completed:

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
-import FanControlCore
+import BeanKitCore
 import UserNotifications
 
 struct CompanionView: View {
@@ -70,7 +70,7 @@ struct CompanionView: View {
                     do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 }
             }
-            .navigationTitle("Fan Control")
+            .navigationTitle("BeanKit")
             .tint(.mint)
             .toolbar {
                 if model.connection != nil {

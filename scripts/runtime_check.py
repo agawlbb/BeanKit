@@ -35,6 +35,7 @@ async def main():
             entry = result["result"]
             await hass.async_block_till_done()
             assert entry.state is ConfigEntryState.LOADED, entry.state
+            assert entry.title == "BeanKit", entry.title
             owner = await hass.auth.async_create_user("Test administrator", group_ids=[GROUP_ID_ADMIN])
             # Synthetic states are sufficient: this check never calls a device service.
             hass.states.async_set("fan.example", "off", {"friendly_name": "Example fan", "supported_features": 1, "percentage": 0})
@@ -143,11 +144,18 @@ async def main():
             saved = await runtime["operation_store"].async_load()
             assert saved["operations"][0]["status"] == "complete"
             assert await hass.config_entries.async_unload(entry.entry_id)
+            hass.config_entries.async_update_entry(entry, title="Fan Control")
             assert await hass.config_entries.async_setup(entry.entry_id)
+            assert entry.title == "BeanKit"
+            assert configuration(hass.data["fan_control"]["manager"].watches[apple_id])["entity"] == "panel.bedroom"
             restored = hass.data["fan_control"]["vehicle_operations"][(apple_id, body["operation_id"])]
             assert restored["status"] == "complete"
             assert await hass.config_entries.async_unload(entry.entry_id)
-            print("Real HA load, pairing/options, durable operation storage/reload, selector and unload passed.")
+            hass.config_entries.async_update_entry(entry, title="My controls")
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            assert entry.title == "My controls"
+            assert await hass.config_entries.async_unload(entry.entry_id)
+            print("Real HA load, BeanKit title migration/custom title retention, pairing/options, durable operation storage/reload, selector and unload passed.")
         finally:
             await hass.async_stop()
 

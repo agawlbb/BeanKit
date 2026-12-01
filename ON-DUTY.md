@@ -10,7 +10,7 @@ Task `feature/on-duty`, based on canonical main
 
 HA 0.12.0 adds an Apple-only, read-only On Duty panel. Configure the city pair
 and departure sensors in the native panel manager. FlightSync selects the flight;
-FanControl copies those values without choosing a flight or showing its number.
+BeanKit copies those values without choosing a flight or showing its number.
 The panel uses existing active-panel change hints and companion snapshots.
 It never wakes or controls a device. On watch opening, saved data is gray;
 a fresh authenticated read or newly received available snapshot turns it teal.
@@ -46,7 +46,7 @@ other automations are unchanged.
 ## Activation
 
 Install the HA integration and matching iPhone/watch update through the existing
-release process. Under Fan Control → Manage watch panels, add On Duty with ID
+release process. Under BeanKit → Manage watch panels, add On Duty with ID
 `on_duty`, city pair `sensor.joe_s_work_schedule_flight_airports` and departure
 `sensor.joe_s_work_schedule_flight_start`. Enable the two prepared automations.
 Deployment completed November 5, 2026 from source
@@ -55,7 +55,7 @@ matched the installed 0.11.0 source before copying. Eleven updated/new files
 read back exactly. HA configuration validation passed; one Core restart loaded
 0.12.0, verified through the integration manifest and new clear_messages action.
 The On Duty panel is configured with the entities above and both automations
-are enabled. Pairing and existing panels/selection were preserved. FanControl
+are enabled. Pairing and existing panels/selection were preserved. BeanKit
 0.10.0 (24) is available to the existing Internal TestFlight group, Apple build
 `28b6c495-b6b1-4d38-a274-860da576692b`, VALID and IN_BETA_TESTING.
 No physical commands or synthetic flight notifications were sent as validation.

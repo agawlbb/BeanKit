@@ -1,5 +1,5 @@
 import SwiftUI
-import FanControlCore
+import BeanKitCore
 
 /// Each entry opens on the chosen flight; swipe or Crown steps between whole pages.
 struct FlightTileView: View {

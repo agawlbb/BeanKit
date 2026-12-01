@@ -30,7 +30,7 @@ def test_schema_rejects_invalid_or_oversized_text(changes):
 
 def test_schema_defaults_and_unicode():
     value = SCHEMA({"device_id": "device", "message": "Door open\n😀"})
-    assert value["title"] == "Fan Control" and value["message"] == "Door open\n😀"
+    assert value["title"] == "BeanKit" and value["message"] == "Door open\n😀"
 
 
 @pytest.mark.asyncio
@@ -132,7 +132,7 @@ async def test_admin_service_registration_and_device_scope(monkeypatch):
     assert len(calls) == 1 # No server-side clear-all action remains.
     handler = args[3]
     await handler(SimpleNamespace(data=SCHEMA({"device_id": "device", "message": "Hello"})))
-    push.notify_phone.assert_awaited_once_with(wid, "Fan Control", "Hello")
+    push.notify_phone.assert_awaited_once_with(wid, "BeanKit", "Hello")
     for identity in ("missing", "device"):
         device.config_entries = {"other-entry"}
         with pytest.raises(HomeAssistantError):

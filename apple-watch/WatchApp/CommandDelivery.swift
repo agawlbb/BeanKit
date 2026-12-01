@@ -1,6 +1,6 @@
 import Foundation
 import WatchKit
-import FanControlCore
+import BeanKitCore
 import OSLog
 
 extension Notification.Name { static let commandOutcomeSaved = Notification.Name("commandOutcomeSaved") }

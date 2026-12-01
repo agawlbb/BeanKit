@@ -20,7 +20,7 @@ Task `fix/remote-ha-handoff` starts from canonical `main` commit
 
 The watch uses its saved `remote_url` exclusively for authenticated HA requests.
 Missing/invalid remote configuration fails without attempting the local URL.
-Long-press a FanControl page to open the existing Home Assistant connection screen:
+Long-press a BeanKit page to open the existing Home Assistant connection screen:
 it now displays the saved remote URL and offers Test remote connection, an encrypted
 configuration read that sends no physical command or wake.
 
@@ -106,7 +106,7 @@ HA 0.9.0 source `a5514ffeec2d5a331dd88ea6968c13bf519b579c` passed 242 local
 regression tests and Python compilation, including the former nine failing audit
 scenarios, durable acceptance/reload, storage failure, ambiguous one-shot recovery,
 fan debounce and cancellation during wake persistence. Its isolated real-runtime
-CI record is maintained in FanControlHA/COMMAND-OPERATIONS.md.
+CI record is maintained in BeanKitHA/COMMAND-OPERATIONS.md.
 
 Remaining device checks: tap each fan/device/script/scene control, each Driving
 control, Exercise Start/Stop and Work Morning controls; immediately swipe away,

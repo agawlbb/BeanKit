@@ -39,7 +39,7 @@ Entry wake submits once; there is no watch-side readiness/status polling afterwa
 
 ## Repository workflow
 
-Canonical repository: `agawlbb/FanControl`; default branch: `main`.
+Canonical repository: `agawlbb/BeanKit`; default branch: `main`.
 Follow the VM-wide working procedure in `/home/dev/projects/AGENTS.md`.
 Use the existing checkout on `main`, one task at a time; no routine task
 branches, extra worktrees or ownership claims. Commit and push completed source changes to `main`.

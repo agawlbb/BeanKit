@@ -22,9 +22,9 @@ signed source3d1402183db7f3337250c5749e279132bbcd1e17, tagv0.13.6-build46.
 Release46480991767 and exact-source159 tests/both SDK checks46480995053 passed;
 Apple processing/internal access and signing cleanup verified. See RELEASE.md.
 No deployment or app build remains pending. Source `59d1953` passed all 159 Swift tests and watch/iPhone SDK typechecks:
-https://github.com/agawlbb/FanControl/actions/runs/46478896551
+https://github.com/agawlbb/BeanKit/actions/runs/46478896551
 Unsigned simulator preview succeeded on standard `xcode-27` with Xcode27.2:
-https://github.com/agawlbb/FanControl/actions/runs/46478895154
+https://github.com/agawlbb/BeanKit/actions/runs/46478895154
 The initial executed run exposed a narrow-nonbreaking-space mismatch in the ETA
 assertion; the test now tolerates Foundation's day-period spacing without changing
 application formatting. Earlier attempts failed runner acquisition before any code ran.
@@ -44,7 +44,7 @@ while crew is open, offline restoration and real source gate/inbound updates.
 
 Source `698a6cf644a31416ed711602c02523b23407cd45` is prepared and
 verified by core regression tests and watch/iPhone SDK typechecks:
-https://github.com/agawlbb/FanControl/actions/runs/45418031437
+https://github.com/agawlbb/BeanKit/actions/runs/45418031437
 The owner subsequently requested release; 0.13.5 (45) is now published and
 verified in Internal TestFlight.
 No server deployment or crew data/cache changes are needed.
@@ -102,7 +102,7 @@ No database schema, HA, credentials or public endpoint changes are required.
 69 relevant server tests and Python compilation passed, including crew isolation
 between flights, completed-flight retention and crew-only hint changes.
 Core cache/leading-zero tests and both Apple SDK typechecks passed:
-https://github.com/agawlbb/FanControl/actions/runs/45409169757
+https://github.com/agawlbb/BeanKit/actions/runs/45409169757
 FlightSync `vm-e1a4f1b` is deployed and fresh. Signed app source
 `43d3c0b9b950c2a67b950681b741a7dc8dd92b56` passed core/SDK checks
 (run 45410648912) and release run 45411690814. Apple build
@@ -116,7 +116,7 @@ missing crew, and live updates while details are open. No task artifact retained
 
 Source `354fbbec52e57295d3bdbad765ddd07ea49e92d5` is prepared and verified
 by core tests and watch/iPhone SDK typechecks:
-https://github.com/agawlbb/FanControl/actions/runs/45407258778
+https://github.com/agawlbb/BeanKit/actions/runs/45407258778
 Released in Internal TestFlight 0.13.4 (44) with the crew feature after the
 owner explicitly requested coordinated delivery.
 No server deployment, schema or credential change is needed.
@@ -160,10 +160,10 @@ Completed uses caption size; tighter field spacing keeps the full countdown
 inside the Ultra 4 viewport.
 
 Core tests and watch/iPhone SDK typechecks passed:
-https://github.com/agawlbb/FanControl/actions/runs/45321364847
+https://github.com/agawlbb/BeanKit/actions/runs/45321364847
 Unsigned compilation and visual capture passed on **Apple Watch Ultra 4 (49mm),
 watchOS 27.2**:
-https://github.com/agawlbb/FanControl/actions/runs/45321364665
+https://github.com/agawlbb/BeanKit/actions/runs/45321364665
 Inspected focused AA105, completed AA104, and initially empty/late-data AA105
 screenshots: each expected flight starts at the top without the preceding row;
 all requested fields and the complete countdown fit. Synthetic simulator-only
@@ -226,7 +226,7 @@ apps must be updated so phone/offline/watch snapshots retain this metadata.
 Countdown and opening cutoffs continue to use absolute instants. The user
 authorized the needed server update and the app release after this change.
 Apple processing and existing Internal TestFlight access passed in run
-https://github.com/agawlbb/FanControl/actions/runs/45261321460 .
+https://github.com/agawlbb/BeanKit/actions/runs/45261321460 .
 Signed source: `fb3aeef9d97516d2af508a6103b9d3a9b47338d8`.
 Paired-watch touch/Crown checks remain
 for scrolling in both directions, including over text/dividers, horizontal
@@ -273,7 +273,7 @@ credentials/cache and asks FlightSync to unregister this phone. The server secre
 and APNs tokens are absent from watch snapshots and diagnostics. APNs acceptance
 is not device receipt, and iOS may defer background delivery.
 
-Released in FanControl 0.13.1 (41) for iPhone/watch, using the FlightSync direct
+Released in BeanKit 0.13.1 (41) for iPhone/watch, using the FlightSync direct
 API. No HA update is required. FlightSync image `vm-b9802b2` is deployed with the privately installed existing
 APNs provider key; the app release is published in Internal TestFlight. Paired-device checks remain for secure pairing, real silent
 push delivery, immediate foreground cache retrieval, offline/stale display,
@@ -291,7 +291,7 @@ The notes below describe historical released HA-backed behavior.
 # On Duty tile and readable iPhone messages
 
 Task `feature/on-duty`, based on canonical main
-`d21ffd123048f34547e5ccaab7af12aecbe2a025`. Requires FanControl HA 0.12.0.
+`d21ffd123048f34547e5ccaab7af12aecbe2a025`. Requires BeanKit HA 0.12.0.
 
 The read-only tile shows city pair, departure time in the watch's local timezone,
 and time to go. No flight number. FlightSync owns flight selection. Stored

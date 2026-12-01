@@ -1,6 +1,6 @@
 import Foundation
 import WatchKit
-import FanControlCore
+import BeanKitCore
 
 // Pushes are passive invalidations. Never call WatchModel.enter or send commands.
 @MainActor final class PushNotifications: NSObject, WKApplicationDelegate {

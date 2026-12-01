@@ -3,7 +3,7 @@ import SwiftUI
 import AVFoundation
 import MediaPlayer
 import CryptoKit
-import FanControlCore
+import BeanKitCore
 
 // One phone-owned coordinator also serves lock-screen and watch commands.
 @MainActor final class PodcastPlayer: ObservableObject {

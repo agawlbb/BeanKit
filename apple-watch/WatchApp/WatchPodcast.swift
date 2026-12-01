@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 import WatchConnectivity
-import FanControlCore
+import BeanKitCore
 
 @MainActor final class WatchPodcast: ObservableObject {
     static let shared = WatchPodcast()
@@ -59,7 +59,7 @@ import FanControlCore
         let command = PodcastCommand(action: action, episodeID: snapshot?.episode?.id, revision: snapshot?.revision, position: projection)
         guard session.activationState == .activated, session.isReachable,
               let raw = try? JSONEncoder().encode(command) else {
-            error = "Not confirmed. Open Fan Control on iPhone and retry."; return
+            error = "Not confirmed. Open BeanKit on iPhone and retry."; return
         }
         pending = command; requestID = command.id
         timeout?.cancel()

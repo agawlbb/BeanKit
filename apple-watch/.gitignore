@@ -18,4 +18,4 @@ private-music/
 *.[fF][lL][aA][cC]
 
 # Generated test tone only; imported recordings stay ignored.
-!Tests/FanControlCoreTests/Fixtures/generated-tone.mp3
+!Tests/BeanKitCoreTests/Fixtures/generated-tone.mp3

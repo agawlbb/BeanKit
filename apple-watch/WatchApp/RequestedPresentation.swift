@@ -1,5 +1,5 @@
 import Foundation
-import FanControlCore
+import BeanKitCore
 
 // Requested labels are presentation only; observation storage never includes them.
 struct RequestedPresentation {

@@ -12,7 +12,7 @@ def validate_panel(value):
         return validate_on_duty(value)
     if isinstance(value, dict) and value.get("type") == "fan":
         result = {"type": "fan"}
-        for key, default in (("id", "fan"), ("name", "Fan Control")):
+        for key, default in (("id", "fan"), ("name", "BeanKit")):
             text = value.get(key, default)
             if not isinstance(text, str) or not text.strip() or len(text.strip()) > 40:
                 raise ValueError("Invalid fan panel label")

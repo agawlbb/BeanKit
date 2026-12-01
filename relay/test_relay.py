@@ -22,7 +22,7 @@ class RelayTests(unittest.TestCase):
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory(prefix="fancontrol-relay-test-")
         cls.home = Path(cls.temp.name)
-        public = cls.home / "site" / "FanControl"
+        public = cls.home / "site" / "BeanKit"
         public.mkdir(parents=True)
         shutil.copy(SOURCE / "public" / "index.php", public / "index.php")
         private = cls.home / "fancontrol-private"
@@ -30,11 +30,11 @@ class RelayTests(unittest.TestCase):
         cls.config = private / "config.php"
         cls.config.write_text("<?php return ['enabled'=>true,'installations'=>['one'=>['secret'=>'" + "x"*64 + "'],'two'=>['secret'=>'" + "y"*64 + "']]];")
         router = cls.home / "router.php"
-        router.write_text("<?php $_SERVER['HTTPS']='on'; require __DIR__.'/site/FanControl/index.php';")
+        router.write_text("<?php $_SERVER['HTTPS']='on'; require __DIR__.'/site/BeanKit/index.php';")
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
-        cls.url = f"http://127.0.0.1:{port}/FanControl/"
+        cls.url = f"http://127.0.0.1:{port}/BeanKit/"
         cls.server = subprocess.Popen([PHP, "-S", f"127.0.0.1:{port}", "-t", str(public.parent), str(router)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(40):
             try:
@@ -165,7 +165,7 @@ class RelayTests(unittest.TestCase):
         timestamp, nonce = str(int(time.time())), secrets.token_hex(16)
         signature = hmac.new(b"x"*64,timestamp.encode()+b"\n"+nonce.encode()+b"\n"+raw,hashlib.sha256).hexdigest()
         source = (SOURCE / "public/index.php").read_text().replace("'php://input'", "__DIR__.'/routing-body.json'")
-        entry = self.home / "site/FanControl/routing-entry.php"
+        entry = self.home / "site/BeanKit/routing-entry.php"
         entry.write_text(source)
         (entry.parent / "routing-body.json").write_bytes(raw)
         capture = self.home / "capture.json"

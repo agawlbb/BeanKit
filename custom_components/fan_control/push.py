@@ -112,7 +112,7 @@ class PushCoordinator:
         if reason != "active_panel_state" or watch_id not in self.pending:
             self.pending[watch_id] = reason
         if watch_id not in self.tasks:
-            self.tasks[watch_id] = self.hass.async_create_background_task(self.flush(watch_id), "FanControl push hint")
+            self.tasks[watch_id] = self.hass.async_create_background_task(self.flush(watch_id), "BeanKit push hint")
 
     async def send(self, target, payload, *, update_id, push_type, collapse_id, current):
         settings = dict(self.settings)
@@ -142,7 +142,7 @@ class PushCoordinator:
         watch = self.runtime["manager"].watches.get(watch_id)
         settings = dict(self.settings)
         if self.closed or self.runtime.get("unloading") or not configured(settings):
-            raise HomeAssistantError("Fan Control push notifications are disabled")
+            raise HomeAssistantError("BeanKit push notifications are disabled")
         if (watch is None or watch.get("platform") != "watch_os" or not watch.get("companion")
                 or watch.get("push_registration", {}).get("destination") != "phone"):
             raise HomeAssistantError("Link the iPhone app and register it for notifications first")
@@ -204,7 +204,7 @@ class PushCoordinator:
         failed = op["status"] in ("failed", "unconfirmed")
         aps = {"content-available": 1}
         if failed:
-            aps.update(alert={"title": "Fan Control request failed" if op["status"] == "failed" else "Fan Control not confirmed",
+            aps.update(alert={"title": "BeanKit request failed" if op["status"] == "failed" else "BeanKit not confirmed",
                               "body": "Home Assistant could not complete your request." if op["status"] == "failed"
                               else "Home Assistant could not confirm the requested outcome."},
                        sound="default", **{"thread-id": "fancontrol-" + op["id"]})
@@ -235,7 +235,7 @@ class PushCoordinator:
                     continue
                 target = watch.get("push_registration")
                 attempt = new_attempt(watch, reason)
-                _LOGGER.info("FanControl push attempt %s watch=%s revision=%s", attempt["update_id"], watch_id, attempt["revision"])
+                _LOGGER.info("BeanKit push attempt %s watch=%s revision=%s", attempt["update_id"], watch_id, attempt["revision"])
                 await self.persist() # Save the attempt before any APNs network work.
                 if not target or watch.get("platform") != "watch_os":
                     attempt["status"] = "not_registered"
@@ -263,11 +263,11 @@ class PushCoordinator:
                                          collapse_id="fancontrol-refresh", current=current)
                 attempt.update(status="accepted_by_apns" if self.status(status) == 202 else "apns_failed", apns_result=status,
                                responded_at_ms=int(time.time() * 1000))
-                _LOGGER.info("FanControl push result %s status=%s receipt=unknown", attempt["update_id"], attempt["status"])
+                _LOGGER.info("BeanKit push result %s status=%s receipt=unknown", attempt["update_id"], attempt["status"])
                 await self.persist()
                 attempt = None
                 if self.status(status) != 202:
-                    _LOGGER.warning("FanControl push hint unavailable (HTTP %s)", self.status(status))
+                    _LOGGER.warning("BeanKit push hint unavailable (HTTP %s)", self.status(status))
                 if watch_id in self.pending:
                     await asyncio.sleep(1)
         except asyncio.CancelledError:
@@ -280,7 +280,7 @@ class PushCoordinator:
             if attempt:
                 attempt["status"] = "delivery_unknown"
                 await self.persist()
-            _LOGGER.warning("FanControl APNs delivery unavailable; passive polling remains enabled")
+            _LOGGER.warning("BeanKit APNs delivery unavailable; passive polling remains enabled")
         finally:
             self.tasks.pop(watch_id, None)
 

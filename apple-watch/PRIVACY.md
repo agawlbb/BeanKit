@@ -1,6 +1,6 @@
 # Privacy
 
-Fan Control sends requests to your configured Home Assistant addresses. It has no advertising, tracking SDK or developer analytics service.
+BeanKit sends requests to your configured Home Assistant addresses. It has no advertising, tracking SDK or developer analytics service.
 
 The watch stores an independent revocable command credential in device-only Keychain storage accessible after first unlock. The phone receives a separate revocable companion credential through Apple's paired WatchConnectivity channel. It permits observations, approved preferences, push registration and diagnostics; HA rejects physical commands from it. The watch command key is never copied to the phone. HA watch revocation revokes both keys. Unlink phone revokes only the companion key.
 

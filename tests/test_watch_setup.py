@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import pytest
-from custom_components.fan_control.config_flow import FanControlOptions
+from custom_components.fan_control.config_flow import BeanKitOptions
 from custom_components.fan_control.panels import configuration, validate_panel, panel_command
 from custom_components.fan_control.select import WatchSelection, PanelSelection
 from .test_api import runtime
@@ -18,7 +18,7 @@ def flow_setup():
     hass, manager, watch_id, _ = runtime()
     watch = manager.watches[watch_id]
     watch.update(platform="watch_os", devices=[], entity="", panels=[])
-    flow = FanControlOptions(); flow.hass = hass; flow.watch_id = watch_id; flow.editing_panel = None
+    flow = BeanKitOptions(); flow.hass = hass; flow.watch_id = watch_id; flow.editing_panel = None
     return flow, hass, manager, watch_id
 
 @pytest.mark.asyncio

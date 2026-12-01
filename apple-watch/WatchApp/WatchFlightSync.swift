@@ -1,5 +1,5 @@
 import Foundation
-import FanControlCore
+import BeanKitCore
 
 extension Notification.Name { static let flightTripSaved = Notification.Name("flightTripSaved") }
 

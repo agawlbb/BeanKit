@@ -1,4 +1,4 @@
-"""Fan Control protocol constants."""
+"""BeanKit protocol constants."""
 DOMAIN = "fan_control"
 VERSION = 1
 SUPPORTED_DOMAINS = ("fan", "light", "switch", "input_boolean", "script", "scene")

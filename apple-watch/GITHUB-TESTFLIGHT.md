@@ -1,10 +1,10 @@
-# Build and publish from the unified FanControl repository
+# Build and publish from the unified BeanKit repository
 
-All new builds and releases use `agawlbb/FanControl`. The original Apple release records are preserved in `agawlbb/FanControl-Apple-history`. The same five existing signing credentials were securely copied into the unified repository with explicit user approval; app identifiers and the Apple team are unchanged. Apple source lives in `apple-watch/`; the workflow files live in the repository root under `.github/workflows/`. Run local Apple checks from `apple-watch/`.
+All new builds and releases use `agawlbb/BeanKit`. The original Apple release records are preserved in `agawlbb/FanControl-Apple-history`. The same five existing signing credentials were securely copied into the unified repository with explicit user approval; app identifiers and the Apple team are unchanged. Apple source lives in `apple-watch/`; the workflow files live in the repository root under `.github/workflows/`. Run local Apple checks from `apple-watch/`.
 
 ## Test and build without Apple credentials
 
-Open https://github.com/agawlbb/FanControl/actions/workflows/watchos.yml.
+Open https://github.com/agawlbb/BeanKit/actions/workflows/watchos.yml.
 Select **Run workflow**, select the branch you want to test, select
 **validation_only**, and select the green **Run workflow** button.
 This runs the Swift regression tests and compiles the iPhone and Apple Watch
@@ -14,7 +14,7 @@ on GitHub's Mac runner instead.
 
 ## Add signing credentials once
 
-Open https://github.com/agawlbb/FanControl/settings/secrets/actions.
+Open https://github.com/agawlbb/BeanKit/settings/secrets/actions.
 Select **New repository secret** for each name in the table below. Enter its
 value in GitHub's secret field, then select **Add secret**. Never send these
 values in chat or commit them to the repository.
@@ -28,7 +28,7 @@ values in chat or commit them to the repository.
 | `IOS_DEVELOPMENT_CERT_PASSWORD` | The password used when that `.p12` file was exported. |
 
 Use credentials belonging to Apple team `FKR675M7PM`, which owns this app.
-The App Store Connect key must have access to Fan Control and permission to
+The App Store Connect key must have access to BeanKit and permission to
 upload builds, manage its existing internal TestFlight group, and perform the
 certificate, identifier, capability, and provisioning operations used by Xcode.
 An account administrator should confirm the appropriate role and access to
@@ -58,7 +58,7 @@ and password used for the previous releases.
 
 ## Verify a signed build without uploading
 
-Open https://github.com/agawlbb/FanControl/actions/workflows/testflight.yml.
+Open https://github.com/agawlbb/BeanKit/actions/workflows/testflight.yml.
 Select **Run workflow** and select the intended branch. Enter a positive build
 number and leave **Upload signed build to TestFlight** unchecked. Select the
 green **Run workflow** button.

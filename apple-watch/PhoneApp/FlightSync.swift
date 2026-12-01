@@ -1,6 +1,6 @@
 import Foundation
 import Security
-import FanControlCore
+import BeanKitCore
 
 @MainActor final class PhoneFlightSync {
     static let shared = PhoneFlightSync()

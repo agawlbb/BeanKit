@@ -31,6 +31,8 @@ async def async_setup(hass, config):
 
 
 async def async_setup_entry(hass, entry):
+    if entry.title in {"Fan Control", "FanControl"}:
+        hass.config_entries.async_update_entry(entry, title="BeanKit")
     store = Store(hass, 1, DOMAIN)
     saved = await store.async_load() or {}
     manager = Manager(saved.get("watches", {}), nonces=saved.get("nonces", {}))
