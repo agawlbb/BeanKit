@@ -21,7 +21,7 @@ from .domain import save
 from .domain.const import DOMAIN
 from .domain.manager import Manager
 from .domain.panels import configuration, find_panel, panel_state, validate_panel
-from .domain.protocol import address, devices, seal_response
+from .domain.protocol import address, devices, seal_response, envelope
 from .domain import companion, vehicle_operations as operations
 from .domain.push import PushCoordinator, registration
 from .domain.notifications import notification_text
@@ -390,6 +390,82 @@ def create_app(config, ha=None):
                 return {"entities": [{"id": entity, "name": state.attributes.get("friendly_name", entity)} for entity, state in sorted(backend.ha._states.items())]}
             if action == "watches":
                 return {"watches": [{"id": key, "name": watch["name"]} for key, watch in manager.watches.items()]}
+            if action == "pair_phone":
+                # Only the owner phone may approve a request delivered by its
+                # OS-paired watch. The command key remains RSA-wrapped to watch.
+                installation = value.get("installation_id", "")
+                if not isinstance(installation, str) or not re.fullmatch(r"[a-f0-9]{32}", installation):
+                    raise ValueError("Invalid watch installation")
+                manager.prune()
+                session = manager.sessions.get(value.get("code"))
+                if session is None or value.get("fingerprint") != session["fingerprint"]:
+                    raise ValueError("Pairing expired or fingerprint mismatch")
+                existing = backend.state.get("phone_watches", {}).get(installation)
+                if existing and existing not in manager.watches:
+                    raise HTTPException(409, "Watch revoked; explicit enrollment required")
+                if "envelope" in session:
+                    if existing != session["watch_id"]:
+                        raise ValueError("Pairing already approved")
+                    return {"watch_id": existing}
+                previous_state = copy.deepcopy(backend.state)
+                previous_watches = copy.deepcopy(manager.watches)
+                try:
+                    if existing:
+                        watch_id = existing
+                    else:
+                        if len(manager.watches) >= 32 or len(backend.state.get("phone_watches", {})) >= 64:
+                            raise ValueError("Too many watches")
+                        # Preserve the old ID for local libraries and selection.
+                        # Never overwrite an unrelated or manually paired watch.
+                        watch_id = installation
+                        if watch_id in manager.watches:
+                            raise HTTPException(409, "Watch ID already paired")
+                        source = value.get("configuration", {})
+                        if not isinstance(source, dict) or not isinstance(source.get("entities", []), list) or not isinstance(source.get("panels", []), list):
+                            raise ValueError("Invalid configuration")
+                        entity_ids = source.get("entities", [])
+                        if entity_ids:
+                            devices(entity_ids)
+                        panels = [validate_panel(p) for p in source.get("panels", [])]
+                        if len(entity_ids) + len(panels) > 16 or len({p["id"] for p in panels}) != len(panels):
+                            raise ValueError("Invalid configuration")
+                        approved = set(entity_ids)
+                        approved.update(v for p in panels for k, v in p.items() if k.endswith("_entity") and v)
+                        if not backend.ha.ready or any(e not in backend.ha._states for e in approved):
+                            raise ValueError("HA entity unavailable")
+                        selected = source.get("active", "")
+                        candidates = entity_ids + ["panel." + p["id"] for p in panels]
+                        if selected not in candidates and (selected or candidates):
+                            raise ValueError("Invalid opening tile")
+                        watch = {"name": "Watch", "owner_id": backend.ha.owner_id, "platform": "watch_os",
+                                 "url": backend.public_url, "remote_url": backend.public_url,
+                                 "secret": secrets.token_hex(32), "revision": 1,
+                                 "entity": selected if not selected.startswith("panel.") else "",
+                                 "active_panel": selected[6:] if selected.startswith("panel.") else "",
+                                 "devices": [{"entity": e, "title": str(backend.ha._states[e].attributes.get("friendly_name", e))[:80]} for e in entity_ids],
+                                 "panels": panels}
+                        settings = source.get("settings")
+                        if settings is not None:
+                            if (not isinstance(settings, dict) or set(settings) != {"order", "headset"}
+                                    or not isinstance(settings["order"], list) or len(settings["order"]) != len(candidates)
+                                    or any(not isinstance(e, str) for e in settings["order"])
+                                    or set(settings["order"]) != set(candidates)
+                                    or not isinstance(settings["headset"], str) or not 1 <= len(settings["headset"]) <= 80):
+                                raise ValueError("Invalid preferences")
+                            watch["companion_settings"] = settings
+                        manager.watches[watch_id] = watch
+                        backend.state.setdefault("phone_watches", {})[installation] = watch_id
+                    watch = manager.watches[watch_id]
+                    payload = {**configuration(watch), "version": 1, "integration": True,
+                               "watch_id": watch_id, "token": watch["secret"]}
+                    wrapped = envelope(session["key"], value["code"], payload)
+                    await backend.persist_acceptance()
+                except BaseException:
+                    backend.state = previous_state
+                    manager.watches = previous_watches
+                    raise
+                session.update(envelope=wrapped, watch_id=watch_id)
+                return {"watch_id": watch_id}
             if action == "pair_lookup":
                 session = manager.lookup(value["code"])
                 return {"fingerprint": session["fingerprint"]}

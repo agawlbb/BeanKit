@@ -158,6 +158,10 @@ extension Notification.Name { static let commandOutcomeSaved = Notification.Name
         entries.removeAll(); SecureCommandStorage.clear()
         session.getAllTasks { tasks in for task in tasks { task.cancel() } }
     }
+    var canMigrateServer: Bool {
+        // Let the original 180+15 second execution and local alert grace finish.
+        ServerMigrationSafety.mayInstall(recentCommands: Array(entries.values))
+    }
     func recover() {
         _ = session
         Task { await CommandAlerts.shared.recover() }

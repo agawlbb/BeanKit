@@ -4,10 +4,57 @@ import WatchKit
 import BeanKitCore
 
 extension Notification.Name { static let companionSnapshotSaved = Notification.Name("companionSnapshotSaved") }
+extension Notification.Name { static let serverConnectionSaved = Notification.Name("serverConnectionSaved") }
 
 @MainActor final class WatchCompanion: NSObject, WCSessionDelegate {
     static let shared = WatchCompanion()
     private var granting = false
+    private var serverBootstrap: ServerBootstrap?
+    private var serverPairing: Task<Void, Never>?
+    private var queuedPairingCode: String?
+    private func sendEnrollment(_ message: [String: Any], queued: Bool) {
+        if queued { session.transferUserInfo(message) }
+        if session.isReachable { session.sendMessage(message, replyHandler: { _ in }, errorHandler: { _ in }) }
+    }
+    private func serverReady(_ bootstrap: ServerBootstrap, _ connection: Connection) {
+        sendEnrollment(["server_pair_complete": ["id": bootstrap.id, "url": bootstrap.url, "watch_id": connection.watch_id]], queued: false)
+    }
+    private func connectServer(_ raw: Data) {
+        guard let decoded = try? JSONDecoder().decode(ServerBootstrap.self, from: raw),
+              let bootstrap = try? decoded.validated() else { return }
+        if bootstrap != serverBootstrap { serverPairing?.cancel(); serverPairing = nil; queuedPairingCode = nil; serverBootstrap = bootstrap }
+        if let c = Vault.load(), (try? Connection.remoteAddress(c.remote_url)) == (try? Connection.remoteAddress(bootstrap.url)) {
+            serverReady(bootstrap, c); return
+        }
+        guard serverPairing == nil else { return }
+        let previous = Vault.load()
+        let installationKey = "phoneWatchInstallation"
+        let installation = previous?.watch_id ?? UserDefaults.standard.string(forKey: installationKey) ?? UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        UserDefaults.standard.set(installation, forKey: installationKey)
+        serverPairing = Task {
+            defer { if serverBootstrap == bootstrap { serverPairing = nil } }
+            do {
+                while !CommandDelivery.shared.canMigrateServer { try await Task.sleep(for: .seconds(5)) }
+                _ = try await Pairing().run(address: bootstrap.url, progress: { _ in }, approval: { code, fingerprint in
+                    guard self.serverBootstrap == bootstrap,
+                          let request = try? PhoneEnrollment(bootstrap: bootstrap, code: code, fingerprint: fingerprint, installationID: installation, connection: previous),
+                          let data = try? JSONEncoder().encode(request) else { return }
+                    self.sendEnrollment(["server_pair_request": data], queued: self.queuedPairingCode != code)
+                    self.queuedPairingCode = code
+                }, prepareInstall: { next in
+                    guard self.serverBootstrap == bootstrap, Vault.load() == previous,
+                          CommandDelivery.shared.canMigrateServer, next.watch_id == installation else { throw ControlError.invalidConfiguration }
+                    if let previous { try ExercisePlayer.shared.preserveLibrary(from: previous, to: next) }
+                })
+                guard self.serverBootstrap == bootstrap, let saved = Vault.load() else { return }
+                CommandDelivery.shared.clear()
+                PushNotifications.register(); PushNotifications.syncRegistration()
+                self.provision()
+                NotificationCenter.default.post(name: .serverConnectionSaved, object: nil)
+                self.sendEnrollment(["server_pair_complete": ["id": bootstrap.id, "url": bootstrap.url, "watch_id": saved.watch_id]], queued: true)
+            } catch { /* Keep old connection/library; next context or activation retries. */ }
+        }
+    }
     private var protectedEntities = Set<String>()
     func protectIntent(_ entity: String) { protectedEntities.insert(entity) }
     func beginEntry() { protectedEntities.removeAll() }
@@ -73,6 +120,8 @@ extension Notification.Name { static let companionSnapshotSaved = Notification.N
         }
     }
     private func receive(_ message: [String: Any], live: Bool = false) {
+        if let raw = message["server_bootstrap"] as? Data { connectServer(raw) }
+        if serverPairing != nil { return }
         WatchPodcast.shared.receive(message, live: live)
         if let flight = message["flight_trip"] as? Data {
             WatchFlightSync.receive(flight, watchID: message["flight_watch_id"] as? String)

@@ -358,6 +358,10 @@ import BeanKitCore
         }
     }
 
+    func serverMigrated() {
+        leave(); connection = Vault.load(); observed = [:]; feedback = nil
+        if WKExtension.shared().applicationState == .active { enter(allowEntryWake: false) }
+    }
     func paired(_ value: Connection) { if connection?.watch_id != value.watch_id || connection?.token != value.token { CommandDelivery.shared.clear(); WatchPodcast.shared.clear(); WatchFlightSync.clear() }; connection = value; WatchCompanion.shared.provision(); enter() }
     func forget() { WatchFlightSync.clear(); WatchPodcast.shared.clear(); CommandDelivery.shared.clear(); defaultTile.clear(); leave(); showingSettings = false; sessionTarget = nil; ExercisePlayer.shared.forget(); ObservationCache.shared.clear(); PushDiagnostics.shared.clear(); Vault.clear(); connection = nil; observed = [:]; feedback = nil }
 }

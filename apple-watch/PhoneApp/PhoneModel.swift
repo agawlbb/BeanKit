@@ -24,6 +24,12 @@ import BeanKitCore
     private var snapshot: CompanionSnapshot?
     private var foregroundWork: Task<Void, Never>?
     private var publicationID = UUID()
+    private var enrolling = Set<String>()
+    private var linkingServerWatch = false
+    private var awaitingServerWatch: Bool {
+        guard let bootstrap = ServerSettings.shared.bootstrap else { return false }
+        return (try? connection.flatMap { try Connection.remoteAddress($0.remote_url) }) != (try? Connection.remoteAddress(bootstrap.url))
+    }
     private var outbox: [[String: Any]] = []
     @Published private(set) var saving = false
     private var defaults: UserDefaults { .standard }
@@ -49,6 +55,7 @@ import BeanKitCore
         session.delegate = self; session.activate()
     }
     func foreground() {
+        publish()
         Task { await PodcastPlayer.shared.refresh() }
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("--preview-companion") { return }
@@ -172,12 +179,14 @@ import BeanKitCore
         }
     }
     func registerPush() async {
+        guard !awaitingServerWatch else { return }
         guard let c = connection, let pushToken,
               let environment = Bundle.main.object(forInfoDictionaryKey: "FanControlAPNSEnvironment") as? String else { return }
         do { _ = try await Integration(c).request(["action": "companion_push_register", "device_token": pushToken, "environment": environment == "development" ? "sandbox" : "production"]) }
         catch { if connection?.token == c.token, !Task.isCancelled { record("phone_failed"); self.error = "Push registration not confirmed" } }
     }
     @discardableResult func refresh(updateID: String? = nil) async -> Bool {
+        guard !awaitingServerWatch else { error = "Open BeanKit on your watch to finish connecting."; return false }
         guard let original = connection, !refreshing, !saving else { return false }
         refreshing = true; defer { refreshing = false }
         do {
@@ -208,6 +217,7 @@ import BeanKitCore
         publish()
     }
     @discardableResult func refreshFlights() async -> Bool {
+        guard !awaitingServerWatch else { return false }
         let success = await PhoneFlightSync.shared.refresh()
         if success { flightSyncPaired = PhoneFlightSync.shared.paired; publish() }
         return success
@@ -252,6 +262,8 @@ import BeanKitCore
     }
     private func payload() -> [String: Any] {
         var value: [String: Any] = [:]
+        if let bootstrap = ServerSettings.shared.bootstrap { value["server_bootstrap"] = try? JSONEncoder().encode(bootstrap) }
+        if awaitingServerWatch { return value }
         if let snapshot, let raw = try? JSONEncoder().encode(snapshot) { value["snapshot"] = raw }
         if let manifest = PhoneLibrary.shared.manifest, manifest.watchID == connection?.watch_id,
            let raw = try? JSONEncoder().encode(manifest) { value["playlist"] = raw }
@@ -265,7 +277,8 @@ import BeanKitCore
         return value
     }
     func publish() {
-        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled, let c = connection else { return }
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        let c = connection
         let value = payload()
         let ticket = UUID(); publicationID = ticket
         do { try session.updateApplicationContext(value) }
@@ -277,7 +290,7 @@ import BeanKitCore
         if session.isReachable {
             session.sendMessage(value, replyHandler: nil, errorHandler: { error in
                 Task { @MainActor in
-                    guard self.publicationID == ticket, self.connection?.token == c.token else { return }
+                    guard self.publicationID == ticket, self.connection?.token == c?.token else { return }
                     let failure = error as NSError
                     self.error = "Watch update failed (\(failure.domain) \(failure.code))."
                 }
@@ -301,11 +314,17 @@ import BeanKitCore
         outbox.removeAll { acknowledged.contains($0["id"] as? String ?? "") }; defaults.set(outbox, forKey: "phoneReceipts")
     }
     private func receive(_ value: [String: Any]) {
+        if let raw = value["server_pair_request"] as? Data { approveServerWatch(raw) }
+        if let ready = value["server_pair_complete"] as? [String: String] { finishServerWatch(ready) }
         if let grant = value["grant"] as? Data, let c = try? JSONDecoder().decode(Connection.self, from: grant).validated(), c.companion == true {
+            if let bootstrap = ServerSettings.shared.bootstrap,
+               (try? Connection.remoteAddress(c.remote_url)) != (try? Connection.remoteAddress(bootstrap.url)) { return }
             do {
                 if connection?.token != c.token {
+                    let preserveMusic = connection?.watch_id == c.watch_id && ServerSettings.shared.bootstrap != nil
                     flightSyncPaired = false; snapshot = nil; outbox = []; events = []; watchSequence = 0; refreshedAt = nil
-                    PhoneFlightSync.shared.forget(); clearMessages(); PhoneLibrary.shared.targetChanged(); PodcastPlayer.shared.pairingChanged()
+                    PhoneFlightSync.shared.forget(); clearMessages()
+                    if !preserveMusic { PhoneLibrary.shared.targetChanged(); PodcastPlayer.shared.pairingChanged() }
                     for key in ["phoneSnapshot", "phoneReceipts", "phoneEvents", "phoneMessages", "phoneMessageDismissals"] { defaults.removeObject(forKey: key) }
                 }
                 try Vault.save(c); connection = c; settings = c.companion_settings ?? CompanionSettings(); error = ""
@@ -336,6 +355,37 @@ import BeanKitCore
         }
         if let id = value["playlist_saved"] as? String { PhoneLibrary.shared.acknowledge(id) }
     }
+    private func approveServerWatch(_ raw: Data) {
+        guard raw.count <= 65536, let expected = ServerSettings.shared.bootstrap,
+              var request = try? JSONDecoder().decode(PhoneEnrollment.self, from: raw).validated(for: expected),
+              enrolling.insert(request.code).inserted else { return }
+        if connection?.watch_id == request.installation_id {
+            let entities = request.configuration.entities + request.configuration.panels.map { "panel." + $0.id }
+            request.configuration.settings = CompanionSettings(order: settings.ordered(entities), headset: settings.headset)
+        }
+        Task {
+            defer { enrolling.remove(request.code) }
+            do {
+                let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as! [String: Any]
+                _ = try await ServerSettings.shared.request("pair_phone", body)
+            } catch { self.error = "Watch connection could not be approved. Open BeanKit on both devices to retry." }
+        }
+    }
+    private func finishServerWatch(_ ready: [String: String]) {
+        guard let expected = ServerSettings.shared.bootstrap, ready["id"] == expected.id,
+              ready["url"] == expected.url, let watch = ready["watch_id"],
+              !(connection?.watch_id == watch && !awaitingServerWatch), !linkingServerWatch else { return }
+        linkingServerWatch = true
+        Task {
+            defer { linkingServerWatch = false }
+            do {
+                let grant = try await ServerSettings.shared.request("link", ["watch_id": watch])
+                guard ServerSettings.shared.bootstrap == expected else { return }
+                try installServerGrant(grant)
+                await ServerSettings.shared.reload(); publish()
+            } catch { self.error = "Watch connected; phone link could not finish. Open BeanKit on both devices to retry." }
+        }
+    }
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) { Task { @MainActor in self.reachable = session.isReachable; self.publish() } }
     nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
         Task { @MainActor in PhoneLibrary.shared.transferFinished(fileTransfer, error: error) }
@@ -359,6 +409,9 @@ import BeanKitCore
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) { Task { @MainActor in self.receive(userInfo) } }
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         Task { @MainActor in
+            if message["server_pair_request"] != nil || message["server_pair_complete"] != nil {
+                self.receive(message); replyHandler(["received": true]); return
+            }
             if message["music_chunk"] != nil {
                 replyHandler(PhoneLibrary.shared.musicChunk(message)); return
             }

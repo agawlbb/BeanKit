@@ -42,6 +42,13 @@ struct ServerWatch: Identifiable, Decodable {
     @Published var error = ""
     @Published var busy = false
     private let http = HTTP()
+    var bootstrap: ServerBootstrap? {
+        guard let owner else { return nil }
+        let key = "serverBootstrap." + owner.url
+        let id = UserDefaults.standard.string(forKey: key) ?? UUID().uuidString.lowercased()
+        UserDefaults.standard.set(id, forKey: key)
+        return try? ServerBootstrap(id: id, url: owner.url)
+    }
     func request(_ action: String, _ body: [String: Any] = [:]) async throws -> [String: Any] {
         guard let owner else { throw ControlError.invalidConfiguration }
         return try await http.post(owner.url, path: "v1/owner/" + action, body: body, authorization: owner.token, maximumResponseBytes: 1_048_576)
@@ -56,9 +63,10 @@ struct ServerWatch: Identifiable, Decodable {
             let next = ServerOwner(url: address, token: token)
             try next.save(); owner = next; error = ""
         } catch { self.error = "Server setup failed. Check the address and setup credential." }
-        if owner != nil { await reload() }
+        if owner != nil { PhoneModel.shared.publish(); await reload() }
     }
     func reload() async {
+        PhoneModel.shared.publish()
         do {
             let result = try await request("watches")
             watches = try JSONDecoder().decode([ServerWatch].self, from: JSONSerialization.data(withJSONObject: result["watches"] ?? []))

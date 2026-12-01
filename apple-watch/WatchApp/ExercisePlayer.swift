@@ -67,7 +67,17 @@ import BeanKitCore
     private func root(_ c: Connection) -> URL {
         let key = c.url + "|" + (c.remote_url ?? "") + "|" + c.watch_id + "|" + c.token
         let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
-        return musicDirectory.appendingPathComponent(digest)
+        let alias = UserDefaults.standard.string(forKey: "serverMusicScope." + digest)
+        let safe = alias?.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil ? alias! : digest
+        return musicDirectory.appendingPathComponent(safe)
+    }
+    func preserveLibrary(from old: Connection, to next: Connection) throws {
+        guard old.watch_id == next.watch_id else { throw ControlError.invalidConfiguration }
+        let location = root(old)
+        let key = next.url + "|" + (next.remote_url ?? "") + "|" + next.watch_id + "|" + next.token
+        let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        // Alias the existing verified library; no deletion, copy, or playback reset.
+        UserDefaults.standard.set(location.lastPathComponent, forKey: "serverMusicScope." + digest)
     }
     override private init() {
         super.init()

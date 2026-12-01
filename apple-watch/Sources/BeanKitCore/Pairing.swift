@@ -10,7 +10,9 @@ public final class Pairing {
         repeat { length.insert(UInt8(n & 255), at: 0); n >>= 8 } while n > 0
         return Data([tag]) + (bytes.count < 128 ? Data([UInt8(bytes.count)]) : Data([0x80 | UInt8(length.count)]) + Data(length)) + bytes
     }
-    public func run(address: String, progress: @escaping @MainActor (String) -> Void) async throws -> Connection {
+    public func run(address: String, progress: @escaping @MainActor (String) -> Void,
+                    approval: (@MainActor (String, String) -> Void)? = nil,
+                    prepareInstall: (@MainActor (Connection) throws -> Void)? = nil) async throws -> Connection {
         _ = try Connection.remoteAddress(address)
         var error: Unmanaged<CFError>?
         guard let privateKey = SecKeyCreateRandomKey([kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048] as CFDictionary, &error),
@@ -26,6 +28,7 @@ public final class Pairing {
               expiry > Date().timeIntervalSince1970, expiry <= Date().timeIntervalSince1970 + 610 else { throw ControlError.invalidResponse }
         await progress("Code: \(code)\nFingerprint: \(fingerprint)\nApprove this code in BeanKit on your phone. Compare every fingerprint character.")
         while Date().timeIntervalSince1970 < expiry {
+            await approval?(code, String(fingerprint))
             try await Task.sleep(nanoseconds: 5_000_000_000)
             let response = try await http.post(address, path: "v1/pair/poll", body: [:], token: token)
             if response["status"] as? String == "pending" { continue }
@@ -35,10 +38,15 @@ public final class Pairing {
             let plain = try open(envelope, key: SymmetricKey(data: key), aad: code)
             guard let settings = try JSONSerialization.jsonObject(with: plain) as? [String: Any], settings["version"] as? Int == 1, settings["integration"] as? Bool == true else { throw ControlError.invalidConfiguration }
             let connection = try JSONDecoder().decode(Connection.self, from: plain).validated()
+            guard try Connection.remoteAddress(connection.remote_url) == Connection.remoteAddress(address) else { throw ControlError.invalidConfiguration }
+            try Task.checkCancellation()
+            try await prepareInstall?(connection)
             try Task.checkCancellation()
             try Vault.save(connection)
             guard Vault.load() == connection else { throw ControlError.invalidConfiguration }
-            _ = try await http.post(address, path: "v1/pair/acknowledge", body: [:], token: token)
+            // The credential is durably installed. Losing this cleanup response
+            // must not turn a successful pairing into failure or replace it.
+            _ = try? await http.post(address, path: "v1/pair/acknowledge", body: [:], token: token)
             return connection
         }
         throw ControlError.notConfirmed

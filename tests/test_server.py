@@ -197,3 +197,93 @@ async def test_websocket_failure_clears_pending_without_retry(tmp_path):
         await ha.request("get_states")
     assert not ha.pending
     ha.ws.send_json.assert_awaited_once()
+
+
+def phone_pair_request(backend, installation='d'*32, **configuration):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from server.beankit.domain.protocol import encode
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    created = backend.runtime['manager'].create(encode(key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)))
+    return key, created, {'code': created['code'], 'fingerprint': created['fingerprint'],
+                         'installation_id': installation, 'configuration': {'entities': ['fan.example'], 'panels': [], 'active': 'fan.example', **configuration}}
+
+
+@pytest.mark.asyncio
+async def test_phone_pair_owner_only_encrypted_and_preserves_configuration(service):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from server.beankit.domain.protocol import decode
+    import json
+    backend, client, owner = service
+    key, created, request = phone_pair_request(backend, panels=[{'type': 'fan', 'id': 'office', 'name': 'Office', 'fan_entity': 'fan.example'}],
+        active='panel.office', settings={'order': ['panel.office', 'fan.example'], 'headset': 'Headset'})
+    assert (await client.post('/v1/owner/pair_phone', json=request)).status_code == 401
+    assert (await client.post('/v1/owner/pair_phone', json={**request, 'fingerprint': '0'*12}, headers=owner)).status_code == 400
+    response = await client.post('/v1/owner/pair_phone', json=request, headers=owner)
+    assert response.json() == {'watch_id': 'd'*32}
+    assert len(backend.runtime['manager'].watches) == 2
+    wrapped = backend.runtime['manager'].poll(created['device_token'])['envelope']
+    secret = key.decrypt(decode(wrapped['wrapped_key']), padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+    payload = json.loads(AESGCM(secret).decrypt(decode(wrapped['iv']), decode(wrapped['ciphertext']), created['code'].encode()))
+    assert payload['watch_id'] == 'd'*32 and payload['entity'] == 'panel.office'
+    assert payload['devices'][1]['panel']['name'] == 'Office'
+    assert payload['companion_settings']['order'] == ['panel.office', 'fan.example']
+    assert payload['token'] not in response.text
+    assert (await backend.db.store('devices').async_load())['watches']['d'*32]['secret'] == payload['token']
+    assert (await backend.db.store('owner').async_load())['phone_watches']['d'*32] == 'd'*32
+    backend.ha.services.async_call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_phone_pair_lost_response_and_restarted_session_preserve_newer_edits(service):
+    backend, client, owner = service
+    _, created, request = phone_pair_request(backend)
+    first = await client.post('/v1/owner/pair_phone', json=request, headers=owner)
+    original = copy.deepcopy(backend.runtime['manager'].watches['d'*32])
+    assert (await client.post('/v1/owner/pair_phone', json=request, headers=owner)).json() == first.json()
+    backend.runtime['manager'].sessions.clear()  # Server/watch restart loses temporary session, not durable ownership.
+    backend.state = await backend.db.store('owner').async_load()
+    backend.runtime['manager'].watches = (await backend.db.store('devices').async_load())['watches']
+    backend.runtime['manager'].watches['d'*32]['name'] = 'Edited later'
+    _, _, fresh = phone_pair_request(backend, active='')
+    assert (await client.post('/v1/owner/pair_phone', json=fresh, headers=owner)).status_code == 200
+    watch = backend.runtime['manager'].watches['d'*32]
+    assert watch['secret'] == original['secret'] and watch['entity'] == 'fan.example' and watch['name'] == 'Edited later'
+    assert len(backend.runtime['manager'].watches) == 2
+    assert (await client.post('/v1/owner/revoke', json={'watch_id': 'd'*32}, headers=owner)).status_code == 200
+    _, _, fresh = phone_pair_request(backend)
+    assert (await client.post('/v1/owner/pair_phone', json=fresh, headers=owner)).status_code == 409
+    assert 'd'*32 not in backend.runtime['manager'].watches
+
+
+@pytest.mark.asyncio
+async def test_phone_pair_rejects_invalid_roles_collision_and_expiry(service):
+    backend, client, owner = service
+    for overrides in [{'entities': ['lock.front']}, {'entities': ['fan.missing']}, {'active': 'fan.other'},
+                      {'panels': [{'type': 'fan', 'fan_entity': 'switch.example'}]},
+                      {'settings': {'order': ['fan.other'], 'headset': 'Headset'}}]:
+        _, _, request = phone_pair_request(backend, **overrides)
+        assert (await client.post('/v1/owner/pair_phone', json=request, headers=owner)).status_code == 400
+    _, _, request = phone_pair_request(backend, installation='a'*32)
+    assert (await client.post('/v1/owner/pair_phone', json=request, headers=owner)).status_code == 409
+    _, created, request = phone_pair_request(backend)
+    backend.runtime['manager'].sessions[created['code']]['expires_at'] = 0
+    assert (await client.post('/v1/owner/pair_phone', json=request, headers=owner)).status_code == 400
+    assert len(backend.runtime['manager'].watches) == 1
+
+
+@pytest.mark.asyncio
+async def test_phone_pair_persistence_failure_has_no_credential_or_approval(service):
+    backend, client, owner = service
+    _, created, request = phone_pair_request(backend)
+    original = backend.persist_acceptance
+    backend.persist_acceptance = AsyncMock(side_effect=OSError('synthetic storage failure'))
+    with pytest.raises(OSError):
+        await client.post('/v1/owner/pair_phone', json=request, headers=owner)
+    assert 'd'*32 not in backend.runtime['manager'].watches
+    assert 'phone_watches' not in backend.state
+    assert backend.runtime['manager'].poll(created['device_token']) == {'status': 'pending'}
+    backend.persist_acceptance = original
+    assert (await client.post('/v1/owner/pair_phone', json=request, headers=owner)).status_code == 200

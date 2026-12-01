@@ -61,6 +61,7 @@ struct ControlsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .companionSnapshotSaved)) { note in
             model.receiveCompanion(note.object as? CompanionSnapshot)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .serverConnectionSaved)) { _ in model.serverMigrated() }
         .onLongPressGesture { setup = true }
         .onOpenURL { url in
             if url.scheme == "fancontrol", url.host == "active" { model.enter() }
