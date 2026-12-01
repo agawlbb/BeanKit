@@ -196,9 +196,10 @@ import FanControlCore
         enter(resetSelection: false)
     }
     func openPodcast() {
-        guard visible, !busy else { return }
+        guard visible, !busy, let c = connection else { return }
         leave(resetReceipts: false); observed = [:]; feedback = nil
         showingSettings = false; sessionTarget = PodcastTile.id; visible = true
+        defaultTile.save(PodcastTile.id, connection: c)
         WatchPodcast.shared.enter(play: true)
     }
     private func panelBody(_ p: Panel, command: String? = nil) -> [String: Any] {
