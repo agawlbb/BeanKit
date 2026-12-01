@@ -41,7 +41,14 @@ deployed from `5dc8521` as `beankit:vm-5dc8521`, with HA connected and the same
 Tier 4 limits. The signed 0.14.2 (51) app release is verified. Updating/opening
 both apps transfers the existing phone server setup to its OS-connected watch;
 watch URL entry, code comparison and forgetting downloaded music are unnecessary.
-FlightSync/legacy-HA cutover still needs the resulting approved watch identity.
+Enrollment was subsequently fixed in server image `beankit:vm-8ab2bd2`: imported
+typed legacy references no longer require every HA entity to exist at pairing
+time. Missing targets remain unavailable; new configuration edits and command
+permission/readiness/evidence checks are unchanged. All 383 Python tests passed,
+plus the expanded phone-snapshot regression. The owner confirmed the error cleared;
+authenticated reads and both phone/watch notification registrations are verified.
+FlightSync/legacy-HA cutover is now unblocked by pairing. No additional app build
+is needed for this server fix.
 
 ## Runtime
 
