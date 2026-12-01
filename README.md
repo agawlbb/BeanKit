@@ -30,3 +30,12 @@ renaming alone does not change installed apps. Rename the existing App Store Con
 display metadata during that authorized release, without creating new app records.
 Real-device upgrade, icon rendering, pairing retention and APNs receipt require checks
 after installation. No physical vehicle commands are needed for this rename.
+
+Rename validation: source `040de25` passed all 332 integration/relay tests, Python
+compilation, PHP syntax and real HA load/pairing/options/storage/reload checks in
+[run 46703501289](https://github.com/agawlbb/BeanKit/actions/runs/46703501289).
+The HA runtime check verifies legacy default-title migration, custom-title retention,
+existing panel configuration and durable-operation restoration. Apple core tests and
+iPhone/watch SDK typechecks for unchanged Apple source `e548189` are queued in
+[run 46703097059](https://github.com/agawlbb/BeanKit/actions/runs/46703097059);
+no app build or release was dispatched.
