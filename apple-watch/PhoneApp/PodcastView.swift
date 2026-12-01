@@ -47,7 +47,7 @@ struct PodcastView: View {
                 Button(player.refreshing ? "Loading episodes…" : "Load episodes") { Task { await player.refresh() } }.disabled(player.refreshing)
             }
         }
-        .navigationTitle("Mission Log")
+        .navigationTitle("Podcasts")
         .searchable(text: $search, prompt: "Find an episode")
         .refreshable { await player.refresh() }
         .task { await player.refresh() }

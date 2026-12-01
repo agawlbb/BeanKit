@@ -149,3 +149,11 @@ restarting Activated feedback. Receipt does not prove physical completion.
 
 See [implementation and activation](ON-DUTY.md). Released in 0.10.0 (24), with HA 0.12.0.
 Version 0.10.1 (25) fixes the last-known gray flight display on opening.
+
+## iPhone pages
+
+The linked iPhone app has swipeable Messages, Watch Tiles, Podcasts, and Exercise Music pages with labeled bottom navigation. Settings is available on each page. Tile ordering and music removal/reordering use Edit; message deletion is in message details.
+
+Opening the app prioritizes unpresented messages, then an actively playing podcast, then the saved page. New messages immediately select Messages; notification taps open message details. Settings and file import remain open when a message arrives. Presentation history is local to the pairing and resets on unlink or pairing changes. Playback and transfers continue across page changes. No new HA capability or integration version is required.
+
+Remaining device checks: swipe/tab consistency, retained search and scroll position, VoiceOver and large text, edit controls, podcast seeking versus page swipes, foreground/background notification routing (including while importing or in Settings), and uninterrupted playback/music transfers. These require an explicitly requested Apple app build; core tests and source typechecking do not prove device rendering or playback.
