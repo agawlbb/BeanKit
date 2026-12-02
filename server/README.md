@@ -5,6 +5,58 @@ WebSocket connection, owns accepted commands, and sends notifications directly t
 Apple. FlightSync publishes data to BeanKit; neither app connects to FlightSync.
 There is no custom HA integration in the deployable source tree.
 
+## Fixed rules and direct FlightSync — deployed December 2, 2026
+
+Current server image is `beankit:vm-65d5902`, with FlightSync `d098f2c` publishing
+flight data, trip status and messages directly to BeanKit. The simple additive
+flight payload fields are `trip_status` (`on_trip`, `next_trip_start`,
+`next_trip_end`) and `trip_status_event` (a durable status-change event). Unknown
+or stale data does not authorize trip actions. Existing phone/watch command and
+flight endpoints remain compatible with released app 0.14.2 (51).
+
+Owner-approved rules live in `server/beankit/rules.py`. Enable only after the old
+HA automations are stopped, using private configuration `rules.enabled` and
+`rules.watch_id`. The recipient must already be enrolled with approved tiles.
+Rules use HA's existing WebSocket observations, local New York time, and the
+FlightSync feed. There are no passive wake calls. Selection changes persist and
+notify through the existing configuration path; unchanged observations do not
+continually override a manual selection. Initial HA synchronization/reconnect is
+not treated as a new gear/arrival event. Exercise priority is 06:00–09:00 at the
+two existing venues; Drive selection needs Drive plus 50 GPS feet. Work slow
+charging is now 11 hours before trip end; fast charging remains five hours.
+
+Physical settings are absolute desired states, persisted before dispatch with a
+180-second deadline and 15-second read-only evidence grace. Confirmation after
+dispatch requires fresh HA evidence; unknown outcomes are not success. Recipient
+revocation, changed trip context, location/cable guards and expiry prevent stale
+work. Current/limit increases at home never lower a higher setting; work limits
+retain the explicit temperature target. Optional Gainesville forecast failure
+cannot prevent the 95% minimum. The rules SQLite store bounds retained jobs and
+survives restart; internal phone notifications use BeanKit's existing durable
+APNs path and remain distinct from user-command watch outcomes.
+
+All 11 replaced HA automations and the FlightSync config entry were removed via
+supported APIs, after HA backup `bc74207a` completed locally and in Cloud. The
+Home dashboard Joe's Status card was removed. Reference checks found zero remaining
+FlightSync entities/config consumers/dashboard references. HA reported no restart
+required, and no HA restart was performed. Private installed source/history,
+permanent credentials and unrelated automations remain intact.
+
+The new phone Settings → Rules screen reads authenticated `/v1/owner/rules` and
+explains every fixed rule in simple language, including conditions and timings.
+It has no editing or manual-run controls. The flight-information panel is labeled
+On a Trip; internal `on_duty` IDs remain for installed-app compatibility. App
+0.15.0 (52) release verification is in progress; the current watch can keep using
+fan control without that update.
+
+Validation: 397 source Python tests passed, then the expanded16 rule cases;
+390 tests passed in the exact server image under192MiB/no swap/PIDs64/tmp16MiB,
+and66 FlightSync tests passed in its exact image with isolated VM MariaDB.
+FlightSync's52 progress scenarios also verify trip-feed agreement with canonical
+progress and existing timing projections. No physical command or synthetic push
+was sent as a validation action. Real notification receipt/physical outcomes
+remain device checks. Existing Tier4 limits and other service budgets are unchanged.
+
 ## VPS rollout — December 1, 2026
 
 The server is deployed at `https://beankit.coffeybean.com` as container `BeanKit`,

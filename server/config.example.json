@@ -4,12 +4,25 @@
   "ha_url": "http://homeassistant:8123",
   "ha_token_file": "/private/ha-token",
   "setup_credential_hash": "SHA256_OF_SINGLE_USE_PHONE_SETUP_CREDENTIAL",
-  "apns": {"enabled": true, "team_id": "ABCDEFGHIJ", "key_id": "ABCDEFGHIJ"},
+  "apns": {
+    "enabled": true,
+    "team_id": "ABCDEFGHIJ",
+    "key_id": "ABCDEFGHIJ"
+  },
   "services": {
     "flightsync": {
       "credential_hash": "SHA256_OF_FLIGHTSYNC_SERVICE_CREDENTIAL",
-      "capabilities": ["data:flights", "notifications"],
-      "watch_ids": ["APPROVED_WATCH_ID_AFTER_PAIRING"]
+      "capabilities": [
+        "data:flights",
+        "notifications"
+      ],
+      "watch_ids": [
+        "APPROVED_WATCH_ID_AFTER_PAIRING"
+      ]
     }
+  },
+  "rules": {
+    "enabled": false,
+    "watch_id": "APPROVED_WATCH_ID_AFTER_PAIRING"
   }
 }
