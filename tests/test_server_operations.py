@@ -47,7 +47,7 @@ async def test_ambiguous_one_shot_never_replays_after_restart(monkeypatch, actio
 
 
 @pytest.mark.asyncio
-async def test_retryable_stop_recovers_transient_failure_and_selects_driving_once(monkeypatch):
+async def test_retryable_stop_recovers_without_selecting_driving(monkeypatch):
     hass, watch, wid, states, clock, body = setup(monkeypatch, command="stop_exercise")
     states[PANEL["lock_entity"]].state = "locked"
     rt = hass.data["fan_control"]
@@ -67,7 +67,7 @@ async def test_retryable_stop_recovers_transient_failure_and_selects_driving_onc
     op = await complete(hass, wid, body)
     assert op["status"] == "complete"
     assert "set_temperature" in attempts
-    assert watch["active_panel"] == matching["id"]
+    assert watch.get("active_panel", "") != matching["id"]
     watch["active_panel"] = PANEL["id"]
     worker.handle(hass, rt, wid, watch, {"action": "operation_status", "operation_id": op["id"]})
     assert watch["active_panel"] == PANEL["id"]

@@ -1,3 +1,15 @@
+# Local watch tile selection — 0.15.1 (53), December 2, 2026
+
+Source changes restore the last locally selected watch tile across configuration
+edits. Playing podcasts override app opening only. Stop Exercise immediately
+selects Driving Blue locally without waiting for the server; command handoff and
+failure alerts remain independent. Server selection rules, service selection and
+the phone Opening tile setting are removed. Charging, trip-end vehicle preparation,
+messages, FlightSync status, pairing and downloaded media remain unchanged.
+
+Validation, deployment and TestFlight publication are pending for this entry.
+No physical command or synthetic notification is authorized as a test.
+
 # Fixed rules explained — 0.15.0 (52), December 2, 2026
 
 Finished and verified: BeanKit owns automatic selection, charging and trip-end

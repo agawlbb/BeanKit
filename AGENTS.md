@@ -18,6 +18,16 @@ tests alongside the standalone worker/API tests. Production cutover and app rele
 remain pending and require explicit authorization; source removal does not unload
 the currently running HA integration. No physical actions are authorized by tests.
 
+## Tile navigation — December 2, 2026
+
+Watch navigation is local: restore its last selected tile, except active podcast
+playback takes priority on app opening only. Stop Exercise immediately selects
+approved Driving Blue locally on the tap; durable command delivery and failure
+alerts continue independently. This supersedes all server/HA automatic tile
+selection and Stop-completion selection requirements below. Server configuration,
+rules, outcomes and service calls must never select tiles. FlightSync trip-status
+handling is unchanged; do not add watch trip-status features as part of this work.
+
 ## Development location
 
 All development and image builds use VM-laptop. Follow the canonical VM/build,

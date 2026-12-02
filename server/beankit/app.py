@@ -483,15 +483,11 @@ def create_app(config, ha=None):
                         # watch. New configuration edits still require catalog
                         # membership; commands keep their existing readiness,
                         # permission and fresh-evidence checks.
-                        selected = source.get("active", "")
                         candidates = entity_ids + ["panel." + p["id"] for p in panels]
-                        if selected not in candidates and (selected or candidates):
-                            raise ValueError("Invalid opening tile")
                         watch = {"name": "Watch", "owner_id": backend.ha.owner_id, "platform": "watch_os",
                                  "url": backend.public_url, "remote_url": backend.public_url,
                                  "secret": secrets.token_hex(32), "revision": 1,
-                                 "entity": selected if not selected.startswith("panel.") else "",
-                                 "active_panel": selected[6:] if selected.startswith("panel.") else "",
+                                 "entity": "",
                                  "devices": [{"entity": e, "title": str(backend.ha._states[e].attributes.get("friendly_name", e) if e in backend.ha._states else e)[:80]} for e in entity_ids],
                                  "panels": panels}
                         settings = source.get("settings")
@@ -541,7 +537,7 @@ def create_app(config, ha=None):
             if action in ("operation_submit", "operation_status", "operation_cancel"):
                 return await backend.operation(watch_id, watch, {**value, "action": action}, int(time.time() * 1000))
             if action == "configuration":
-                return {"revision": watch["revision"], "devices": watch["devices"], "panels": watch.get("panels", []), "active": configuration(watch)["entity"]}
+                return {"revision": watch["revision"], "devices": watch["devices"], "panels": watch.get("panels", [])}
             if action == "configure":
                 if value.get("revision") != watch["revision"]:
                     raise HTTPException(409, "Refresh configuration first")
@@ -557,13 +553,10 @@ def create_app(config, ha=None):
                     raise ValueError("HA entity unavailable")
                 if any(p["type"] == "work_morning" and backend.ha._states[p["battery_entity"]].attributes.get("unit_of_measurement") != "%" for p in panels):
                     raise ValueError("Select a percentage battery sensor")
-                selected = value.get("active", "")
-                candidates = entity_ids + ["panel." + p["id"] for p in panels]
-                if selected not in candidates and (selected or candidates):
-                    raise ValueError("Select an approved opening tile")
                 previous = copy.deepcopy(watch)
                 watch.update(devices=[{"entity": entity, "title": str(backend.ha._states[entity].attributes.get("friendly_name", entity))[:80]} for entity in entity_ids],
-                             panels=panels, active_panel=selected[6:] if selected.startswith("panel.") else "", entity=selected if not selected.startswith("panel.") else "", revision=watch["revision"] + 1)
+                             panels=panels, entity="", revision=watch["revision"] + 1)
+                watch.pop("active_panel", None)
                 try:
                     await save(runtime)
                 except Exception:
@@ -589,9 +582,11 @@ def create_app(config, ha=None):
     @app.post("/v1/services/{kind}")
     async def publish(kind: str, request: Request):
         backend = request.app.state.backend
+        if kind == "selection":
+            raise HTTPException(410, "Tile selection is watch-owned")
         value = await body(request, 524288)
         watch_id = value.get("watch_id")
-        capability = "notifications" if kind == "notifications" else "selection" if kind == "selection" else "data:flights" if kind == "data" and value.get("type") == "flights" else ""
+        capability = "notifications" if kind == "notifications" else "data:flights" if kind == "data" and value.get("type") == "flights" else ""
         service = backend.authorize_service(request, capability, watch_id)
         identity = value.get("event_id")
         if not isinstance(identity, str) or not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,128}", identity):
@@ -636,18 +631,6 @@ def create_app(config, ha=None):
                         raise HTTPException(409, "Stale data revision")
                     data["flights"] = {"payload": payload, "expires": job["expires"], "revision": revision,
                                        "generation": max(current_data.get("generation", 0) + 1, job["accepted_ms"])}
-                job["status"] = "stored"
-            elif kind == "selection":
-                async with backend.runtime["lock"]:
-                    if backend.runtime["manager"].watches.get(watch_id) is not watch:
-                        raise HTTPException(404, "Watch unavailable")
-                    active = value.get("active")
-                    if active not in [d["entity"] for d in configuration(watch)["devices"]]:
-                        raise ValueError("Select an approved tile")
-                    watch["active_panel"] = active[6:] if active.startswith("panel.") else ""
-                    if not active.startswith("panel."):
-                        watch["entity"] = active
-                    watch["revision"] += 1
                 job["status"] = "stored"
             else:
                 raise ValueError("Unsupported delivery type")

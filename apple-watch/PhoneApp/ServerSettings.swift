@@ -159,17 +159,10 @@ private struct WatchConfigurationView: View {
     @State private var revision = 0
     @State private var selected = Set<String>()
     @State private var panels: [[String: Any]] = []
-    @State private var active = ""
     @State private var loaded = false
     @State private var saving = false
     @State private var error = ""
     @State private var editing: PanelDraft?
-    private var candidates: [(String, String)] {
-        server.entities.filter { selected.contains($0.id) }.map { ($0.id, $0.name) } + panels.compactMap {
-            guard let id = $0["id"] as? String, let name = $0["name"] as? String else { return nil }
-            return ("panel." + id, name)
-        }
-    }
     var body: some View {
         Form {
             Section("Panels") {
@@ -182,12 +175,6 @@ private struct WatchConfigurationView: View {
             Section("Controls") {
                 ForEach(server.entities.filter { ["fan", "light", "switch", "input_boolean", "script", "scene"].contains(String($0.id.split(separator: ".")[0])) }) { entity in
                     Toggle(entity.name, isOn: Binding(get: { selected.contains(entity.id) }, set: { if $0 { selected.insert(entity.id) } else { selected.remove(entity.id) } }))
-                }
-            }
-            Section("Opening tile") {
-                Picker("Tile", selection: $active) {
-                    Text("Select").tag("")
-                    ForEach(candidates, id: \.0) { item in Text(item.1).tag(item.0) }
                 }
             }
             Button("Save") { save() }.disabled(!loaded || saving)
@@ -214,7 +201,7 @@ private struct WatchConfigurationView: View {
             let value = try await server.request("configuration", ["watch_id": watch.id])
             revision = value["revision"] as? Int ?? 0
             selected = Set((value["devices"] as? [[String: Any]] ?? []).compactMap { $0["entity"] as? String })
-            panels = value["panels"] as? [[String: Any]] ?? []; active = value["active"] as? String ?? ""
+            panels = value["panels"] as? [[String: Any]] ?? []
             loaded = true; error = ""
         } catch { self.error = "Configuration unavailable. Pull to refresh." }
     }
@@ -222,7 +209,7 @@ private struct WatchConfigurationView: View {
         saving = true
         Task { defer { saving = false }
             do {
-                _ = try await server.request("configure", ["watch_id": watch.id, "revision": revision, "entities": selected.sorted(), "panels": panels, "active": active])
+                _ = try await server.request("configure", ["watch_id": watch.id, "revision": revision, "entities": selected.sorted(), "panels": panels])
                 await load()
                 if PhoneModel.shared.connection?.watch_id == watch.id { _ = await PhoneModel.shared.refresh() }
             } catch { self.error = "Save not confirmed. Refresh and check the selected entities." }

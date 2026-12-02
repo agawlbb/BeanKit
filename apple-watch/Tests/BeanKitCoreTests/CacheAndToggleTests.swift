@@ -1,8 +1,9 @@
 import XCTest
+import CryptoKit
 @testable import BeanKitCore
 
 final class CacheAndToggleTests: XCTestCase {
-    func testSwipedDefaultSurvivesRecreationUntilHAChanges() throws {
+    func testSwipedDefaultSurvivesConfigurationButNotRevocationOrRemoval() throws {
         let suite = "tile-test-" + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -18,11 +19,11 @@ final class CacheAndToggleTests: XCTestCase {
         XCTAssertEqual(tile.load(c), c.entity)
         tile.save(other.entity, connection: c)
         var changed = c; changed.revision = 2
-        XCTAssertNil(tile.load(changed))
-        XCTAssertNil(tile.load(c)) // An old preference cannot return after HA changes back.
+        XCTAssertEqual(tile.load(changed), other.entity)
+        XCTAssertEqual(tile.load(c), other.entity)
         tile.save(other.entity, connection: c)
         changed = c; changed.entity = other.entity
-        XCTAssertNil(tile.load(changed))
+        XCTAssertEqual(tile.load(changed), other.entity)
         tile.save(other.entity, connection: c)
         changed = c; changed.devices.removeLast()
         XCTAssertNil(tile.load(changed))
@@ -39,6 +40,47 @@ final class CacheAndToggleTests: XCTestCase {
         """
         return try JSONDecoder().decode(Connection.self, from: Data(json.utf8)).validated()
     }
+    func testLegacyTileMigratesBeforeConfigurationChanges() throws {
+        let suite = "legacy-tile-test-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var c = try connection()
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        let scope = SHA256.hash(data: try encoder.encode(c)).map { String(format: "%02x", $0) }.joined()
+        defaults.set(["scope": scope, "entity": c.entity], forKey: "defaultWatchTile")
+        let tile = DefaultWatchTile(defaults: defaults)
+        XCTAssertEqual(tile.load(c), c.entity)
+        c.revision = 99; c.entity = ""
+        XCTAssertEqual(tile.load(c), c.devices.first!.entity)
+        c.token = String(repeating: "e", count: 64)
+        XCTAssertNil(tile.load(c))
+    }
+
+    func testOpeningPodcastOverrideDoesNotReplaceHistory() throws {
+        let suite = "opening-test-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var c = try connection()
+        let tile = DefaultWatchTile(defaults: defaults)
+        tile.save(c.entity, connection: c)
+        XCTAssertEqual(tile.opening(c, podcastPlaying: true), PodcastTile.id)
+        XCTAssertEqual(tile.opening(c, podcastPlaying: false), c.entity)
+        tile.save(PodcastTile.id, connection: c)
+        XCTAssertEqual(tile.opening(c, podcastPlaying: false), PodcastTile.id)
+        tile.clear(); c.entity = ""
+        XCTAssertEqual(tile.opening(c, podcastPlaying: false), c.devices.first!.entity)
+        c.devices = []
+        XCTAssertEqual(tile.opening(c, podcastPlaying: false), PodcastTile.id)
+    }
+
+    func testStopSelectsOnlyApprovedDrivingBlue() throws {
+        var c = try connection()
+        XCTAssertNil(DefaultWatchTile.afterStop(c))
+        let json = #"{"entity":"panel.driving_blue","title":"Driving Blue","panel":{"id":"driving_blue","type":"driving","name":"Driving Blue","garage_entity":"cover.garage","trunk_entity":"cover.trunk","climate_entity":"climate.car"}}"#
+        c.devices.append(try JSONDecoder().decode(Device.self, from: Data(json.utf8)))
+        XCTAssertEqual(DefaultWatchTile.afterStop(c), "panel.driving_blue")
+    }
+
     func testCacheSurvivesRecreationAndRejectsUnavailableProjectionAndOtherRoles() throws {
         let suite = "cache-test-" + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!

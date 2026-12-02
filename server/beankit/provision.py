@@ -32,7 +32,7 @@ def initialize(directory, public_url, ha_url):
 def service(directory, name, watches, capabilities):
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", name) or not watches or any(not re.fullmatch(r"[a-f0-9]{32}", watch) for watch in watches):
         raise ValueError("Invalid service or watch ID")
-    if not capabilities or not set(capabilities) <= {"notifications", "data:flights", "selection"}:
+    if not capabilities or not set(capabilities) <= {"notifications", "data:flights"}:
         raise ValueError("Invalid service capabilities")
     directory = Path(directory)
     path = directory / "beankit.json"

@@ -1,3 +1,18 @@
+## Watch-owned tile navigation — December 2, 2026
+
+The watch restores its own last selected tile across server configuration edits.
+Playing podcasts take priority only on visible app opening; swipes remain local.
+Stop Exercise immediately selects approved Driving Blue on the watch while its
+existing durable command continues independently. No server rule, command outcome,
+owner setting or service API can choose the opening tile. Charging, trip-end
+climate/Sentry and notifications retain their existing rules and limits.
+
+Owner configuration omits `active`; legacy `active` input is ignored. The watch
+wire configuration retains neutral `entity: ""` for decoding compatibility and
+never uses stored selection fields. Update both apps to 0.15.1 (53) for local
+navigation; no new pairing or media reset is required. Historical records below
+describe earlier selection behavior. FlightSync trip-status handling is unchanged.
+
 # BeanKit server
 
 The phone and watch connect to BeanKit over HTTPS. BeanKit maintains a native HA
@@ -189,7 +204,7 @@ and preserves [state report freshness](https://contributors.home-assistant.io/bl
 
 Use `provision ... service NAME --watch-id ID --capability notifications` (repeat
 flags as needed) to issue a private service token. Supported capabilities are
-`notifications`, `data:flights`, and `selection`. Transfer the token only to the
+`notifications` and `data:flights`. Transfer the token only to the
 corresponding service; restart BeanKit after private configuration changes.
 Service keys never authorize physical commands or owner administration.
 
@@ -207,9 +222,8 @@ are bounded to 4096 and retained until 24 hours after expiry. A full queue retur
   `revision`, and `payload` using the existing FlightSync snapshot format. Data
   and its acceptance record commit together. Superseded revisions return 409.
   Stored snapshots are readable by both apps; expired data is marked unavailable.
-- `POST /v1/services/selection`: `active` is an already approved entity or
-  `panel.ID`. Changes opening selection once, without physical commands. This
-  replaces HA's old BeanKit selection services.
+- `POST /v1/services/selection` is retired and returns 410. Existing selection
+  capabilities no longer authorize any action. Tile navigation belongs to the watch.
 
 Notifications are hints; apps fetch current authenticated data on receipt/opening.
 Existing flight/crew/gate views and phone messages remain; there is no generic data

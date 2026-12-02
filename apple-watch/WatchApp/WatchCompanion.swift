@@ -86,7 +86,7 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
         let completed = backgroundTasks; backgroundTasks.removeAll()
         for task in completed { task.setTaskCompletedWithSnapshot(false) }
     }
-    func requestLatest() {
+    func requestLatest(completion: ((Bool) -> Void)? = nil) {
         installBackgroundMusic()
         ExercisePlayer.shared.connectivityReady()
         provision()
@@ -96,7 +96,11 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
         }
         guard session.activationState == .activated, session.isReachable else { return }
         session.sendMessage(["action": "latest"], replyHandler: { message in
-            Task { @MainActor in self.receive(message, live: true) }
+            Task { @MainActor in
+                self.receive(message, live: true)
+                if let c = Vault.load(), message["podcast_watch_id"] as? String == c.watch_id,
+                   message["podcast"] is Data { completion?(WatchPodcast.shared.isPlaying(for: c)) }
+            }
         }, errorHandler: { _ in })
     }
     func provision() {

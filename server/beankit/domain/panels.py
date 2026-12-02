@@ -61,11 +61,11 @@ def find_panel(watch, panel_id):
 
 
 def configuration(watch):
-    result = {key: watch[key] for key in ("url", "remote_url", "entity", "devices", "revision")}
+    result = {key: watch[key] for key in ("url", "remote_url", "devices", "revision")}
     panels = [validate_panel(item) for item in watch.get("panels", [])]
     result["devices"] = list(watch["devices"]) + [{"entity": "panel." + panel["id"], "title": panel["name"], "panel": panel} for panel in panels]
-    if watch.get("active_panel"):
-        result["entity"] = "panel." + find_panel(watch, watch["active_panel"])["id"]
+    # Neutral legacy wire field: apps own navigation, never the server.
+    result["entity"] = ""
     if watch.get("platform") == "watch_os":
         result["vehicle_operations_version"] = 1
         result["command_operations_version"] = 2

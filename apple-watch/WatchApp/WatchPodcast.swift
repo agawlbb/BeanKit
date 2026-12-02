@@ -97,6 +97,9 @@ import BeanKitCore
         confirmed = true; error = ""; pending = nil
     }
     #endif
+    func isPlaying(for connection: Connection) -> Bool {
+        scope == connection.watch_id && snapshot?.playing == true
+    }
     var displayedPosition: Double { pending?.position ?? snapshot?.position ?? 0 }
     var displayedPlaying: Bool {
         if let action = pending?.action {

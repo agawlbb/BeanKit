@@ -227,7 +227,7 @@ async def test_phone_pair_owner_only_encrypted_and_preserves_configuration(servi
     wrapped = backend.runtime['manager'].poll(created['device_token'])['envelope']
     secret = key.decrypt(decode(wrapped['wrapped_key']), padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
     payload = json.loads(AESGCM(secret).decrypt(decode(wrapped['iv']), decode(wrapped['ciphertext']), created['code'].encode()))
-    assert payload['watch_id'] == 'd'*32 and payload['entity'] == 'panel.office'
+    assert payload['watch_id'] == 'd'*32 and payload['entity'] == ''
     assert payload['devices'][1]['panel']['name'] == 'Office'
     assert payload['companion_settings']['order'] == ['panel.office', 'fan.example']
     assert payload['token'] not in response.text
@@ -250,7 +250,7 @@ async def test_phone_pair_lost_response_and_restarted_session_preserve_newer_edi
     _, _, fresh = phone_pair_request(backend, active='')
     assert (await client.post('/v1/owner/pair_phone', json=fresh, headers=owner)).status_code == 200
     watch = backend.runtime['manager'].watches['d'*32]
-    assert watch['secret'] == original['secret'] and watch['entity'] == 'fan.example' and watch['name'] == 'Edited later'
+    assert watch['secret'] == original['secret'] and watch['entity'] == '' and watch['name'] == 'Edited later'
     assert len(backend.runtime['manager'].watches) == 2
     assert (await client.post('/v1/owner/revoke', json={'watch_id': 'd'*32}, headers=owner)).status_code == 200
     _, _, fresh = phone_pair_request(backend)
@@ -261,7 +261,7 @@ async def test_phone_pair_lost_response_and_restarted_session_preserve_newer_edi
 @pytest.mark.asyncio
 async def test_phone_pair_rejects_invalid_roles_collision_and_expiry(service):
     backend, client, owner = service
-    for overrides in [{'entities': ['lock.front']}, {'active': 'fan.other'},
+    for overrides in [{'entities': ['lock.front']},
                       {'panels': [{'type': 'fan', 'fan_entity': 'switch.example'}]},
                       {'settings': {'order': ['fan.other'], 'headset': 'Headset'}}]:
         _, _, request = phone_pair_request(backend, **overrides)
@@ -316,7 +316,7 @@ async def test_phone_migration_keeps_missing_legacy_roles_without_dispatch(servi
     watch = backend.runtime['manager'].watches['d'*32]
     assert watch['devices'] == [{'entity': 'fan.removed', 'title': 'fan.removed'}]
     assert watch['panels'][0]['climate_entity'] == 'climate.removed_car'
-    assert watch['active_panel'] == 'morning'
+    assert not watch.get('active_panel')
     backend.ha.services.async_call.assert_not_awaited()
     linked = (await client.post('/v1/owner/link', json={'watch_id': 'd'*32}, headers=owner)).json()
     snapshot_request = packet('d'*32, linked['token'], {'action': 'companion_snapshot'})
@@ -331,3 +331,22 @@ async def test_phone_migration_keeps_missing_legacy_roles_without_dispatch(servi
     assert result.status_code == 400
     assert watch['revision'] == 1
     assert backend.runtime['manager'].watches['a'*32]['secret'] == 'b'*64
+
+
+@pytest.mark.asyncio
+async def test_server_cannot_select_and_ignores_legacy_opening_tile(service):
+    backend, client, owner = service
+    watch = backend.runtime['manager'].watches['a'*32]
+    watch['active_panel'] = 'obsolete'
+    from server.beankit.domain.panels import configuration
+    assert configuration(watch)['entity'] == ''
+    response = await client.post('/v1/services/selection', json={'active': 'fan.example'})
+    assert response.status_code == 410
+    response = await client.post('/v1/owner/configure', headers=owner, json={
+        'watch_id': 'a'*32, 'revision': watch['revision'], 'entities': ['fan.example'],
+        'panels': [], 'active': 'fan.unapproved'})
+    assert response.status_code == 200
+    assert not watch.get('active_panel') and watch['entity'] == ''
+    response = await client.post('/v1/owner/configuration', headers=owner, json={'watch_id': 'a'*32})
+    assert 'active' not in response.json()
+    backend.ha.services.async_call.assert_not_awaited()

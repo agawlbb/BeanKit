@@ -19,6 +19,16 @@ Do not add user-facing features, controls, screens or workflows unless the user
 requested them or they are necessary to complete the requested behavior. Ask before
 adding optional UI. Keep changes limited to the requested scope.
 
+## Tile navigation — December 2, 2026
+
+Restore the watch's locally saved last tile across configuration revisions and
+order edits. Active podcast playback overrides opening only; manual navigation
+remains available. Stop Exercise selects approved Driving Blue immediately on
+tap, locally, while the existing durable command and alerts continue. Missing
+Driving Blue leaves the current tile. Server selection and the phone Opening
+tile setting are removed. This supersedes older selection/revision and
+Stop-completion navigation requirements below. Keep FlightSync status unchanged.
+
 ## Foreground command handoff — November 1, 2026
 
 User-authorized task `fix/foreground-command-handoff`, based on canonical main

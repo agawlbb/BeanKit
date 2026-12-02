@@ -20,68 +20,29 @@ async def prepare(service):
     b.config['rules'] = {'enabled': True, 'watch_id': 'a'*32}
     r = Rules(b)
     r.state = {'seen': {}, 'jobs': {}}
-    r.select = AsyncMock()
     r.connected = True
     return b, r
 
 
 @pytest.mark.asyncio
-async def test_drive_needs_gear_and_proximity_and_does_not_repeat(service):
+async def test_location_time_and_trip_changes_never_select_tiles(service):
     b, r = await prepare(service)
+    watch = b.runtime['manager'].watches['a'*32]
+    before = copy.deepcopy(watch)
     observation(b, PHONE, 'not_home', latitude=34, longitude=-83)
     observation(b, CAR, 'not_home', latitude=34, longitude=-83)
-    observation(b, 'sensor.baby_blue_shift_state', 'p')
-    await r.tick()
-    observation(b, 'sensor.baby_blue_shift_state', 'd')
-    await r.tick()
-    r.select.assert_awaited_once_with('panel.driving_blue')
-    await r.tick()
-    assert r.select.await_count == 1
-    observation(b, PHONE, 'not_home', latitude=35, longitude=-83)
-    await r.tick()
-    assert r.select.await_count == 1
-
-
-@pytest.mark.asyncio
-async def test_exercise_priority_and_unavailable_coordinates(service):
-    b, r = await prepare(service)
-    now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc).timestamp()
+    observation(b, PERSON, 'home', latitude=34, longitude=-83)
     observation(b, 'zone.tadmore_park', '0', latitude=34, longitude=-83, radius=100)
-    observation(b, PERSON, 'not_home', latitude=35, longitude=-83)
-    observation(b, PHONE, 'not_home', latitude=34, longitude=-83)
-    observation(b, CAR, 'not_home', latitude=34, longitude=-83)
     observation(b, 'sensor.baby_blue_shift_state', 'd')
-    await r.tick(now)
-    observation(b, PERSON, 'Tadmore Park', latitude=34, longitude=-83)
-    await r.tick(now+1)
-    r.select.assert_awaited_once_with('panel.exercise')
-    assert r.state['seen']['driving'] is None
-
-
-@pytest.mark.asyncio
-async def test_reconnect_is_not_new_drive_event(service):
-    b, r = await prepare(service)
-    r.connected = False
-    r.state['seen']['driving'] = None
-    observation(b, PHONE, 'not_home', latitude=34, longitude=-83)
-    observation(b, CAR, 'not_home', latitude=34, longitude=-83)
-    observation(b, 'sensor.baby_blue_shift_state', 'd')
-    await r.tick()
-    r.select.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_trip_transition_is_not_duty_and_returns_only_when_parked(service):
-    b, r = await prepare(service)
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': True}, 'generation': 1}
-    r.state['on_trip'] = False
-    await r.tick()
-    r.select.assert_awaited_once_with('panel.on_duty')
-    await r.tick()
-    assert r.select.await_count == 1
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': False}, 'generation': 2}
-    await r.tick()
-    assert not r.state['jobs']  # not parked/plugged in; no physical job
+    for hour in (7, 19, 20):
+        now = datetime(2026, 12, 2, hour, 30, tzinfo=timezone.utc).timestamp()
+        for on_trip in (False, True, False):
+            b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': on_trip}}
+            await r.tick(now)
+    assert watch == before
+    assert not hasattr(r, 'select')
+    b.ha.services.async_call.assert_not_awaited()
+    assert not r.state['jobs']
 
 
 @pytest.mark.asyncio
@@ -150,7 +111,7 @@ async def test_rules_api_requires_owner_and_preserves_watch_protocol(service):
     assert (await client.post('/v1/owner/rules',json={})).status_code == 401
     result = await client.post('/v1/owner/rules',json={},headers=owner)
     assert result.status_code == 200
-    assert len(result.json()['rules']) == 10
+    assert {rule['id'] for rule in result.json()['rules']} == {'home_charge', 'work_charge', 'work_current', 'return', 'messages'}
     assert '11 hours' in next(r['description'] for r in result.json()['rules'] if r['id']=='work_charge')
 
 

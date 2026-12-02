@@ -7,14 +7,13 @@ behavior is retained. The watch can refresh flights directly without the phone.
 The custom HA integration is retired from deployable source. The server and native
 HA connection are deployed. Phone-led provisioning uses the configured phone to
 connect its OS-paired watch automatically, retaining panels and downloaded music.
-Version0.15.0(52) is released to the existing Internal TestFlight group. Settings →
-Rules explains all fixed selection, charging, trip-end and message rules; editing
-is a later feature. On Duty is displayed as On a Trip, with its internal ID retained.
-FlightSync messages/status/data now go directly to BeanKit. All 11 replaced HA
-automations, FlightSync HA integration and Joe's Status dashboard card are removed.
-HA was not restarted. Current app 51 remains compatible with fan and other controls;
-installing52 is not required to keep controlling the fan. Keep the existing pairing. See
-[setup, APIs and cutover](../server/README.md).
+The 0.15.1 (53) source restores the watch's last locally selected tile across
+configuration changes. Playing podcasts override opening only; swipes remain
+available. Stop Exercise selects Driving Blue immediately on the watch while
+its durable command continues independently. Server tile-selection rules and
+the phone Opening tile setting are removed; charging, trip-end preparation and
+messages retain their existing behavior. Keep the existing pairing and media.
+See [setup, APIs and cutover](../server/README.md).
 
 The release records below describe previously installed versions.
 

@@ -17,15 +17,10 @@ AMPS = "number.baby_blue_charge_current"
 EXERCISE = ("zone.tadmore_park", "zone.east_hall_community_center")
 
 RULES = [
-    {"id": "driving", "title": "Driving Blue or White", "description": "Select the matching Driving tile when the car is in Drive and your phone is within 50 GPS feet. Recheck gear and location changes. The closest qualifying car wins; Blue wins a tie. Exercise takes priority at its venues from 06:00 to 09:00. No vehicle is woken or controlled."},
-    {"id": "exercise", "title": "Exercise", "description": "When you arrive at Tadmore Park or East Hall Community Center between 06:00 and 09:00, select Exercise. During that window, Driving cannot replace Exercise while you remain at either venue. Stop Exercise can still select Driving."},
-    {"id": "bedroom", "title": "Bedroom Fan", "description": "At 19:30, select Bedroom Fan if you are home. When you arrive home between 19:30 and 04:00, wait five minutes and select it if you are still home."},
-    {"id": "morning", "title": "Work Morning", "description": "Six hours before your next trip starts, select Work Morning if you are home. Arriving home later does not trigger a catch-up selection."},
-    {"id": "trip", "title": "On a Trip", "description": "Select the flight-information tile when FlightSync changes from off a trip to on a trip. Overnight layovers do not end a trip."},
     {"id": "home_charge", "title": "Home charging before a trip", "description": "During the final 11 hours before departure, if Blue Car is home and plugged in, raise its charge limit to at least 95%. Raise it to 100% if Gainesville's current temperature, or the hourly forecast nearest five hours before departure (within one hour), is 50°F or below. Missing weather never blocks 95%. Never lower a higher limit or explicitly start charging."},
     {"id": "work_charge", "title": "Work charging before your return", "description": "If Blue Car is at Work Parking and plugged in, set its charge limit 11 hours before trip end when available charging capacity is below 20 A, or five hours before trip end at 20 A or more. Use Charlotte airport temperature: 100% at 40°F or below, 95% above 40°F through 50°F, otherwise 90%. Skip missing or invalid weather/capacity. Set current to the reported available maximum. Allow three minutes for charge-limit confirmation and notify your phone if unconfirmed."},
     {"id": "work_current", "title": "Available work charging current", "description": "During the final 24 hours before trip end, while Blue Car is at Work Parking and plugged in, raise charging current when the available maximum increases above its setting. Never lower current or explicitly start charging."},
-    {"id": "return", "title": "Prepare Blue Car when your trip ends", "description": "When FlightSync changes from on a trip to off a trip, if Blue Car is at Work Parking and plugged in, turn on climate and Sentry and select Driving Blue. Notify your phone after climate is confirmed; report failure if it remains unconfirmed. Going off duty during a layover does not trigger this rule."},
+    {"id": "return", "title": "Prepare Blue Car when your trip ends", "description": "When FlightSync changes from on a trip to off a trip, if Blue Car is at Work Parking and plugged in, turn on climate and Sentry. Notify your phone after climate is confirmed; report failure if it remains unconfirmed. Going off duty during a layover does not trigger this rule."},
     {"id": "messages", "title": "FlightSync messages", "description": "FlightSync sends messages directly to BeanKit, which delivers phone notifications. Home Assistant is not part of the message path."},
 ]
 
@@ -116,27 +111,6 @@ class Rules:
 
     def parked(self, zone):
         return self.inside(CAR, zone) and self.value(CABLE) == 'on'
-
-    async def select(self, tile):
-        if tile != 'panel.exercise' and self.state['seen'].get('exercise'):
-            return
-        # Only the configured recipient; never select on unrelated watches.
-        watch_id = self.b.config['rules']['watch_id']
-        async with self.b.runtime['lock']:
-            w = self.b.runtime['manager'].watches.get(watch_id)
-            if not w:
-                return
-            if tile not in [d['entity'] for d in self.b.configuration(w)['devices']]:
-                return
-            active = 'panel.' + w['active_panel'] if w.get('active_panel') else w['entity']
-            if active == tile:
-                return
-            w['active_panel'] = tile[6:] if tile.startswith('panel.') else ''
-            if not tile.startswith('panel.'):
-                w['entity'] = tile
-            w['revision'] += 1
-            await self.b.persist_acceptance()
-        self.b.runtime['push'].queue(watch_id, 'configuration')
 
     async def edge(self, key, value):
         seen = self.state['seen']
@@ -254,30 +228,6 @@ class Rules:
             return
         first = not self.connected
         self.connected = True
-        exercise = 6 <= local.hour < 9 and any(self.inside(PERSON, z) for z in EXERCISE)
-        if await self.edge('exercise', exercise) and exercise and not first:
-            await self.select('panel.exercise')
-        candidates = []
-        for prefix, tile in (('baby_blue', 'driving_blue'), ('loxi', 'driving_white')):
-            car, phone = self.state_of('device_tracker.' + prefix + '_location'), self.state_of(PHONE)
-            d = distance(car.attributes, phone.attributes) if car and phone else None
-            if not exercise and self.value('sensor.'+prefix+'_shift_state') == 'd' and d is not None and d <= 15.24:
-                candidates.append((d, tile))
-        driving = min(candidates)[1] if candidates else None
-        if await self.edge('driving', driving) and driving and not first:
-            await self.select('panel.'+driving)
-        home = self.value(PERSON) == 'home'
-        if await self.edge('home', home):
-            self.state['home_due'] = now + 300 if home and (local.hour >= 19 or local.hour < 4) and (local.hour != 19 or local.minute >= 30) else None
-        due = self.state.get('home_due')
-        if due and now >= due:
-            self.state['home_due'] = None
-            if home:
-                await self.select('fan.bedroom_fan_local_trial_fan')
-        evening = local.strftime('%Y-%m-%d') if local.hour == 19 and local.minute == 30 else None
-        self.state['seen'].setdefault('evening', None)
-        if evening and await self.edge('evening', evening) and home and not first:
-            await self.select('fan.bedroom_fan_local_trial_fan')
         data = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
         if not data.get('available'):
             return
@@ -286,21 +236,12 @@ class Rules:
         previous = self.state.get('on_trip')
         if type(on) is bool:
             self.state['on_trip'] = on
-            if previous is False and on:
-                await self.select('panel.on_duty')
             if previous is True and not on and self.parked('zone.work_parking'):
-                await self.select('panel.driving_blue')
                 await self.schedule('return:'+str(data.get('trip_status_event', {}).get('id', data.get('generation'))),
                     [self.action('climate.baby_blue_climate', 'heat_cool', 'climate', 'set_hvac_mode', 'hvac_mode'),
                      {**self.action('switch.baby_blue_sentry_mode', 'on', 'switch', 'turn_on', 'unused'), 'best_effort': True}],
                     'zone.work_parking', 'Baby Blue climate', 'Baby Blue’s climate is on and the car is getting ready for your drive home.')
         start, end = instant(trip.get('next_trip_start')), instant(trip.get('next_trip_end'))
-        old_start = self.state.get('trip_start')
-        old_time = self.previous_tick
-        if start and old_start == start and old_time and now-old_time < 60 and old_time < start-21600 <= now and home:
-            await self.select('panel.work_morning')
-        self.state.update(trip_start=start)
-        self.previous_tick = now
         if start and 0 < start-now <= 39600 and self.parked('zone.home'):
             current = number(self.value(LIMIT))
             temp = self.temperature('weather.kgvl')

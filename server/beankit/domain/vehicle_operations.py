@@ -10,7 +10,7 @@ from ..ha import HomeAssistantError, ServiceValidationError
 from .const import DOMAIN
 from .apns import configured as push_configured
 from .panels import find_panel, panel_command, panel_state
-from .exercise import climate_unit, select_driving_after_stop
+from .exercise import climate_unit
 
 DELIVERY_SECONDS = 180
 FINAL_SECONDS = 15
@@ -327,13 +327,6 @@ async def finish(hass, runtime, op, status, reason=""):
     event(op, "terminal", status=status)
     await persist(runtime)
     queue_outcome(hass, runtime, op)
-    if status == "complete" and op["command"] == "stop_exercise":
-        async with runtime["lock"]:
-            # Reuse the same once-only, unique vehicle selection path as legacy Stop.
-            key = (op["watch_id"], op["panel"]["id"])
-            operations = runtime.setdefault("exercise_operations", {})
-            operations[key] = op
-            await select_driving_after_stop(hass, runtime, op["panel"], key, op, {"operation_status": "complete"})
     if op["command"] in ("start_exercise", "stop_exercise"):
         notification_id = "fan_control_vehicle_" + op["id"]
         if status == "complete":

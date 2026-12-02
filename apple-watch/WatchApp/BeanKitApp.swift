@@ -73,7 +73,7 @@ import BeanKitCore
         guard WKExtension.shared().applicationState == .active else { return }
         flightEntryID = UUID()
         leave(resetReceipts: resetSelection); visible = true
-        if resetSelection { WatchCompanion.shared.beginEntry(); connection = Vault.load(); sessionTarget = connection.flatMap { defaultTile.load($0) }; showingSettings = false; feedback = nil; wakeAfter = nil }
+        if resetSelection { WatchCompanion.shared.beginEntry(); connection = Vault.load(); sessionTarget = connection.map { defaultTile.opening($0, podcastPlaying: WatchPodcast.shared.isPlaying(for: $0)) }; showingSettings = false; feedback = nil; wakeAfter = nil }
         // Migrate older unlocked-only keychain entries before the next wrist-down push.
         if let connection { try? Vault.save(connection) }
         if let connection, resetSelection {
@@ -92,8 +92,18 @@ import BeanKitCore
             return
         }
         #endif
+        let openingTicket = generation
+        let openingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        WatchCompanion.shared.requestLatest(completion: resetSelection ? { playing in
+            guard self.visible, self.generation == openingTicket, ContinuousClock.now <= openingDeadline,
+                  self.feedback == nil, self.speedDraft == nil, !self.showingSettings,
+                  let current = self.connection, Vault.load()?.token == current.token else { return }
+            let target = self.defaultTile.opening(current, podcastPlaying: playing)
+            guard target != self.sessionTarget else { return }
+            self.leave(resetReceipts: false); self.observed = [:]; self.sessionTarget = target
+            self.enter(resetSelection: false, allowEntryWake: false)
+        } : nil)
         if showingPodcast { WatchPodcast.shared.enter(); return }
-        WatchCompanion.shared.requestLatest()
         // Settings is local navigation, with no device reads, entry wake or controls.
         if showingSettings { observed = [:]; return }
         #if DEBUG
@@ -225,6 +235,15 @@ import BeanKitCore
     func send(_ action: String, label: String, quietWindow: Bool = false) {
         let replacing = busy && (ToggleIntent.replaces(action, feedback?.command) || quietWindow)
         guard (!busy || replacing), visible, let c = connection, let d = device else { return }
+        defer {
+            if action == "stop_exercise", let target = DefaultWatchTile.afterStop(c) {
+                leave(resetReceipts: false); observed = [:]; feedback = nil
+                showingSettings = false; sessionTarget = target
+                defaultTile.save(target, connection: c)
+                wakeAfter = nil
+                enter(resetSelection: false, allowEntryWake: false)
+            }
+        }
         WatchCompanion.shared.protectIntent(d.entity)
         command?.cancel()
         if !quietWindow { speedDraft = nil }
@@ -333,12 +352,12 @@ import BeanKitCore
     }
     func receiveCompanion(_ snapshot: CompanionSnapshot?) {
         guard let saved = Vault.load() else { return }
-        // Invalidate older navigation even when a command defers visible selection.
+        // Validate local history without letting configuration select a tile.
         _ = defaultTile.load(saved)
         // Persisted snapshots can arrive during a command. Never clear or
-        // recolor that intent; apply selection on its next safe entry.
+        // recolor that intent; apply configuration on its next safe entry.
         guard feedback == nil, speedDraft == nil else { return }
-        if showingPodcast, connection?.sameTarget(as: saved) == true, connection?.revision == saved.revision {
+        if showingPodcast {
             connection = saved
             return
         }
@@ -346,10 +365,11 @@ import BeanKitCore
         let nextEntity = sessionTarget ?? saved.entity
         let next = saved.devices.first { $0.entity == nextEntity }
         let same = prior.flatMap { old in next.map { old.sameCommandTarget(as: $0) } } ?? false
-        let selectedChanged = connection?.entity != saved.entity
         connection = saved
-        if !same || selectedChanged {
-            enter(resetSelection: true, allowEntryWake: visible)
+        if !same {
+            // Keep a still-approved local tile even when its roles change.
+            if next == nil { sessionTarget = defaultTile.opening(saved, podcastPlaying: false) }
+            enter(resetSelection: false, allowEntryWake: false)
         } else if visible, device?.panel?.type == "on_duty" {
             refreshFlightTrip()
         } else if !stateFresh, let d = device {
