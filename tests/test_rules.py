@@ -221,3 +221,25 @@ async def test_temporary_trip_observation_outage_recovers_without_new_deadline(s
     assert r.state['jobs'][identity]['status'] == 'completed'
     assert r.state['jobs'][identity]['deadline'] == deadline
     assert b.ha.call_service.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_minimum_job_can_start_while_optional_forecast_is_waiting(service):
+    import asyncio
+    b, r = await prepare(service)
+    observation(b, CAR, 'home', latitude=34, longitude=-83)
+    observation(b, 'zone.home', '1', latitude=34, longitude=-83, radius=100)
+    observation(b, CABLE)
+    observation(b, LIMIT, '80')
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    sent = asyncio.Event()
+    async def dispatch(*args, **kwargs):
+        assert (await b.db.store('rules').async_load())['jobs']
+        observation(b, LIMIT, '95')
+        sent.set()
+    b.ha.call_service = AsyncMock(side_effect=dispatch)
+    r.task = object()  # active scheduler; caller need not finish its optional forecast
+    await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
+    await asyncio.wait_for(sent.wait(), 1)
+    await asyncio.gather(*r.jobs.values())
+    assert next(iter(r.state['jobs'].values()))['status'] == 'completed'
