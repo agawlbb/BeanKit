@@ -2,6 +2,10 @@ services:
   beankit:
     image: beankit:prepared
     restart: unless-stopped
+    environment:
+      BEANKIT_INTERNAL_PORT: "3001"
+    expose:
+      - "3001"
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

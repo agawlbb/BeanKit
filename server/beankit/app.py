@@ -5,11 +5,12 @@ import hashlib
 import json
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
 import re
 import secrets
+import socket
 import time
 import uuid
 
@@ -119,6 +120,9 @@ class Backend:
         self.rules = None
 
     async def start(self):
+        # Reserved identity for trusted-network messages; never a Bearer credential.
+        self.config.setdefault("services", {})["internal-messages"] = {
+            "credential_hash": "internal-network-v1", "capabilities": [], "watch_ids": []}
         self.state = await self.db.store("owner").async_load() or {}
         self.deliveries = await self.db.store("deliveries").async_load() or {}
         store = self.db.store("devices")
@@ -340,16 +344,98 @@ class Backend:
             await asyncio.sleep(1)
 
 
+def internal_app(backend):
+    """Only served on the Docker-only listener, never mounted on the public API."""
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.exception_handler(ValueError)
+    async def invalid(request, error):
+        return JSONResponse({"error": "Invalid message"}, status_code=400)
+
+    @app.post("/message")
+    async def message(request: Request):
+        value = await body(request, 8192)
+        title = notification_text(value.get("title", "BeanKit"), 200)
+        text = notification_text(value.get("message"), 1500)
+        destination = value.get("destination", "phone")
+        ttl = value.get("ttl_seconds", 300)
+        identity = value.get("event_id", str(uuid.uuid4()))
+        if (destination not in ("phone", "watch") or type(ttl) is not int or not 1 <= ttl <= 43200
+                or not isinstance(identity, str) or not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,128}", identity)):
+            raise ValueError("Invalid message")
+        payload_hash = digest(json.dumps(value, sort_keys=True, separators=(",", ":")))
+        key = "internal-messages:" + identity
+        async with backend.delivery_lock:
+            # Snapshot recipients under the device lock, preserving revocation checks
+            # in the shared delivery worker. One phone notification per companion.
+            async with backend.runtime["lock"]:
+                recipients, seen = [], set()
+                for watch_id, watch in backend.runtime["manager"].watches.items():
+                    recipient = watch.get("companion", {}).get("secret") if destination == "phone" else watch["secret"]
+                    if recipient and recipient not in seen:
+                        seen.add(recipient)
+                        recipients.append((watch_id, digest(watch["secret"])))
+            old = [job for job in backend.deliveries.values() if job.get("message_key") == key]
+            if old:
+                if any(job["payload_hash"] != payload_hash for job in old):
+                    raise HTTPException(409, "Event ID payload changed")
+                await backend.persist_acceptance()
+                return JSONResponse({"ids": [job["id"] for job in old], "status": "queued"}, status_code=202)
+            if not recipients:
+                raise HTTPException(503, "No enrolled recipient")
+            if len(backend.deliveries) + len(recipients) > 4096:
+                raise HTTPException(503, "Delivery queue full")
+            now, jobs = time.time(), []
+            for watch_id, recipient_hash in recipients:
+                job = {"id": str(uuid.uuid4()), "service": "internal-messages",
+                       "service_hash": "internal-network-v1", "message_key": key,
+                       "watch_id": watch_id, "recipient_hash": recipient_hash,
+                       "payload_hash": payload_hash, "expires": now + ttl,
+                       "accepted_ms": int(now * 1000), "status": "pending",
+                       "title": title, "message": text, "destination": destination}
+                backend.deliveries[key + ":" + watch_id] = job
+                jobs.append(job)
+            await backend.persist_acceptance()
+        return JSONResponse({"ids": [job["id"] for job in jobs], "status": "queued"}, status_code=202)
+
+    return app
+
+
 def create_app(config, ha=None):
     @asynccontextmanager
     async def lifespan(app):
         backend = Backend(config, ha)
         app.state.backend = backend
         await backend.start()
+        listener = task = server = None
         try:
+            if os.environ.get("BEANKIT_INTERNAL_PORT"):
+                import uvicorn
+                listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                listener.bind(("0.0.0.0", int(os.environ["BEANKIT_INTERNAL_PORT"])))
+                listener.listen(128)
+                listener.setblocking(False)
+                server = uvicorn.Server(uvicorn.Config(internal_app(backend), lifespan="off", access_log=False))
+                app.state.internal_server = server
+                server.capture_signals = nullcontext
+                task = asyncio.create_task(server.serve(sockets=[listener]))
+                while not server.started:
+                    if task.done():
+                        await task
+                        raise RuntimeError("Internal message listener failed")
+                    await asyncio.sleep(0.01)
             yield
         finally:
-            await backend.close()
+            try:
+                if server:
+                    server.should_exit = True
+                if task:
+                    await task
+            finally:
+                if listener:
+                    listener.close()
+                await backend.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 

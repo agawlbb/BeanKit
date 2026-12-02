@@ -213,6 +213,34 @@ and preserves [state report freshness](https://contributors.home-assistant.io/bl
 
 ## Service API
 
+### Trusted Docker messages
+
+Other trusted containers on BeanKit's Docker network can send a message without
+tokens, provisioning, or a device ID:
+
+```sh
+curl http://beankit:3001/message \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Backup finished successfully."}'
+```
+
+The default destination is the enrolled phone. Optional fields are `title`,
+`destination` (`phone` or `watch`), `event_id` (reuse it when retrying the same
+message), and `ttl_seconds` (default 300, maximum 43200). All enrolled recipients
+receive the message, with shared phone companions deduplicated. No enrolled
+recipient or a full queue returns 503; successful durable acceptance returns 202
+with notification IDs. Delivery uses the existing APNs retry, expiry, restart
+recovery, revocation and ambiguous-response handling described below.
+
+Set `BEANKIT_INTERNAL_PORT=3001` once on BeanKit to enable this separate listener;
+the example Compose already does. Keep that port Docker-only, on the network
+shared by trusted services. Do not publish it to the host or proxy it publicly.
+The public listener on port 3000 has no `/message` route. Existing authenticated
+service endpoints remain compatible. Production needs the prepared server image
+and this environment setting; no app update or per-sender credentials are needed.
+
+### Authenticated publishing
+
 Use `provision ... service NAME --watch-id ID --capability notifications` (repeat
 flags as needed) to issue a private service token. Supported capabilities are
 `notifications` and `data:flights`. Transfer the token only to the

@@ -11,7 +11,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
-from server.beankit.app import create_app, digest
+from server.beankit.app import create_app, digest, internal_app
 from server.beankit.ha import HA, State, HomeAssistantError
 from server.beankit.domain import vehicle_operations as operations
 from server.beankit.domain.protocol import open_request
@@ -56,6 +56,56 @@ async def service(tmp_path):
 def command(**changes):
     return {"action": "operation_submit", "operation_id": str(uuid.uuid4()), "issued_at_ms": operations.now_ms(),
             "entity": "fan.example", "command": "turn_on", **changes}
+
+
+@pytest.mark.asyncio
+async def test_internal_message_without_credentials_is_durable_and_private(service):
+    backend, public, _ = service
+    value = {"message": "Synthetic backup complete", "event_id": "backup-1"}
+    assert (await public.post("/message", json=value)).status_code == 404
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=internal_app(backend)), base_url="http://beankit:3001") as client:
+        first = await client.post("/message", json=value)
+        assert first.status_code == 202
+        saved = await backend.db.store("deliveries").async_load()
+        job = next(iter(saved.values()))
+        assert job["message"] == value["message"]
+        assert job["destination"] == "phone"
+        assert job["watch_id"] == "a" * 32
+        assert (await client.post("/message", json=value)).json() == first.json()
+        assert (await client.post("/message", json={**value, "message": "Changed"})).status_code == 409
+        assert (await client.post("/v1/owner/watches", json={})).status_code == 404
+        assert (await client.post("/message", json={"message": "Watch alert", "destination": "watch"})).status_code == 202
+        assert len(backend.deliveries) == 2
+        assert (await client.post("/message", json={"message": "Bad", "ttl_seconds": 0})).status_code == 400
+        assert (await client.post("/message", json={})).status_code == 400
+        backend.runtime["manager"].watches.clear()
+        assert (await client.post("/message", json={"message": "No recipient"})).status_code == 503
+        assert len(backend.deliveries) == 2
+
+
+@pytest.mark.asyncio
+async def test_internal_message_deduplicates_phone_and_bounds_queue(service):
+    backend, _, _ = service
+    backend.runtime["manager"].watches["d" * 32] = copy.deepcopy(backend.runtime["manager"].watches["a" * 32])
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=internal_app(backend)), base_url="http://beankit:3001") as client:
+        result = await client.post("/message", json={"message": "One phone"})
+        assert result.status_code == 202
+        assert len(result.json()["ids"]) == 1
+        backend.deliveries.update({str(i): {} for i in range(4095)})
+        assert (await client.post("/message", json={"message": "Full"})).status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_internal_listener_starts_and_stops_with_backend(tmp_path, monkeypatch):
+    monkeypatch.setenv("BEANKIT_INTERNAL_PORT", "0")
+    app = create_app({"public_url": "https://beankit.test", "private_dir": str(tmp_path)}, FakeHA(tmp_path))
+    async with app.router.lifespan_context(app):
+        server = app.state.internal_server
+        port = server.servers[0].sockets[0].getsockname()[1]
+        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", trust_env=False) as client:
+            assert (await client.post("/message", json={"message": "No recipient yet"})).status_code == 503
+            assert (await client.get("/health")).status_code == 404
+    assert all(not listener.is_serving() for listener in server.servers)
 
 
 async def submit(client, value, companion=False):
