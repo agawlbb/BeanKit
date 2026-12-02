@@ -9,6 +9,7 @@ import BeanKitCore
     @Published private(set) var pending: PodcastCommand?
     @Published private(set) var confirmed = false
     @Published private(set) var error = ""
+    private(set) var interactionID = UUID()
     private var scope: String?
     private var visible = false
     private var timeout: Task<Void, Never>?
@@ -50,6 +51,7 @@ import BeanKitCore
     }
     func refresh() { send(.state) }
     func send(_ action: PodcastAction, position: Double? = nil) {
+        if action != .state { interactionID = UUID() }
         guard pending == nil, let c = Vault.load() else { return }
         resetScope(c.watch_id)
         let session = WCSession.default

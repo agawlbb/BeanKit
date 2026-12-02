@@ -93,9 +93,11 @@ import BeanKitCore
         }
         #endif
         let openingTicket = generation
+        let openingPodcastInteraction = WatchPodcast.shared.interactionID
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
         WatchCompanion.shared.requestLatest(completion: resetSelection ? { playing in
             guard self.visible, self.generation == openingTicket, ContinuousClock.now <= openingDeadline,
+                  WatchPodcast.shared.interactionID == openingPodcastInteraction,
                   self.feedback == nil, self.speedDraft == nil, !self.showingSettings,
                   let current = self.connection, Vault.load()?.token == current.token else { return }
             let target = self.defaultTile.opening(current, podcastPlaying: playing)
