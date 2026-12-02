@@ -31,7 +31,7 @@ struct RulesView: View {
             loaded = true
             error = ""
         } catch {
-            error = "Could not load rules. Check the BeanKit server connection and pull to refresh."
+            self.error = "Could not load rules. Check the BeanKit server connection and pull to refresh."
         }
     }
 }
