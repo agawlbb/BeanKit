@@ -5,7 +5,7 @@ from datetime import datetime
 
 def validate_on_duty(value):
     result = {"type": "on_duty"}
-    for key, default in (("id", "on_duty"), ("name", "On Duty")):
+    for key, default in (("id", "on_duty"), ("name", "On a Trip")):
         text = value.get(key, default)
         if not isinstance(text, str) or not text.strip() or len(text.strip()) > 40:
             raise ValueError("Invalid panel label")

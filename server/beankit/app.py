@@ -26,6 +26,7 @@ from .domain.protocol import address, devices, seal_response, envelope
 from .domain import companion, vehicle_operations as operations
 from .domain.push import PushCoordinator, registration
 from .domain.notifications import notification_text
+from .rules import Rules, RULES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -93,10 +94,19 @@ def flight_data(value):
                     raise ValueError("Invalid inbound field")
     if value.get("source_last_success") is not None and not isinstance(value["source_last_success"], str):
         raise ValueError("Invalid source timestamp")
+    trip = value.get('trip_status')
+    if trip is not None:
+        from .rules import instant
+        if not isinstance(trip, dict) or trip.get('on_trip') is not None and type(trip['on_trip']) is not bool:
+            raise ValueError('Invalid trip status')
+        for key in ('next_trip_start', 'next_trip_end'):
+            if trip.get(key) is not None and instant(trip[key]) is None:
+                raise ValueError('Invalid trip timestamp')
     return value
 
 
 class Backend:
+    configuration = staticmethod(configuration)
     def __init__(self, config, ha=None):
         self.config = config
         self.public_url = address(config["public_url"], external=True)
@@ -106,6 +116,7 @@ class Backend:
         self.admin_lock, self.delivery_lock = asyncio.Lock(), asyncio.Lock()
         self.runtime = None
         self.worker = None
+        self.rules = None
 
     async def start(self):
         self.state = await self.db.store("owner").async_load() or {}
@@ -126,8 +137,14 @@ class Backend:
         await self.ha.start()
         self.runtime["push"].updated()
         self.worker = asyncio.create_task(self.deliver())
+        if self.config.get('rules', {}).get('enabled'):
+            self.config.setdefault('services', {})['rules'] = {'credential_hash': digest(self.state.get('credential_hash', '') + ':rules'), 'capabilities': [], 'watch_ids': []}
+            self.rules = Rules(self)
+            await self.rules.start()
 
     async def close(self):
+        if self.rules:
+            await self.rules.close()
         self.runtime["unloading"] = True
         self.worker.cancel()
         await asyncio.gather(self.worker, return_exceptions=True)
@@ -144,6 +161,23 @@ class Backend:
 
     async def persist_deliveries(self):
         await self.db.store("deliveries").async_save(self.deliveries)
+
+    async def rule_notification(self, identity, title, message):
+        watch_id = self.config['rules']['watch_id']
+        watch = self.runtime['manager'].watches.get(watch_id)
+        if not watch:
+            return
+        key = 'rules:' + identity
+        async with self.delivery_lock:
+            if key in self.deliveries:
+                return
+            now = time.time()
+            self.deliveries[key] = {'id': str(uuid.uuid4()), 'service': 'rules',
+                'service_hash': self.config['services']['rules']['credential_hash'],
+                'watch_id': watch_id, 'recipient_hash': digest(watch['secret']),
+                'expires': now + 300, 'accepted_ms': int(now*1000), 'status': 'pending',
+                'destination': 'phone', 'title': title, 'message': message}
+            await self.persist_deliveries()
 
     async def persist_acceptance(self):
         await self.db.save_many({"owner": self.state, "deliveries": self.deliveries,
@@ -397,6 +431,8 @@ def create_app(config, ha=None):
         runtime = backend.runtime
         async with runtime["lock"]:
             manager = runtime["manager"]
+            if action == 'rules':
+                return {'enabled': backend.rules is not None, 'rules': RULES}
             if action == "catalog":
                 if not backend.ha.ready:
                     raise HTTPException(503, "Home Assistant unavailable")

@@ -103,7 +103,8 @@ class HA:
     async def call_service(self, domain, service, data, **kwargs):
         if not self.ready:
             raise HomeAssistantError("HA reconnecting")
-        return await self.request("call_service", domain=domain, service=service, service_data=data)
+        fields = {'return_response': True} if kwargs.get('return_response') else {}
+        return await self.request("call_service", domain=domain, service=service, service_data=data, **fields)
 
     async def refresh_active(self, deadline_ms):
         """Bounded reads only while accepted work needs fresh evidence, never a wake."""

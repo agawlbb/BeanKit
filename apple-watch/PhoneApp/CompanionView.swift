@@ -222,6 +222,7 @@ private struct SettingsView: View {
     var body: some View {
         Form {
             NavigationLink("BeanKit server") { ServerSettingsView() }
+            NavigationLink("Rules") { RulesView() }
             Section("Headset") {
                 TextField("Name", text: $headset)
                     .autocorrectionDisabled()
@@ -248,7 +249,7 @@ private struct SettingsView: View {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                     }
                 }
-                Text("Home Assistant automations can send alerts to this iPhone. They may appear on your Apple Watch depending on your settings.")
+                Text("BeanKit sends alerts to this iPhone. They may appear on your Apple Watch depending on your settings.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Connection") {

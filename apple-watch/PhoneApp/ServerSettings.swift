@@ -264,7 +264,7 @@ private struct PanelEditor: View {
         Form {
             Picker("Type", selection: text("type")) {
                 Text("Fan").tag("fan"); Text("Work Morning").tag("work_morning")
-                Text("Driving").tag("driving"); Text("Exercise").tag("exercise"); Text("On Duty").tag("on_duty")
+                Text("Driving").tag("driving"); Text("Exercise").tag("exercise"); Text("On a Trip").tag("on_duty")
             }
             TextField("ID", text: text("id")).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(draft.existing)
             TextField("Name", text: text("name"))
