@@ -327,23 +327,6 @@ async def finish(hass, runtime, op, status, reason=""):
     event(op, "terminal", status=status)
     await persist(runtime)
     queue_outcome(hass, runtime, op)
-    if op["command"] in ("start_exercise", "stop_exercise"):
-        notification_id = "fan_control_vehicle_" + op["id"]
-        if status == "complete":
-            await notify(hass, "dismiss", {"notification_id": notification_id})
-        elif status in ("failed", "unconfirmed"):
-            await notify(hass, "create", {
-                "notification_id": notification_id,
-                "title": "Exercise request failed" if status == "failed" else "Exercise not confirmed",
-                "message": reason + ". Check " + ("that the car is locked" if op["command"] == "start_exercise" else "that the car is unlocked and climate is on") + ". Based on Home Assistant observations.",
-            })
-
-
-async def notify(hass, service_name, data):
-    try:
-        await hass.services.async_call("persistent_notification", service_name, data, blocking=True)
-    except Exception:
-        pass  # Notification delivery must never change a vehicle operation's outcome.
 
 
 async def run(hass, runtime, op):
@@ -512,8 +495,6 @@ def handle(hass, runtime, watch_id, watch, body, *, received_ms=None):
         previous = latest.get(target)
         if previous is not None and previous["issued"] >= issued:
             raise ValueError("Stale operation")
-        if previous is not None and previous["command"] in ("start_exercise", "stop_exercise"):
-            asyncio.create_task(notify(hass, "dismiss", {"notification_id": "fan_control_vehicle_" + previous["id"]}))
     for old_key, old in list(operations.items()):
         if now > old["issued"] + 600000:
             operations.pop(old_key)

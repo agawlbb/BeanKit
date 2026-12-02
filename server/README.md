@@ -202,6 +202,8 @@ shared wakes survive recovery. One-shot dispatch boundaries are stored before HA
 calls; ambiguous actions are never replayed. HA service acknowledgment is distinct
 from a fresh matching observation. Scripts/scenes acknowledge dispatch only.
 Terminal failures/unconfirmed outcomes use the dedicated watch APNs registration.
+BeanKit never creates or dismisses Home Assistant persistent notifications;
+Exercise outcomes use the same dedicated watch route as other commands.
 Normal delays are silent, and failures are suppressed after cancellation/revocation
 or a newer conflicting intent. Existing local watch handoff fallback remains.
 

@@ -2,7 +2,7 @@
 import asyncio
 import copy
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from server.beankit.domain import vehicle_operations as worker
@@ -15,6 +15,41 @@ def setup(monkeypatch, panel=PANEL, command="start_exercise", asleep=False):
     hass.ready = True
     monkeypatch.setattr(worker, "now_ms", lambda: clock[0])
     return values
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("command", ["start_exercise", "stop_exercise"])
+@pytest.mark.parametrize("status", ["complete", "failed", "unconfirmed"])
+async def test_exercise_outcomes_use_watch_route_without_ha_notifications(monkeypatch, command, status):
+    hass, watch, wid, states, clock, body = setup(monkeypatch, command=command)
+    rt = hass.data["fan_control"]
+    worker.handle(hass, rt, wid, watch, body)
+    op = rt["vehicle_operations"][(wid, body["operation_id"])]
+    op["task"].cancel()
+    await asyncio.gather(op["task"], return_exceptions=True)
+    monkeypatch.setattr(worker, "valid", AsyncMock(return_value=True))
+    outcome = Mock()
+    monkeypatch.setattr(worker, "queue_outcome", outcome)
+    await worker.finish(hass, rt, op, status, "synthetic outcome")
+    assert op["status"] == status
+    outcome.assert_called_once_with(hass, rt, op)
+    hass.services.async_call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_superseding_exercise_does_not_dismiss_ha_notifications(monkeypatch):
+    hass, watch, wid, states, clock, body = setup(monkeypatch)
+    rt = hass.data["fan_control"]
+    worker.handle(hass, rt, wid, watch, body)
+    newer = {**body, "operation_id": "12345678-1234-1234-1234-123456789abd",
+             "issued_at_ms": body["issued_at_ms"] + 1, "command": "stop_exercise"}
+    worker.handle(hass, rt, wid, watch, newer)
+    tasks = [op["task"] for op in rt["vehicle_operations"].values()]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    assert rt["vehicle_operations"][(wid, body["operation_id"])]["status"] == "cancelled"
+    hass.services.async_call.assert_not_awaited()
 
 
 @pytest.mark.asyncio
