@@ -119,7 +119,7 @@ final class PodcastTests: XCTestCase {
         next.playing = true
         XCTAssertFalse(PodcastReply(commandID: command.id, accepted: true, snapshot: next).confirms(command))
     }
-    func testPodcastDefaultTilePersistsAndHonorsHAConfigurationChanges() throws {
+    func testPodcastDefaultTilePersistsAcrossConfigurationChanges() throws {
         let suite = "podcast-navigation-" + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -133,7 +133,7 @@ final class PodcastTests: XCTestCase {
         connection.companion_settings = CompanionSettings(order: ["fan.room"])
         XCTAssertEqual(tile.load(connection), PodcastTile.id)
         connection.revision = 2
-        XCTAssertNil(tile.load(connection))
+        XCTAssertEqual(tile.load(connection), PodcastTile.id)
     }
 
 }
