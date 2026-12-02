@@ -1,14 +1,40 @@
 # Local watch tile selection — 0.15.1 (54), December 2, 2026
 
-Source changes restore the last locally selected watch tile across configuration
+Finished and verified: server deployed and apps published to the existing Internal
+TestFlight group. The watch restores the last locally selected watch tile across configuration
 edits. Playing podcasts override app opening only. Stop Exercise immediately
 selects Driving Blue locally without waiting for the server; command handoff and
 failure alerts remain independent. Server selection rules, service selection and
 the phone Opening tile setting are removed. Charging, trip-end vehicle preparation,
 messages, FlightSync status, pairing and downloaded media remain unchanged.
 
-Validation, deployment and TestFlight publication are pending for this entry.
-No physical command or synthetic notification is authorized as a test.
+Exact signed source `93937ae1f60cf2a1be7a485dbff9d319f76809f5`, tag
+`v0.15.1-build54`. Apple build `0d19424f-9d3b-4d18-b287-31648389e93b` is VALID,
+not expired, IN_BETA_TESTING, automatic notifications enabled, and non-exempt
+encryption false. Existing Internal group `b10514ca-fe63-46a3-bb49-fa216e5252e3`
+access independently verified; tester audience unchanged. Update both apps.
+
+170 Swift tests and both SDK typechecks passed on standard xcode-27 in
+https://github.com/agawlbb/BeanKit/actions/runs/46875140125 . Signed archive/export,
+production APNs entitlements, upload, Apple processing, Internal access and signing
+cleanup passed in https://github.com/agawlbb/BeanKit/actions/runs/46875138849 .
+Build53 attempt46873888916 was canceled before upload to protect podcast gestures
+from stale opening replies; its signing cleanup passed. Release tags preserved.
+Processing artifact15600959439 removed after verification; both runs retain zero
+artifacts. No local IPA/archive created.
+
+Server sourcebd099b3 deployed as beankit:vm-bd099b3 at11:43:03UTC, healthy with HA
+connected, zero restarts, unchanged192MiB/no swap/PIDs64. Public health, neutral
+configuration and retired selection API410 verified.399 local Python regressions,
+390 prepared-runtime server/legacy regressions, Python compilation and diff checks
+passed. No physical command, synthetic notification or HA restart used for testing.
+
+VM bounded stage, backing filesystem, exports/context/test image/task builder
+cache and pytest scratch removed; worker stopped/shared cache preserved. Superseded
+unused VPS image1feaeda removed; no VPS stage/archive created. Installed-device
+navigation/playback, command handoff/alerts and physical outcomes remain normal-use
+checks; automation does not establish device receipt or physical completion.
+No deployment, app build or disposable task artifact remains pending.
 
 # Fixed rules explained — 0.15.0 (52), December 2, 2026
 

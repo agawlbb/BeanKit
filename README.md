@@ -19,15 +19,17 @@ The custom HA integration is eliminated from deployable source. Its historical
 regression fixtures remain under `tests/fixtures/legacy_ha`; the server image
 contains only `server/`. The retired relay is not used.
 
-**Migration status:** the Tier 4 server is deployed. The owner authorized the
-ten-year HA token, app release and coordinated cutover. HA authentication and state
-synchronization are verified using the privately supplied token. Version 0.14.2
-(51) is available in Internal TestFlight. The running HA integration remains active until
-pairing and service routing are migrated. The deployed phone-led provisioning API
-lets the updated phone transfer setup to its connected watch while retaining
-panels and downloaded music. Existing Apple bundle identifiers and APNs topics
-are retained. FlightSync enables its BeanKit publisher through private runtime
-configuration; the new app no longer connects directly to FlightSync.
+**Current release:** server deployed and iPhone/watch **0.15.1 (54)** available
+in the existing Internal TestFlight group. The watch restores its locally selected
+last tile; playing podcasts override opening only. Stop Exercise immediately selects
+Driving Blue locally while its durable command continues. Server rules, settings,
+command outcomes and service calls cannot select tiles. Charging, trip-end vehicle
+preparation, messages and FlightSync status handling remain unchanged.
+
+The native HA connection and phone-led provisioning are verified. Keep the existing
+pairing, panels and downloaded music; update both apps. FlightSync publishes directly
+to BeanKit, and the former custom HA integration is retired. Existing Apple bundle
+identifiers and APNs topics are retained. See [release verification](apple-watch/RELEASE.md).
 
 Run Python checks from the root and Swift checks from `apple-watch/`. GitHub source
 checks use standard hosted runners. App builds and TestFlight releases require

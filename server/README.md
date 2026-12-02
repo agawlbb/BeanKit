@@ -1,3 +1,5 @@
+# BeanKit server
+
 ## Watch-owned tile navigation — December 2, 2026
 
 The watch restores its own last selected tile across server configuration edits.
@@ -13,7 +15,16 @@ never uses stored selection fields. Update both apps to 0.15.1 (54) for local
 navigation; no new pairing or media reset is required. Historical records below
 describe earlier selection behavior. FlightSync trip-status handling is unchanged.
 
-# BeanKit server
+Finished and verified: sourcebd099b3 deployed as beankit:vm-bd099b3, healthy/HA
+connected, unchanged192MiB/no swap/PIDs64.399 local and390 prepared-runtime server/
+legacy regressions passed, plus compilation/diff checks. Live HTTPS health,
+neutral configuration and selection API410 verified without physical commands or
+synthetic notifications. Apps0.15.1(54) are VALID and in existing Internal TestFlight;
+170 Swift tests/both SDK typechecks and signed release verification passed. Exact
+source, Apple identity and workflow evidence are in [the release record](../apple-watch/RELEASE.md).
+VM staging/exports/test cache and superseded VPS image removed; no server archive
+was retained on the VPS. No deployment or app build remains pending.
+
 
 The phone and watch connect to BeanKit over HTTPS. BeanKit maintains a native HA
 WebSocket connection, owns accepted commands, and sends notifications directly to
