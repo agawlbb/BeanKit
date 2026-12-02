@@ -99,7 +99,13 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
             Task { @MainActor in
                 self.receive(message, live: true)
                 if let c = Vault.load(), message["podcast_watch_id"] as? String == c.watch_id,
-                   message["podcast"] is Data { completion?(WatchPodcast.shared.isPlaying(for: c)) }
+                   let raw = message["podcast"] as? Data,
+                   let playback = try? JSONDecoder().decode(PodcastSnapshot.self, from: raw) {
+                    // The visible Podcast screen may have a state read in flight;
+                    // its UI receipt guard must not hide this opening-only read.
+                    let newer = (WatchPodcast.shared.snapshot?.sequence ?? -1) > playback.sequence
+                    completion?(newer ? WatchPodcast.shared.isPlaying(for: c) : playback.playing)
+                }
             }
         }, errorHandler: { _ in })
     }

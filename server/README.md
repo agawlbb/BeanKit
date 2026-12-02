@@ -9,7 +9,7 @@ climate/Sentry and notifications retain their existing rules and limits.
 
 Owner configuration omits `active`; legacy `active` input is ignored. The watch
 wire configuration retains neutral `entity: ""` for decoding compatibility and
-never uses stored selection fields. Update both apps to 0.15.1 (53) for local
+never uses stored selection fields. Update both apps to 0.15.1 (54) for local
 navigation; no new pairing or media reset is required. Historical records below
 describe earlier selection behavior. FlightSync trip-status handling is unchanged.
 

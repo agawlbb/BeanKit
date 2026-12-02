@@ -7,7 +7,7 @@ behavior is retained. The watch can refresh flights directly without the phone.
 The custom HA integration is retired from deployable source. The server and native
 HA connection are deployed. Phone-led provisioning uses the configured phone to
 connect its OS-paired watch automatically, retaining panels and downloaded music.
-The 0.15.1 (53) source restores the watch's last locally selected tile across
+The 0.15.1 (54) source restores the watch's last locally selected tile across
 configuration changes. Playing podcasts override opening only; swipes remain
 available. Stop Exercise selects Driving Blue immediately on the watch while
 its durable command continues independently. Server tile-selection rules and

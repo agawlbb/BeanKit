@@ -1,4 +1,4 @@
-# Local watch tile selection — 0.15.1 (53), December 2, 2026
+# Local watch tile selection — 0.15.1 (54), December 2, 2026
 
 Source changes restore the last locally selected watch tile across configuration
 edits. Playing podcasts override app opening only. Stop Exercise immediately
