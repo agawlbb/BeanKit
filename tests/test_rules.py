@@ -159,3 +159,38 @@ def test_invalid_coordinates_and_times_are_unknown():
     assert distance({'latitude':float('nan'),'longitude':0},{'latitude':0,'longitude':0}) is None
     assert instant('2026-12-02T12:00:00') is None
     assert number('nan') is None
+
+
+@pytest.mark.asyncio
+async def test_lost_service_response_uses_fresh_evidence_and_durable_dispatch(service):
+    b, r = await prepare(service)
+    observation(b, CAR, 'home', latitude=34, longitude=-83)
+    observation(b, 'zone.home', '1', latitude=34, longitude=-83, radius=100)
+    observation(b, CABLE)
+    observation(b, LIMIT, '80')
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
+    identity = next(iter(r.state['jobs']))
+    async def lost_reply(*args, **kwargs):
+        saved = await b.db.store('rules').async_load()
+        assert saved['jobs'][identity]['actions'][0]['sent']
+        observation(b, LIMIT, '95.0')
+        raise RuntimeError('synthetic lost response')
+    b.ha.call_service = AsyncMock(side_effect=lost_reply)
+    await r.execute(identity)
+    assert r.state['jobs'][identity]['status'] == 'completed'
+    assert b.ha.call_service.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_recovered_expired_work_does_not_notify_new_owner(service):
+    b, r = await prepare(service)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
+    identity = next(iter(r.state['jobs']))
+    r.state['jobs'][identity]['deadline'] = 0
+    b.runtime['manager'].watches['a'*32]['secret'] = 'revoked-synthetic'
+    b.rule_notification = AsyncMock()
+    await r.execute(identity)
+    assert r.state['jobs'][identity]['status'] == 'cancelled'
+    b.rule_notification.assert_not_awaited()

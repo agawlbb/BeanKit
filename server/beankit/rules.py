@@ -174,14 +174,18 @@ class Rules:
 
     async def execute(self, identity):
         job = self.state['jobs'][identity]
+        def valid():
+            snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
+            watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
+            return (snapshot.get('available') and snapshot.get('trip_status', {}).get(job['trip_field']) == job['trip_value'] and
+                    watch and hashlib.sha256(watch['secret'].encode()).hexdigest() == job['watch_hash'] and self.parked(job['guard']))
         try:
+            if not valid():
+                job['status'] = 'cancelled'; return
             if time.time() > job['deadline'] + 300:
                 job['status'] = 'expired'; return
             while time.time() < job['deadline'] + 15:
-                snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
-                watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
-                if (not snapshot.get('available') or snapshot.get('trip_status', {}).get(job['trip_field']) != job['trip_value'] or
-                    not watch or hashlib.sha256(watch['secret'].encode()).hexdigest() != job['watch_hash'] or not self.parked(job['guard'])):
+                if not valid():
                     job['status'] = 'cancelled'; return
                 complete = True
                 for action in job['actions']:
