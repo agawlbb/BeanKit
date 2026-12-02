@@ -339,3 +339,29 @@ That source-only task produced no image, app archive, deployment, live notificat
 or physical command. Test scratch and newly generated compiler caches were removed;
 installed dependencies and permanent credentials were preserved. Deployment and
 the coordinated app build/release remain pending explicit authorization.
+
+### EmailWatch messaging release
+
+EmailWatch / BeanKit notification deployment — December 2, 2026
+
+Finished and verified: EmailWatch source 3a39018 deployed as emailwatch:vm-3a39018,
+manifest sha256:bccb7a497bef7da98e9fc8f3f3eee8e94099f496bed782131794ad37b26a4ea3.
+BeanKit source 42be797 deployed as beankit:vm-42be797, manifest
+sha256:fa394bbc05158ddeb02e304b935a27169ce308b4f88fb8679b3af3b2fc9c1bae.
+Infrastructure 3aae8e7/4239415 enables the Docker-only message listener and shared
+internal beankit-messages network (only EmailWatch and BeanKit attached). UI env
+file and all private state/settings preserved. Only these two services recreated;
+BeanKit remains 192MiB/no swap/PIDs64. No HA restart or app build.
+EmailWatch healthy, connected/fresh/zero failures; BeanKit healthy/HA connected;
+GET on private message route returns 405 without sending a notification. HTTPS
+EmailWatch page retains TLS/sign-in protection (302). Receipt UID107 is absent
+from inbox and its $59.06 charge for December 2 remains saved/linked.
+74 EmailWatch tests previously passed; 21 BeanKit server tests passed for this
+release. Image stream SHA-256 and loaded manifest identities matched.
+VM build/deploy-3a39018 and build/.deploy-3a39018.ext4 removed with image exports,
+metadata and task-only builder cache; worker stopped, shared cache preserved.
+VPS staging YAML files absent; no VPS image archive was created. Exact superseded
+EmailWatch 3172673 and BeanKit b362207 image IDs removed after no-container checks.
+VM 112GiB and VPS 29GiB free. No task artifact, deployment or app build pending.
+Notification queue acceptance is not proof of phone receipt; no synthetic message
+was sent during deployment. The earlier requested manual receipt alert is separate.
