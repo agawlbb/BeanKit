@@ -3,6 +3,7 @@ import asyncio
 from datetime import datetime, timezone
 import hashlib
 import math
+import json
 import time
 from zoneinfo import ZoneInfo
 
@@ -66,6 +67,8 @@ class Rules:
         self.connected = False
         self.forecast = None
         self.dispatch_lock = asyncio.Lock()
+        self.saved = None
+        self.previous_tick = None
 
     async def start(self):
         self.state = await self.b.db.store('rules').async_load() or {'seen': {}, 'jobs': {}}
@@ -90,7 +93,10 @@ class Rules:
         await self.save()
 
     async def save(self):
-        await self.b.db.store('rules').async_save(self.state)
+        encoded = json.dumps(self.state, sort_keys=True)
+        if encoded != self.saved:
+            await self.b.db.store('rules').async_save(self.state)
+            self.saved = encoded
 
     def state_of(self, entity):
         s = self.b.ha.states.get(entity)
@@ -169,7 +175,9 @@ class Rules:
     async def execute(self, identity):
         job = self.state['jobs'][identity]
         try:
-            while time.time() < job['deadline']:
+            if time.time() > job['deadline'] + 300:
+                job['status'] = 'expired'; return
+            while time.time() < job['deadline'] + 15:
                 snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
                 watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
                 if (not snapshot.get('available') or snapshot.get('trip_status', {}).get(job['trip_field']) != job['trip_value'] or
@@ -189,7 +197,7 @@ class Rules:
                     if action.get('best_effort') and action.get('sent'):
                         continue
                     complete = False
-                    if self.b.ha.ready and time.time() >= action.get('retry', 0):
+                    if self.b.ha.ready and time.time() < job['deadline'] and time.time() >= action.get('retry', 0):
                         action['sent'] = time.time(); action['retry'] = time.time() + 15
                         await self.save()
                         try:
@@ -269,10 +277,11 @@ class Rules:
                     'zone.work_parking', 'Baby Blue climate', 'Baby Blue’s climate is on and the car is getting ready for your drive home.')
         start, end = instant(trip.get('next_trip_start')), instant(trip.get('next_trip_end'))
         old_start = self.state.get('trip_start')
-        old_time = self.state.get('trip_tick')
+        old_time = self.previous_tick
         if start and old_start == start and old_time and now-old_time < 60 and old_time < start-21600 <= now and home:
             await self.select('panel.work_morning')
-        self.state.update(trip_start=start, trip_tick=now)
+        self.state.update(trip_start=start)
+        self.previous_tick = now
         if start and 0 < start-now <= 39600 and self.parked('zone.home'):
             current = number(self.value(LIMIT))
             temp = self.temperature('weather.kgvl')
