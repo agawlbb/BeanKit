@@ -171,22 +171,35 @@ class Rules:
         self.state['jobs'][identity].update(trip_field=field, trip_value=trip.get(field))
         self.state['jobs'][identity]['at_least'] = key.startswith(('home:', 'amps:'))
         await self.save()  # durable before dispatch; retries only absolute desired states
+        if self.task is not None:
+            self.jobs[identity] = asyncio.create_task(self.execute(identity))
 
     async def execute(self, identity):
         job = self.state['jobs'][identity]
         def valid():
             snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
             watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
-            return (snapshot.get('available') and snapshot.get('trip_status', {}).get(job['trip_field']) == job['trip_value'] and
-                    watch and hashlib.sha256(watch['secret'].encode()).hexdigest() == job['watch_hash'] and self.parked(job['guard']))
+            if not watch or hashlib.sha256(watch['secret'].encode()).hexdigest() != job['watch_hash']:
+                return False
+            if not self.b.ha.ready or not snapshot.get('available'):
+                return None  # recover a temporary observation outage within the original deadline
+            if snapshot.get('trip_status', {}).get(job['trip_field']) != job['trip_value']:
+                return False
+            if self.value(CABLE) is None or self.state_of(CAR) is None or self.state_of(job['guard']) is None:
+                return None
+            return self.parked(job['guard'])
         try:
-            if not valid():
+            if valid() is False:
                 job['status'] = 'cancelled'; return
             if time.time() > job['deadline'] + 300:
                 job['status'] = 'expired'; return
             while time.time() < job['deadline'] + 15:
-                if not valid():
+                permitted = valid()
+                if permitted is False:
                     job['status'] = 'cancelled'; return
+                if permitted is None:
+                    await asyncio.sleep(1)
+                    continue
                 complete = True
                 for action in job['actions']:
                     entity, desired = action['entity'], action['value']
@@ -214,6 +227,8 @@ class Rules:
                     break
                 await asyncio.sleep(1)
             else:
+                if valid() is False:
+                    job['status'] = 'cancelled'; return
                 job['status'] = 'unconfirmed'
                 await self.b.rule_notification(identity, job['title'], 'BeanKit could not confirm the requested setting. Please check Blue Car in Tessie or the Tesla app.')
                 return

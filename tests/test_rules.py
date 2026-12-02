@@ -194,3 +194,30 @@ async def test_recovered_expired_work_does_not_notify_new_owner(service):
     await r.execute(identity)
     assert r.state['jobs'][identity]['status'] == 'cancelled'
     b.rule_notification.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_temporary_trip_observation_outage_recovers_without_new_deadline(service):
+    b, r = await prepare(service)
+    observation(b, CAR, 'home', latitude=34, longitude=-83)
+    observation(b, 'zone.home', '1', latitude=34, longitude=-83, radius=100)
+    observation(b, CABLE)
+    observation(b, LIMIT, '80')
+    data = {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    b.flight_snapshot = lambda _: data
+    await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
+    identity = next(iter(r.state['jobs']))
+    deadline = r.state['jobs'][identity]['deadline']
+    reads = 0
+    def temporarily_unavailable(_):
+        nonlocal reads
+        reads += 1
+        return {'available': False} if reads <= 2 else data
+    b.flight_snapshot = temporarily_unavailable
+    async def confirmed(*args, **kwargs):
+        observation(b, LIMIT, '95')
+    b.ha.call_service = AsyncMock(side_effect=confirmed)
+    await r.execute(identity)
+    assert r.state['jobs'][identity]['status'] == 'completed'
+    assert r.state['jobs'][identity]['deadline'] == deadline
+    assert b.ha.call_service.await_count == 1
