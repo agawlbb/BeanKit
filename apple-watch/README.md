@@ -7,8 +7,13 @@ behavior is retained. The watch can refresh flights directly without the phone.
 The custom HA integration is retired from deployable source. The server and native
 HA connection are deployed. Phone-led provisioning uses the configured phone to
 connect its OS-paired watch automatically, retaining panels and downloaded music.
-Update/open both apps; do not forget the watch connection. Coordinated
-FlightSync/legacy-HA cutover remains. See
+Version0.15.0(52) is released to the existing Internal TestFlight group. Settings →
+Rules explains all fixed selection, charging, trip-end and message rules; editing
+is a later feature. On Duty is displayed as On a Trip, with its internal ID retained.
+FlightSync messages/status/data now go directly to BeanKit. All 11 replaced HA
+automations, FlightSync HA integration and Joe's Status dashboard card are removed.
+HA was not restarted. Current app 51 remains compatible with fan and other controls;
+installing52 is not required to keep controlling the fan. Keep the existing pairing. See
 [setup, APIs and cutover](../server/README.md).
 
 The release records below describe previously installed versions.

@@ -7,11 +7,14 @@ There is no custom HA integration in the deployable source tree.
 
 ## Fixed rules and direct FlightSync — deployed December 2, 2026
 
-Current server image is `beankit:vm-65d5902`, with FlightSync `d098f2c` publishing
+Current server image is `beankit:vm-1feaeda`, with FlightSync `d098f2c` publishing
 flight data, trip status and messages directly to BeanKit. The simple additive
 flight payload fields are `trip_status` (`on_trip`, `next_trip_start`,
 `next_trip_end`) and `trip_status_event` (a durable status-change event). Unknown
-or stale data does not authorize trip actions. Existing phone/watch command and
+or stale data does not authorize new trip actions. Accepted jobs pause through
+temporary observation gaps within their original deadline; changed context or
+revocation cancels them. Home charging minimum dispatch is independent of optional
+forecast waits. Existing phone/watch command and
 flight endpoints remain compatible with released app 0.14.2 (51).
 
 Owner-approved rules live in `server/beankit/rules.py`. Enable only after the old
@@ -46,13 +49,15 @@ The new phone Settings → Rules screen reads authenticated `/v1/owner/rules` an
 explains every fixed rule in simple language, including conditions and timings.
 It has no editing or manual-run controls. The flight-information panel is labeled
 On a Trip; internal `on_duty` IDs remain for installed-app compatibility. App
-0.15.0 (52) release verification is in progress; the current watch can keep using
-fan control without that update.
+0.15.0 (52) is verified VALID and IN_BETA_TESTING in the existing Internal group,
+with automatic notification enabled and unchanged audience. Signed source 40ebd7c,
+tag v0.15.0-build 52; release run 46784741114 and core run 46784739024 succeeded.
+The current watch can keep using fan control without installing that update.
 
-Validation: 397 source Python tests passed, then the expanded16 rule cases;
-390 tests passed in the exact server image under192MiB/no swap/PIDs64/tmp16MiB,
+Validation: 397 source Python tests passed, then the expanded 18 rule cases;
+392 tests passed in the exact server image under 192 MiB/no swap/PIDs 64/tmp 16 MiB,
 and66 FlightSync tests passed in its exact image with isolated VM MariaDB.
-FlightSync's52 progress scenarios also verify trip-feed agreement with canonical
+FlightSync's 52 progress scenarios also verify trip-feed agreement with canonical
 progress and existing timing projections. No physical command or synthetic push
 was sent as a validation action. Real notification receipt/physical outcomes
 remain device checks. Existing Tier4 limits and other service budgets are unchanged.

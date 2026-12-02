@@ -1,3 +1,36 @@
+# Fixed rules explained — 0.15.0 (52), December 2, 2026
+
+Finished and verified: BeanKit owns automatic selection, charging and trip-end
+preparation; FlightSync sends trip status, flight data and messages directly to
+BeanKit. All 11 old HA automations and the FlightSync HA integration are removed,
+with Joe's Status card removed. HA was not restarted. Rules are fixed in code;
+phone Settings → Rules explains every rule, condition, timing and priority.
+Exercise morning priority and the 11-hour slow work charger window are included.
+The flight-information tile is labeled On a Trip; internal on_duty IDs, fan
+commands, durable handoff, gray/teal receipts, music and existing pairing remain.
+App51 remains compatible before the owner updates.
+
+Exact signed source 40ebd7c578293e2f39c79e72b0e48cd915c0606c, tag v0.15.0-build 52.
+Apple build 89a7afd7-26af-45c2-9d37-5b61a3c87764, marketing0.15.0/build 52, VALID,
+not expired, no non-exempt encryption, IN_BETA_TESTING and autoNotifyEnabled=true.
+Existing Internal group b10514ca-fe63-46a3-bb49-fa216e5252e3 access independently
+read back; no testers/audience changed.167 Swift tests and both watch/iPhone
+SDK typechecks passed in https://github.com/agawlbb/BeanKit/actions/runs/46784739024 .
+Archive/export, production APNs entitlements, signing verification, upload,
+processing, Internal access and signing cleanup passed on standard xcode-27 in
+https://github.com/agawlbb/BeanKit/actions/runs/46784741114 . Processing artifact
+15558283783 deleted after verification; final and cancelled first attempt both
+report zero retained artifacts. No local IPA/archive was created.
+
+Backend image beankit:vm-1feaeda is deployed with the existing Tier4 limits;
+FlightSync image d098f2c supplies the minimal feed.392 exact-image Python checks,
+18 rule regressions and66 FlightSync runtime checks passed, with 52 additional
+canonical-feed/progress scenario checks. No physical command or synthetic push
+was sent as a test. Installed-device layout, APNs receipt and physical results
+remain normal-use checks; automated checks do not prove them. Task stages,
+exports/test images/caches removed; permanent credentials/live state preserved.
+The user-requested HA backupbc74207a remains under the existing backup policy.
+
 # Phone-led watch connection — 0.14.2 (51), December 1, 2026
 
 Finished and verified: server deployed and apps published to the existing
