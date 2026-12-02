@@ -47,8 +47,15 @@ time. Missing targets remain unavailable; new configuration edits and command
 permission/readiness/evidence checks are unchanged. All 383 Python tests passed,
 plus the expanded phone-snapshot regression. The owner confirmed the error cleared;
 authenticated reads and both phone/watch notification registrations are verified.
-FlightSync/legacy-HA cutover is now unblocked by pairing. No additional app build
-is needed for this server fix.
+FlightSync and HA cutover completed after the approved HA restart. FlightSync
+`244ef4a` now publishes through BeanKit with a durable MariaDB outbox; live
+acknowledgment and fresh available data were verified. Three existing HA
+notification/selection automations use native REST commands with a private scoped
+credential; triggers and conditions are preserved. The former integration is
+disabled and not loaded, with no pending old operations. Its private recovery
+data and signing-key copy are preserved. App 0.14.2 (51) remains current; no
+additional app build is needed. No physical action or synthetic notification
+was used for validation. Temporary deployment artifacts were removed.
 
 ## Runtime
 
@@ -154,7 +161,8 @@ offline. Delivery queues are operational state, not a new message-history API.
 
 ## Coordinated migration
 
-The server component is deployed; the coordinated migration remains pending.
+The coordinated migration is deployed and verified as described above.
+The following steps document the installation sequence for recovery.
 The new service API and updated iPhone/watch apps must be installed together.
 Existing Apple identifiers/topics remain. The phone supplies its configured HTTPS
 address over WatchConnectivity and approves only its OS-paired watch's enrollment
@@ -180,7 +188,7 @@ or the next phone/watch exchange. No extra URL entry or manual forget is needed.
    flight data and needs no HA flight sensors.
 3. Configure FlightSync's `FLIGHTSYNC_BEANKIT_CONFIG_FILE` with BeanKit URL,
    private service `token_file`, and approved `watch_ids`. Its startup publisher
-   seeds the current canonical snapshot and retries its SQLite outbox. The old
+   seeds the current canonical snapshot and retries its durable MariaDB outbox. The old
    authenticated snapshot endpoint remains available for server-side inspection;
    direct phone registrations return 410 in BeanKit mode. Direct FlightSync APNs
    delivery is disabled in that mode.
