@@ -95,7 +95,7 @@ import BeanKitCore
             return
         }
         #endif
-        if showingAlarms { observed = [:]; return }
+        if showingAlarms && !resetSelection { observed = [:]; return }
         let openingTicket = generation
         let openingPodcastInteraction = WatchPodcast.shared.interactionID
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
@@ -109,6 +109,7 @@ import BeanKitCore
             self.leave(resetReceipts: false); self.observed = [:]; self.sessionTarget = target
             self.enter(resetSelection: false, allowEntryWake: false)
         } : nil)
+        if showingAlarms { observed = [:]; return }
         if showingPodcast { WatchPodcast.shared.enter(); return }
         // Settings is local navigation, with no device reads, entry wake or controls.
         if showingSettings { observed = [:]; return }

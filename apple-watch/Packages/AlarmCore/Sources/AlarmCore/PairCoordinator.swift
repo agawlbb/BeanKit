@@ -253,6 +253,8 @@ public enum DeviceRole: Sendable { case phone, watch }
             if !busy { await dismiss(record.occurrence.id) }
         }
         do {
+            // Retained legacy protocol hook; BeanKit installs no HA/network bridge.
+            if role == .watch { _ = try? await link.request(AlarmMessage(.syncHomeAssistant)) }
             let reply = try await link.request(AlarmMessage(.query))
             if reply.success, let record = reply.record { await adopt(record) }
             if role == .phone, settingsEditable, let update = reply.settings {

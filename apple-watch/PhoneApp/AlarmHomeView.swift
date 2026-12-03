@@ -260,7 +260,7 @@ private struct AlarmSettingsView: View {
                     }
                 }
                 Section("About") {
-                    Link("Source code · MPL-2.0", destination: URL(string: "https://github.com/agawlbb/BeanKit/tree/main/apple-watch/Packages/AlarmCore")!)
+                    Link("Source code · MPL-2.0", destination: URL(string: "https://github.com/agawlbb/BeanKit/tree/main/apple-watch")!)
                     Link("Mozilla Public License 2.0", destination: URL(string: "https://mozilla.org/MPL/2.0/")!)
                 }
                 #endif
