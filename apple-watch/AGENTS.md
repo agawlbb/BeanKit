@@ -13,8 +13,11 @@ PhoneModel and WatchCompanion are the sole WCSession delegates. AlarmConnectivit
 is an adapter, not a delegate. Preserve application-context namespaces on every
 write/reset, durable alarm transfers on server unlink, background delivery draining
 and synchronous runtime delegate restoration. No optional HA bridge is installed.
-AlarmBeans retirement remains gated on the device checks in ALARMS.md; passing
-tests or a TestFlight upload alone does not authorize crossing that gate.
+The owner explicitly accepted current parity and waived remaining retirement
+device checks on December 3, with both old alarms stopped. Those checks are not
+claimed passed. The verified Samba archive permits retirement; local source is
+removed, with Apple/GitHub account deletions pending credential limits. Preserve
+the archive and track both dismissal bugs separately as described in ALARMS.md.
 
 ## Current backend — December 1, 2026
 

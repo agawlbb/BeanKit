@@ -38,10 +38,13 @@ Preserve AlarmCore's durable two-device acceptance, cancellation tombstones,
 recovery, native phone fallback and truthful pending outcomes. Do not restore the
 optional AlarmBeans HA preset bridge. See apple-watch/ALARMS.md.
 
-AlarmBeans retirement is gated on paired-device acceptance, including two overnight
-trials and explicit assessment of background watch dismissal. Preserve its app,
-repository and existing alarms until that gate passes. The requested Samba archive
-must be verified before Apple/GitHub/local removals.
+On December 3 the owner accepted BeanKit's parity with AlarmBeans, confirmed both
+old alarms stopped, and explicitly waived the remaining device checks for
+retirement. Do not report those checks as passed. The Samba source/history archive
+is verified and the local AlarmBeans checkout is removed. Apple app-record and
+GitHub repository removals await account-side completion after HTTP403 credential
+limits. Both reported dismissal bugs remain separate BeanKit follow-up work.
+See apple-watch/ALARMS.md for exact archive identity and remaining steps.
 
 ## Development location
 

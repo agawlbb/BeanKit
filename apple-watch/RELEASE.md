@@ -36,12 +36,16 @@ build staging or new test scratch was created for this retry. Earlier
 /tmp/pytest-of-dev/pytest-2 was removed. Permanent credentials and pre-existing
 directories were preserved. No deployment or app build remains pending.
 
-AlarmBeans retirement remains pending paired-device acceptance, including the two
-overnight trials and explicit assessment of the existing background watch-dismissal
-limitation in [ALARMS.md](ALARMS.md). Stop the old pair on both devices before
-recreating settings and arming BeanKit. AlarmBeans remains unchanged locally,
-on GitHub and on Apple. No Samba retirement archive or removal has occurred;
-create and verify the requested archive only after the acceptance gate passes.
+On December3 the owner accepted parity with AlarmBeans, confirmed both old alarms
+stopped, and explicitly waived remaining retirement device checks without claiming
+they passed. The permanent Samba archive and checksum are verified; restored Git
+integrity/all refs passed, and the local checkout is removed. All eight old
+TestFlight builds are expired. Apple app-record deletion and GitHub repository
+deletion returned HTTP403 with available credentials and await account-side action.
+AlarmBeans Actions is disabled pending deletion. Both dismissal problems remain
+separate BeanKit follow-up work. Exact archive
+identity, account steps and reports are in [ALARMS.md](ALARMS.md). No application
+source, release or deployment changed during retirement.
 
 # Local watch tile selection — 0.15.1 (54), December 2, 2026
 
