@@ -2,6 +2,17 @@
 
 All new builds and releases use `agawlbb/BeanKit`. The original Apple release records are preserved in `agawlbb/FanControl-Apple-history`. The same five existing signing credentials were securely copied into the unified repository with explicit user approval; app identifiers and the Apple team are unchanged. Apple source lives in `apple-watch/`; the workflow files live in the repository root under `.github/workflows/`. Run local Apple checks from `apple-watch/`.
 
+## Alarm complication provisioning — 0.16.0
+
+The phone, watch and new `dev.fancontrol.watch.watchkitapp.alarms` extension require
+`group.dev.fancontrol.watch.alarms`. Enable App Groups and register/assign that
+group to all three identifiers in Apple Developer before signing. Existing
+Active Panel keeps its identifier and needs no alarm App Group. Preserve
+production APNs on the phone/watch and the existing signing certificate.
+Automatic provisioning may report authentication/profile errors when App Group
+setup is incomplete; an authenticated App Store Connect read alone does not prove
+Xcode can finish group registration. See [current release status](RELEASE.md).
+
 ## Test and build without Apple credentials
 
 Open https://github.com/agawlbb/BeanKit/actions/workflows/watchos.yml.

@@ -28,6 +28,21 @@ selection and Stop-completion selection requirements below. Server configuration
 rules, outcomes and service calls must never select tiles. FlightSync trip-status
 handling is unchanged; do not add watch trip-status features as part of this work.
 
+## Paired alarms — December 3, 2026
+
+The user approved merging AlarmBeans into BeanKit: an Alarms phone tab, a local
+watch tile, and a separate Alarms complication alongside Active Panel. Both apps
+require OS 26. AlarmKit and the scheduled WatchKit smart-alarm runtime own alarms
+locally; alarms never depend on BeanKit/HA commands, server pairing or APNs.
+Preserve AlarmCore's durable two-device acceptance, cancellation tombstones,
+recovery, native phone fallback and truthful pending outcomes. Do not restore the
+optional AlarmBeans HA preset bridge. See apple-watch/ALARMS.md.
+
+AlarmBeans retirement is gated on paired-device acceptance, including two overnight
+trials and explicit assessment of background watch dismissal. Preserve its app,
+repository and existing alarms until that gate passes. The requested Samba archive
+must be verified before Apple/GitHub/local removals.
+
 ## Development location
 
 All development and image builds use VM-laptop. Follow the canonical VM/build,

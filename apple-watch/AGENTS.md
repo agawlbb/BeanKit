@@ -1,5 +1,21 @@
 ## Product scope
 
+## Device-local alarms — December 3, 2026
+
+The approved AlarmBeans merge adds Alarms on phone and watch plus a distinct
+Alarms complication; iOS/watchOS 26 is the minimum. Keep scheduling local:
+AlarmKit on phone and scheduled WatchKit smart-alarm runtime on watch. AlarmCore's
+persisted prepare/confirm/cancel protocol is separate from the server command
+pipeline. Never replace the native fallback with notifications or couple it to
+server pairing, tile lifetime, connectivity, playback or polling.
+
+PhoneModel and WatchCompanion are the sole WCSession delegates. AlarmConnectivity
+is an adapter, not a delegate. Preserve application-context namespaces on every
+write/reset, durable alarm transfers on server unlink, background delivery draining
+and synchronous runtime delegate restoration. No optional HA bridge is installed.
+AlarmBeans retirement remains gated on the device checks in ALARMS.md; passing
+tests or a TestFlight upload alone does not authorize crossing that gate.
+
 ## Current backend — December 1, 2026
 
 The user approved the standalone BeanKit server migration. Apps use `/v1` endpoints

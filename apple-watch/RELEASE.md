@@ -1,3 +1,57 @@
+# BeanKit Alarms — 0.16.0 (55), December 3, 2026 — release pending
+
+Source merge is implemented and pushed on main. Application source:
+`526d3dc58a29331861e85000943ebe5aaa49feb0` (merge e59874b, compatibility d8a88bc).
+Adds the Alarms phone tab, local watch tile and separate alarm complication;
+iOS/watchOS 26 minimum. Native AlarmKit fallback, scheduled watch haptics,
+AlarmCore recovery/cancellation and existing BeanKit features are retained.
+The optional AlarmBeans HA network bridge is not shipped. No server deployment.
+
+409 Python regressions passed locally. All 175 BeanKit Swift and 51 inherited
+AlarmCore tests and phone/watch/both-complication SDK typechecks passed in
+https://github.com/agawlbb/BeanKit/actions/runs/47188416500 . Both simulator apps
+built successfully in https://github.com/agawlbb/BeanKit/actions/runs/47187124047 ;
+the only later app-source change explicitly isolates the native Stop intent on
+MainActor, and its final SDK check has no actor-isolation warning.
+
+TestFlight delivery is blocked by Apple App Group provisioning. Run
+https://github.com/agawlbb/BeanKit/actions/runs/47188477392 failed during
+GatherProvisioningInputs with authentication/profile errors before archive,
+export or upload. Build 55 was not uploaded. Signing cleanup succeeded.
+The existing API credential can read/manage the BeanKit identifiers and enabled
+APP_GROUPS on the phone, watch and new alarm complication, but Xcode's automatic
+provisioning failed to finish the group setup. Read-only profile inspection
+confirmed the old phone/watch profiles are INVALID and have no App Group;
+the new alarm complication has no profile. No certificate was issued or revoked.
+
+Required account step: in Apple Developer Certificates, Identifiers & Profiles,
+register `group.dev.fancontrol.watch.alarms` and assign it to:
+
+- `dev.fancontrol.watch`
+- `dev.fancontrol.watch.watchkitapp`
+- `dev.fancontrol.watch.watchkitapp.alarms`
+
+Then retry the authorized TestFlight build with 55 after checking Apple still has
+no uploaded build 55. Verify both extensions, App Group and production APNs
+entitlements, Apple processing and the existing Internal audience. If Xcode still
+cannot provision, use the existing retained signing identity and matching profiles;
+do not issue a replacement certificate or reuse AlarmBeans' App Group.
+
+Initial e59874b validation exposed an inherited app-open-hook regression, corrected
+in d8a88bc. The first release run47187804232 was canceled before upload to resolve
+a native Stop-intent actor warning; its cleanup succeeded. Failed/obsolete runs
+retain no useful app deliverable. Simulator artifact15766502627 was deleted and
+the run's artifact list verified empty. Local pytest scratch
+`/tmp/pytest-of-dev/pytest-2` was removed; no local IPA/archive was created.
+Permanent credentials and pre-existing directories were preserved.
+
+AlarmBeans remains unchanged locally, on GitHub and on Apple. Its retirement
+archive and all removals remain gated on successful BeanKit delivery and the
+paired-device/two-night acceptance in [ALARMS.md](ALARMS.md), including explicit
+assessment of the existing background watch-dismissal limitation. No retirement
+archive has been created yet. Update both devices, stop the old pair, then
+recreate settings manually before arming BeanKit.
+
 # Local watch tile selection — 0.15.1 (54), December 2, 2026
 
 Finished and verified: server deployed and apps published to the existing Internal
