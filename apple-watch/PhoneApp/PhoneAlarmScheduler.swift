@@ -58,7 +58,7 @@ struct StopBeanAlarmIntent: LiveActivityIntent {
     init() {}
     init(id: String) { self.id = id }
 
-    func perform() async throws -> some IntentResult {
+    @MainActor func perform() async throws -> some IntentResult {
         guard let uuid = UUID(uuidString: id) else { throw AlarmError.invalidOccurrence }
         _ = PhoneAlarmRuntime.shared
         _ = PhoneModel.shared // Activate shared connectivity when the system invokes Stop cold.
