@@ -1,4 +1,4 @@
-"""Ensure the complication has an App Store bundle ID using existing CI auth.
+"""Ensure BeanKit complication IDs and app capabilities using existing CI auth.
 
 JWT credentials remain in memory; no tokens, key material or profiles are logged.
 """
@@ -44,13 +44,16 @@ def request(path, body=None):
         print(json.dumps({"status":error.code, "errors":[{k:v for k,v in item.items() if k in ("code","title","detail")} for item in result.get("errors",[])]}))
         raise SystemExit(1) from None
 
-identifier = "dev.fancontrol.watch.watchkitapp.activepanel"
-result = request("bundleIds?"+urllib.parse.urlencode({"filter[identifier]":identifier}))
-if not result["data"]:
-    result = request("bundleIds", {"data":{"type":"bundleIds", "attributes":{"identifier":identifier,"name":"BeanKit Active Panel Complication","platform":"IOS"}}})
-    print("Registered active-panel complication bundle ID")
-else:
-    print("Active-panel complication bundle ID already registered")
+for identifier, name in (
+    ("dev.fancontrol.watch.watchkitapp.activepanel", "BeanKit Active Panel Complication"),
+    ("dev.fancontrol.watch.watchkitapp.alarms", "BeanKit Alarms Complication"),
+):
+    result = request("bundleIds?"+urllib.parse.urlencode({"filter[identifier]":identifier}))
+    if not result["data"]:
+        request("bundleIds", {"data":{"type":"bundleIds", "attributes":{"identifier":identifier,"name":name,"platform":"IOS"}}})
+        print("Registered " + name)
+    else:
+        print(name + " already registered")
 
 # Existing phone and watch identities require independent APNs capabilities.
 for identifier in ("dev.fancontrol.watch", "dev.fancontrol.watch.watchkitapp"):
@@ -66,3 +69,17 @@ for identifier in ("dev.fancontrol.watch", "dev.fancontrol.watch.watchkitapp"):
         print("Enabled Push Notifications: " + identifier)
     else:
         print("Push Notifications already enabled: " + identifier)
+
+# Group registration and assignment are handled by Xcode automatic provisioning
+# from the three targets' identical entitlements; do not borrow AlarmBeans' group.
+for identifier in ("dev.fancontrol.watch", "dev.fancontrol.watch.watchkitapp", "dev.fancontrol.watch.watchkitapp.alarms"):
+    result = request("bundleIds?"+urllib.parse.urlencode({"filter[identifier]":identifier}))
+    matches = [item for item in result["data"] if item["attributes"]["identifier"] == identifier]
+    assert len(matches) == 1, "Exact alarm bundle ID missing or ambiguous"
+    bundle = matches[0]["id"]
+    capabilities = request("bundleIds/"+bundle+"/bundleIdCapabilities")
+    if not any(item["attributes"]["capabilityType"] == "APP_GROUPS" for item in capabilities["data"]):
+        request("bundleIdCapabilities", {"data":{"type":"bundleIdCapabilities",
+            "attributes":{"capabilityType":"APP_GROUPS"},
+            "relationships":{"bundleId":{"data":{"type":"bundleIds","id":bundle}}}}})
+        print("Enabled App Groups: " + identifier)

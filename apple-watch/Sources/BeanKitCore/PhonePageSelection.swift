@@ -1,10 +1,11 @@
 import Foundation
 
 public enum PhonePage: String, CaseIterable, Codable, Sendable {
-    case messages, tiles, podcasts, music
+    case messages, tiles, podcasts, music, alarms
 
     public var title: String {
         switch self {
+        case .alarms: return "Alarms"
         case .messages: return "Messages"
         case .tiles: return "Watch Tiles"
         case .podcasts: return "Podcasts"
@@ -13,6 +14,7 @@ public enum PhonePage: String, CaseIterable, Codable, Sendable {
     }
     public var symbol: String {
         switch self {
+        case .alarms: return "alarm"
         case .messages: return "message"
         case .tiles: return "applewatch"
         case .podcasts: return "podcasts"
@@ -31,7 +33,9 @@ public struct PhonePageSelection: Codable, Equatable, Sendable {
 
     public mutating func updatePairing(_ value: String?) {
         guard value != pairing else { return }
+        let showingAlarms = page == .alarms
         self = Self()
+        if showingAlarms { page = .alarms }
         pairing = value
     }
 

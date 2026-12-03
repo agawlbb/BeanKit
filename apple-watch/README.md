@@ -1,3 +1,9 @@
+## BeanKit Alarms — 0.16.0
+
+iOS/watchOS 26 minimum. Alarms is an additional phone tab and local watch tile,
+with its own complication alongside Active Panel. See [alarm behavior, migration
+and retirement acceptance](ALARMS.md). No backend deployment is required.
+
 # BeanKit for iPhone and Apple Watch
 
 **Current source migration:** both apps now use the standalone BeanKit server for

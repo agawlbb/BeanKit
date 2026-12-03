@@ -6,3 +6,9 @@ This port derives its protocol, behavior and requirements from FanControl Androi
 Source: https://github.com/agawlbb/FanControlWatch
 Upstream: https://github.com/agawlbb/FanControl
 Third-party trademarks remain their owners' property; no endorsement is implied.
+
+BeanKit Alarms incorporates AlarmBeans source from agawlbb/alarm-beans,
+main commit ac97527 (December 3, 2026). AlarmCore and the imported alarm adapters,
+screens, storage and complication retain their SPDX MPL-2.0 notices. The full
+Mozilla Public License 2.0 is in Packages/AlarmCore/LICENSE. BeanKit modifications
+to those covered files remain available in this repository.

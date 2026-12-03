@@ -6,11 +6,12 @@ import BeanKitCore
 @main struct BeanKitApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @WKApplicationDelegateAdaptor(PushNotifications.self) private var pushDelegate
-    init() { UNUserNotificationCenter.current().delegate = CommandAlerts.shared; WatchCompanion.shared.start(); CommandDelivery.shared.recover() }
+    init() { _ = WatchAlarmRuntime.shared; UNUserNotificationCenter.current().delegate = CommandAlerts.shared; WatchCompanion.shared.start(); CommandDelivery.shared.recover() }
     var body: some Scene {
         WindowGroup {
             root.onChange(of: scenePhase) { _, phase in
                 if phase != .active { CommandDelivery.shared.appInactive() }
+                else { Task { await WatchAlarmRuntime.shared.foreground() } }
             }
         }
             .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { await BackgroundRefresh.run() }
@@ -44,12 +45,14 @@ import BeanKitCore
     private var generation = UUID()
     private var visible = false
     private let defaultTile = DefaultWatchTile()
+    private var explicitAlarmOpening = false
     private var wakeAfter: ContinuousClock.Instant?
     @Published private var sessionTarget: String?
     @Published private(set) var showingSettings = false
+    var showingAlarms: Bool { sessionTarget == AlarmTile.id && !showingSettings }
     var showingPodcast: Bool { sessionTarget == PodcastTile.id && !showingSettings }
     var device: Device? {
-        guard !showingSettings, !showingPodcast else { return nil }
+        guard !showingSettings, !showingPodcast, !showingAlarms else { return nil }
         return connection?.devices.first { $0.entity == (sessionTarget ?? connection?.entity) }
     }
     var busy: Bool { commandPending }
@@ -73,7 +76,7 @@ import BeanKitCore
         guard WKExtension.shared().applicationState == .active else { return }
         flightEntryID = UUID()
         leave(resetReceipts: resetSelection); visible = true
-        if resetSelection { WatchCompanion.shared.beginEntry(); connection = Vault.load(); sessionTarget = connection.map { defaultTile.opening($0, podcastPlaying: WatchPodcast.shared.isPlaying(for: $0)) }; showingSettings = false; feedback = nil; wakeAfter = nil }
+        if resetSelection { WatchCompanion.shared.beginEntry(); connection = Vault.load(); sessionTarget = explicitAlarmOpening ? AlarmTile.id : connection.map { defaultTile.opening($0, podcastPlaying: WatchPodcast.shared.isPlaying(for: $0)) } ?? defaultTile.unpairedOpening; showingSettings = false; feedback = nil; wakeAfter = nil }
         // Migrate older unlocked-only keychain entries before the next wrist-down push.
         if let connection { try? Vault.save(connection) }
         if let connection, resetSelection {
@@ -92,6 +95,7 @@ import BeanKitCore
             return
         }
         #endif
+        if showingAlarms { observed = [:]; return }
         let openingTicket = generation
         let openingPodcastInteraction = WatchPodcast.shared.interactionID
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
@@ -192,24 +196,38 @@ import BeanKitCore
     }
 
     func swipe(_ direction: Int) {
-        guard let c = connection else { return }
-        let current: WatchPage = showingSettings ? .settings : showingPodcast ? .podcast : .device(sessionTarget ?? c.entity)
+        explicitAlarmOpening = false
+        let current: WatchPage = showingSettings ? .settings : showingAlarms ? .alarms : showingPodcast ? .podcast : .device(sessionTarget ?? connection?.entity ?? AlarmTile.connectionPage)
         let index = UserDefaults.standard.object(forKey: "podcastIndex") as? Int
-        let order = PodcastTile.order(devices: (c.companion_settings ?? CompanionSettings()).ordered(c.devices.map(\.entity)), index: index)
-        let next = WatchPage.next(current, entities: order, direction: direction)
+        let existing = connection.map { c in
+            PodcastTile.order(devices: (c.companion_settings ?? CompanionSettings()).ordered(c.devices.map(\.entity)), index: index)
+        } ?? [AlarmTile.connectionPage]
+        let next = WatchPage.next(current, entities: AlarmTile.order(existing), direction: direction)
         leave(resetReceipts: false); observed = [:]; feedback = nil
         switch next {
         case .settings: showingSettings = true
+        case .alarms:
+            showingSettings = false; sessionTarget = AlarmTile.id
+            defaultTile.saveAlarm()
         case .podcast:
             showingSettings = false; sessionTarget = PodcastTile.id
-            defaultTile.save(PodcastTile.id, connection: c)
+            if let c = connection { defaultTile.save(PodcastTile.id, connection: c) }
         case .device(let entity):
             showingSettings = false; sessionTarget = entity
-            defaultTile.save(entity, connection: c)
+            if let c = connection { defaultTile.save(entity, connection: c) }
+            else { defaultTile.clear() }
         }
         wakeAfter = .now.advanced(by: .milliseconds(1500))
         enter(resetSelection: false)
     }
+    func openAlarms() {
+        leave(resetReceipts: false); observed = [:]; feedback = nil
+        connection = Vault.load(); showingSettings = false; sessionTarget = AlarmTile.id
+        explicitAlarmOpening = true
+        defaultTile.saveAlarm()
+        enter(resetSelection: false, allowEntryWake: false)
+    }
+    func endOpening() { explicitAlarmOpening = false }
     func openPodcast() {
         guard visible, !busy, let c = connection else { return }
         leave(resetReceipts: false); observed = [:]; feedback = nil
@@ -359,7 +377,7 @@ import BeanKitCore
         // Persisted snapshots can arrive during a command. Never clear or
         // recolor that intent; apply configuration on its next safe entry.
         guard feedback == nil, speedDraft == nil else { return }
-        if showingPodcast {
+        if showingPodcast || showingAlarms {
             connection = saved
             return
         }

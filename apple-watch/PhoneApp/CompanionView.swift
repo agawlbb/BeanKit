@@ -16,39 +16,30 @@ struct CompanionView: View {
     private var pairing: String? { model.connection.map { "\($0.url)|\($0.watch_id)" } }
 
     var body: some View {
-        Group {
-            if model.connection == nil {
-                NavigationStack {
-                    List {
-                        NavigationLink("Connect to BeanKit") { ServerSettingsView() }
-                        if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
-                    }.navigationTitle("BeanKit")
-                }
-            } else {
-                VStack(spacing: 0) {
-                    TabView(selection: $navigation.page) {
-                        page(.messages) { messages }.tag(PhonePage.messages)
-                        page(.tiles) { WatchTilesView() }.tag(PhonePage.tiles)
-                        page(.podcasts) { PodcastView() }.tag(PhonePage.podcasts)
-                        page(.music) { ExerciseMusicView(importing: $importing) }.tag(PhonePage.music)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    HStack(spacing: 0) {
-                        ForEach(PhonePage.allCases, id: \.self) { item in
-                            Button { navigation.page = item } label: {
-                                VStack(spacing: 4) {
-                                    Image(systemName: item.symbol).font(.title3)
-                                    Text(item.title).font(.caption2).multilineTextAlignment(.center)
-                                }.frame(maxWidth: .infinity, minHeight: 48)
-                            }
-                            .foregroundStyle(navigation.page == item ? Color.mint : Color.secondary)
-                            .accessibilityAddTraits(navigation.page == item ? .isSelected : [])
-                        }
-                    }.padding(.horizontal, 4).padding(.vertical, 6).background(.bar)
-                }
+        VStack(spacing: 0) {
+            TabView(selection: $navigation.page) {
+                page(.messages) { messages }.tag(PhonePage.messages)
+                page(.tiles) { WatchTilesView() }.tag(PhonePage.tiles)
+                page(.podcasts) { PodcastView() }.tag(PhonePage.podcasts)
+                page(.music) { ExerciseMusicView(importing: $importing) }.tag(PhonePage.music)
+                PhoneAlarmsView().tag(PhonePage.alarms)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            HStack(spacing: 0) {
+                ForEach(PhonePage.allCases, id: \.self) { item in
+                    Button { navigation.page = item } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: item.symbol).font(.title3)
+                            Text(item.title).font(.caption2).multilineTextAlignment(.center)
+                        }.frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .foregroundStyle(navigation.page == item ? Color.mint : Color.secondary)
+                    .accessibilityAddTraits(navigation.page == item ? .isSelected : [])
+                }
+            }.padding(.horizontal, 4).padding(.vertical, 6).background(.bar)
         }
         .tint(.mint)
+        .task { await PhoneAlarmRuntime.shared.foreground() }
         .task {
             while !Task.isCancelled {
                 library.updateProgress()
@@ -115,7 +106,14 @@ struct CompanionView: View {
 
     private func page<Content: View>(_ item: PhonePage, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack {
-            content()
+            Group {
+                if model.connection == nil {
+                    List {
+                        NavigationLink("Connect to BeanKit") { ServerSettingsView() }
+                        if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
+                    }
+                } else { content() }
+            }
                 .navigationTitle(item.title)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -171,6 +169,7 @@ private struct WatchTilesView: View {
                     if id == model.connection?.entity { Image(systemName: "checkmark").foregroundStyle(.mint).accessibilityLabel("Active panel") }
                 }
             }.onMove(perform: model.moveTiles).moveDisabled(model.saving)
+            Label("Alarms", systemImage: "alarm")
             if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
         }
         .toolbar { ToolbarItem(placement: .topBarLeading) { EditButton() } }

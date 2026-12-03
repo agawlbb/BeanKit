@@ -10,7 +10,7 @@ import BeanKitCore
     var body: some Scene {
         WindowGroup { CompanionView() }
             .onChange(of: phase) { _, value in
-                if value == .active { PhoneModel.shared.foreground() }
+                if value == .active { PhoneModel.shared.foreground(); Task { await PhoneAlarmRuntime.shared.foreground() } }
                 else { PhoneModel.shared.background() }
             }
     }
@@ -20,6 +20,7 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
     static let refreshID = "dev.fancontrol.watch.phone.refresh"
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        _ = PhoneAlarmRuntime.shared
         _ = PhoneModel.shared
         _ = PodcastPlayer.shared
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshID, using: .main) { task in

@@ -32,23 +32,40 @@ jobs:
             test "$version" = 27.2
           done
       - run: swift test
+      - run: swift test --package-path Packages/AlarmCore
       - name: Typecheck watch sources without building an app
         run: |
           sdk=$(xcrun --sdk watchos --show-sdk-path)
           mkdir -p "$RUNNER_TEMP/watch-typecheck"
           xcrun swiftc -emit-module -parse-as-library -module-name BeanKitCore \
-            -target arm64_32-apple-watchos10.0 -sdk "$sdk" \
+            -target arm64_32-apple-watchos26.0 -sdk "$sdk" \
             Sources/BeanKitCore/*.swift \
             -emit-module-path "$RUNNER_TEMP/watch-typecheck/BeanKitCore.swiftmodule"
-          xcrun swiftc -typecheck -parse-as-library -target arm64_32-apple-watchos10.0 \
-            -sdk "$sdk" -I "$RUNNER_TEMP/watch-typecheck" WatchApp/*.swift
+          xcrun swiftc -emit-module -parse-as-library -module-name AlarmCore \
+            -target arm64_32-apple-watchos26.0 -sdk "$sdk" \
+            Packages/AlarmCore/Sources/AlarmCore/*.swift \
+            -emit-module-path "$RUNNER_TEMP/watch-typecheck/AlarmCore.swiftmodule"
+          xcrun swiftc -typecheck -parse-as-library -target arm64_32-apple-watchos26.0 \
+            -sdk "$sdk" -I "$RUNNER_TEMP/watch-typecheck" AlarmShared/*.swift WatchApp/*.swift
       - name: Typecheck iPhone sources without building an app
         run: |
           sdk=$(xcrun --sdk iphoneos --show-sdk-path)
           mkdir -p "$RUNNER_TEMP/phone-typecheck"
           xcrun swiftc -emit-module -parse-as-library -module-name BeanKitCore \
-            -target arm64-apple-ios17.0 -sdk "$sdk" \
+            -target arm64-apple-ios26.0 -sdk "$sdk" \
             Sources/BeanKitCore/*.swift \
             -emit-module-path "$RUNNER_TEMP/phone-typecheck/BeanKitCore.swiftmodule"
-          xcrun swiftc -typecheck -parse-as-library -target arm64-apple-ios17.0 \
-            -sdk "$sdk" -I "$RUNNER_TEMP/phone-typecheck" PhoneApp/*.swift
+          xcrun swiftc -emit-module -parse-as-library -module-name AlarmCore \
+            -target arm64-apple-ios26.0 -sdk "$sdk" \
+            Packages/AlarmCore/Sources/AlarmCore/*.swift \
+            -emit-module-path "$RUNNER_TEMP/phone-typecheck/AlarmCore.swiftmodule"
+          xcrun swiftc -typecheck -parse-as-library -target arm64-apple-ios26.0 \
+            -sdk "$sdk" -I "$RUNNER_TEMP/phone-typecheck" AlarmShared/*.swift PhoneApp/*.swift
+      - name: Typecheck both complications
+        run: |
+          sdk=$(xcrun --sdk watchos --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -target arm64_32-apple-watchos26.0 \
+            -sdk "$sdk" Complication/*.swift
+          xcrun swiftc -typecheck -parse-as-library -target arm64_32-apple-watchos26.0 \
+            -sdk "$sdk" -I "$RUNNER_TEMP/watch-typecheck" \
+            AlarmShared/AlarmStore.swift AlarmShared/WakeComplicationView.swift AlarmComplication/*.swift

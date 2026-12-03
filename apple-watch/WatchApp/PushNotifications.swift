@@ -12,6 +12,11 @@ import BeanKitCore
         WKApplication.shared().registerForRemoteNotifications()
     }
 
+    func handle(_ session: WKExtendedRuntimeSession) {
+        // watchOS requires the session delegate before this callback returns.
+        WatchAlarmRuntime.shared.scheduler.restore(session)
+    }
+
     func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
         for task in backgroundTasks {
             if let transfer = task as? WKURLSessionRefreshBackgroundTask, transfer.sessionIdentifier == CommandDelivery.sessionID {

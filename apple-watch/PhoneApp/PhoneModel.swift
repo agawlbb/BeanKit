@@ -173,8 +173,8 @@ import BeanKitCore
                 Vault.clear()
                 for key in ["phoneSnapshot", "phoneReceipts", "phoneEvents", "phoneMessages", "phoneMessageDismissals"] { defaults.removeObject(forKey: key) }
                 for transfer in session.outstandingFileTransfers { transfer.cancel() }
-                for transfer in session.outstandingUserInfoTransfers { transfer.cancel() }
-                try? session.updateApplicationContext([:])
+                for transfer in session.outstandingUserInfoTransfers where !CompanionContext.isAlarm(transfer.userInfo) { transfer.cancel() }
+                try? session.updateApplicationContext(CompanionContext.replacingBeanKit([:], in: session.applicationContext))
             } catch { if connection?.token == c.token { self.error = "Unlink not confirmed. Try again." } }
         }
     }
@@ -281,7 +281,7 @@ import BeanKitCore
         let c = connection
         let value = payload()
         let ticket = UUID(); publicationID = ticket
-        do { try session.updateApplicationContext(value) }
+        do { try session.updateApplicationContext(CompanionContext.replacingBeanKit(value, in: session.applicationContext)) }
         catch {
             let failure = error as NSError
             self.error = "Watch update failed (\(failure.domain) \(failure.code))."
@@ -386,14 +386,23 @@ import BeanKitCore
             } catch { self.error = "Watch connected; phone link could not finish. Open BeanKit on both devices to retry." }
         }
     }
-    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) { Task { @MainActor in self.reachable = session.isReachable; self.publish() } }
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        Task { @MainActor in
+            self.reachable = session.isReachable
+            self.publish()
+            if CompanionContext.isAlarm(session.receivedApplicationContext) {
+                _ = await AlarmConnectivity.shared.receive(session.receivedApplicationContext)
+            }
+            if activationState == .activated { await AlarmConnectivity.shared.reconnect() }
+        }
+    }
     nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
         Task { @MainActor in PhoneLibrary.shared.transferFinished(fileTransfer, error: error) }
     }
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor in
             self.reachable = session.isReachable
-            if self.reachable { self.publish() }
+            if self.reachable { self.publish(); await AlarmConnectivity.shared.reconnect() }
         }
     }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) { }
@@ -406,9 +415,23 @@ import BeanKitCore
             session.activate()
         }
     }
-    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) { Task { @MainActor in self.receive(userInfo) } }
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        Task { @MainActor in
+            if CompanionContext.isAlarm(userInfo) { _ = await AlarmConnectivity.shared.receive(userInfo) }
+            self.receive(userInfo)
+        }
+    }
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
+        Task { @MainActor in
+            if CompanionContext.isAlarm(context) { _ = await AlarmConnectivity.shared.receive(context) }
+            self.receive(context)
+        }
+    }
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         Task { @MainActor in
+            if CompanionContext.isAlarm(message) {
+                replyHandler(await AlarmConnectivity.shared.receive(message)); return
+            }
             if message["server_pair_request"] != nil || message["server_pair_complete"] != nil {
                 self.receive(message); replyHandler(["received": true]); return
             }

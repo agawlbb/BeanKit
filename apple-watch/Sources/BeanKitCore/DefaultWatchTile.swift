@@ -16,11 +16,16 @@ public final class DefaultWatchTile {
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         return SHA256.hash(data: (try? encoder.encode(value)) ?? Data()).map { String(format: "%02x", $0) }.joined()
     }
+    public var unpairedOpening: String? { defaults.bool(forKey: "defaultWatchTileIsAlarms") ? AlarmTile.id : nil }
+    public func saveAlarm() { defaults.set(true, forKey: "defaultWatchTileIsAlarms") }
     public func save(_ entity: String, connection: Connection) {
+        if entity == AlarmTile.id { saveAlarm(); return }
         guard entity == PodcastTile.id || connection.devices.contains(where: { $0.entity == entity }) else { return }
+        defaults.set(false, forKey: "defaultWatchTileIsAlarms")
         defaults.set(["scope": scope(connection), "entity": entity], forKey: key)
     }
     public func load(_ connection: Connection) -> String? {
+        if unpairedOpening != nil { return AlarmTile.id }
         guard let saved = defaults.dictionary(forKey: key) as? [String: String] else { return nil }
         guard (saved["scope"] == scope(connection) || saved["scope"] == legacyScope(connection)), let entity = saved["entity"],
               (entity == PodcastTile.id || connection.devices.contains(where: { $0.entity == entity })) else {
@@ -37,5 +42,5 @@ public final class DefaultWatchTile {
     public static func afterStop(_ connection: Connection) -> String? {
         connection.devices.first { $0.entity == "panel.driving_blue" && $0.panel?.type == "driving" }?.entity
     }
-    public func clear() { defaults.removeObject(forKey: key) }
+    public func clear() { defaults.removeObject(forKey: key); defaults.removeObject(forKey: "defaultWatchTileIsAlarms") }
 }

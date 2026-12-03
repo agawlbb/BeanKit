@@ -166,24 +166,52 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
             } catch { }
     }
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in self.receive(session.receivedApplicationContext); self.installBackgroundMusic(); self.finishBackgroundTasks(); self.provision(); if WKExtension.shared().applicationState == .active { self.requestLatest() } }
+        deliveries.begin()
+        Task { @MainActor in
+            defer { deliveries.end(); finishBackgroundTasks() }
+            if CompanionContext.isAlarm(session.receivedApplicationContext) {
+                _ = await AlarmConnectivity.shared.receive(session.receivedApplicationContext)
+            }
+            self.receive(session.receivedApplicationContext)
+            self.installBackgroundMusic(); self.provision()
+            if activationState == .activated { await AlarmConnectivity.shared.reconnect() }
+            if WKExtension.shared().applicationState == .active { self.requestLatest() }
+        }
     }
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        deliveries.begin()
         Task { @MainActor in
-            guard session.isReachable, WKExtension.shared().applicationState == .active else { return }
-            self.requestLatest()
+            defer { deliveries.end(); finishBackgroundTasks() }
+            guard session.isReachable else { return }
+            await AlarmConnectivity.shared.reconnect()
+            if WKExtension.shared().applicationState == .active { self.requestLatest() }
         }
     }
     nonisolated private func deliver(_ message: [String: Any], live: Bool = false) {
         deliveries.begin()
         Task { @MainActor in
             defer { deliveries.end(); finishBackgroundTasks() }
+            if CompanionContext.isAlarm(message) { _ = await AlarmConnectivity.shared.receive(message) }
             receive(message, live: live)
         }
     }
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { deliver(applicationContext) }
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) { deliver(userInfo) }
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { deliver(message, live: true) }
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any],
+                             replyHandler: @escaping ([String: Any]) -> Void) {
+        deliveries.begin()
+        Task { @MainActor in
+            defer { deliveries.end(); finishBackgroundTasks() }
+            if CompanionContext.isAlarm(message) {
+                replyHandler(await AlarmConnectivity.shared.receive(message))
+            } else {
+                receive(message, live: true)
+                replyHandler(["received": true])
+            }
+        }
+    }
+
     private func installBackgroundMusic() {
         // Runs during a WC background wake as well as launch/activation. No
         // applicationState/isReachable gate: receipt is already local on disk.

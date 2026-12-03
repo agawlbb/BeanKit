@@ -6,10 +6,16 @@ struct ControlsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var setup = false
     @State private var entryReady = false
+    @State private var alarmNavigationID = UUID()
+    @State private var entryTask: Task<Void, Never>?
     var body: some View {
         Group {
           if scenePhase != .active || !entryReady {
             Color.black
+          } else if model.showingAlarms {
+            WatchAlarmHomeView(coordinator: WatchAlarmRuntime.shared.coordinator)
+                .id(alarmNavigationID)
+                .tileSwipe(onSwipe: model.swipe)
           } else if model.showingPodcast {
             PodcastPlaybackView(onSwipe: model.swipe)
           } else if model.showingSettings {
@@ -62,18 +68,32 @@ struct ControlsView: View {
             model.receiveCompanion(note.object as? CompanionSnapshot)
         }
         .onReceive(NotificationCenter.default.publisher(for: .serverConnectionSaved)) { _ in model.serverMigrated() }
-        .onLongPressGesture { setup = true }
+        .onLongPressGesture { if !model.showingAlarms { setup = true } }
         .onOpenURL { url in
-            if url.scheme == "fancontrol", url.host == "active" { model.enter() }
+            if url.scheme == "fancontrol", url.host == "active" { entryTask?.cancel(); model.endOpening(); model.enter() }
+            if url.scheme == "fancontrol", url.host == "alarms" {
+                entryTask?.cancel(); setup = false; alarmNavigationID = UUID(); model.openAlarms()
+                entryReady = scenePhase == .active
+            }
         }
         .sheet(isPresented: $setup, onDismiss: { model.enter(resetSelection: false); entryReady = scenePhase == .active }) { WatchSettingsView(model: model) }
-        .onAppear { model.enter(); entryReady = scenePhase == .active }
-        .onDisappear { entryReady = false; model.leave() }
+        .task { await WatchAlarmRuntime.shared.foreground() }
+        .onAppear { scheduleEntry() }
+        .onDisappear { entryTask?.cancel(); entryReady = false; model.leave() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active && !setup { model.enter(); entryReady = true }
-            else { entryReady = false; model.leave() }
+            if phase == .active && !setup { scheduleEntry() }
+            else { entryTask?.cancel(); entryReady = false; model.endOpening(); model.leave() }
         }
         .onChange(of: setup) { _, value in if value { model.leave() } }
+    }
+    private func scheduleEntry() {
+        entryTask?.cancel()
+        entryTask = Task { @MainActor in
+            // Let an incoming complication URL select its destination before entry work.
+            await Task.yield()
+            guard !Task.isCancelled, scenePhase == .active, !setup else { return }
+            model.enter(); entryReady = true
+        }
     }
     private func control(_ action: String, _ label: String, known: Bool = true, enabled: Bool = true) -> some View {
         let applies = model.feedback.map { $0.command == action || ToggleIntent.replaces(action, $0.command) } ?? false
