@@ -59,23 +59,18 @@ was found. Ignored credentials, signing/runtime material and build products were
 excluded. A Samba read-back matched every member; restored Git refs matched and
 git fsck --full --strict passed before removal.
 
-Retirement status:
+Retirement finished and verified:
 
 - Local /home/dev/projects/alarm-beans removed after checking unchanged source,
   clean/credential-free checkout and the verified archive.
 - All eight AlarmBeans TestFlight builds (15,12,8,6,5,3,2,1) expired and read back.
   BeanKit build 55 remains VALID and not expired.
-- Apple app 6825210013 remains pending account-side removal. DELETE returned
-  HTTP403 with the available API credential. Its sole App Store version is
-  version 1.0 PREPARE_FOR_SUBMISSION; no app-availability resource was configured.
-  Account Holder/Admin can finish App Information → Additional Information →
-  Remove App at https://appstoreconnect.apple.com/apps/6825210013/appinfo .
-- GitHub agawlbb/alarm-beans remains pending account-side deletion. The CLI
-  credential has admin repository access but lacks delete_repo scope; DELETE
-  returned HTTP403. Finish at
-  https://github.com/agawlbb/alarm-beans/settings#danger-zone .
-- GitHub Actions is disabled on AlarmBeans (read back enabled=false), preventing
-  its automatic signed-build workflows from running while deletion is pending.
+- Apple app 6825210013 removed by the owner after the API credential returned
+  HTTP403. Independently verified: the active App Store Connect inventory filtered
+  to com.agawlbb.alarmbeans returns zero apps.
+- GitHub agawlbb/alarm-beans deleted by the owner after the CLI lacked delete_repo
+  scope. Independently verified: authenticated repository GET returns HTTP404.
+  Actions had been disabled before owner deletion.
 - Shared Apple certificates, keys, signing directories and registrations are
   preserved. No new build, deployment or physical command was performed.
 

@@ -40,12 +40,13 @@ On December3 the owner accepted parity with AlarmBeans, confirmed both old alarm
 stopped, and explicitly waived remaining retirement device checks without claiming
 they passed. The permanent Samba archive and checksum are verified; restored Git
 integrity/all refs passed, and the local checkout is removed. All eight old
-TestFlight builds are expired. Apple app-record deletion and GitHub repository
-deletion returned HTTP403 with available credentials and await account-side action.
-AlarmBeans Actions is disabled pending deletion. Both dismissal problems remain
-separate BeanKit follow-up work. Exact archive
-identity, account steps and reports are in [ALARMS.md](ALARMS.md). No application
-source, release or deployment changed during retirement.
+TestFlight builds are expired. The owner completed the Apple app-record and
+GitHub repository removals after the earlier credential403 limits. Independently
+verified: active Apple app inventory returns zero AlarmBeans apps, and authenticated
+GitHub GET returns404. Retirement is finished and verified. Both dismissal problems
+remain separate BeanKit follow-up work. Archive identity and reports are in
+[ALARMS.md](ALARMS.md). No application source, release or deployment changed
+during retirement.
 
 # Local watch tile selection — 0.15.1 (54), December 2, 2026
 

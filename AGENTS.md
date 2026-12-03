@@ -41,10 +41,10 @@ optional AlarmBeans HA preset bridge. See apple-watch/ALARMS.md.
 On December 3 the owner accepted BeanKit's parity with AlarmBeans, confirmed both
 old alarms stopped, and explicitly waived the remaining device checks for
 retirement. Do not report those checks as passed. The Samba source/history archive
-is verified and the local AlarmBeans checkout is removed. Apple app-record and
-GitHub repository removals await account-side completion after HTTP403 credential
-limits. Both reported dismissal bugs remain separate BeanKit follow-up work.
-See apple-watch/ALARMS.md for exact archive identity and remaining steps.
+is verified and retirement is complete: local checkout removed, Apple app absent
+from active inventory, and GitHub repository returns authenticated404 after owner
+removal. Both reported dismissal bugs remain separate BeanKit follow-up work.
+Preserve the permanent archive; see apple-watch/ALARMS.md for its exact identity.
 
 ## Development location
 
