@@ -174,7 +174,7 @@ struct AlarmHomeView: View {
 
     private var stopButton: some View {
         Button(role: .destructive) {
-            Task { await coordinator.dismissCurrent() }
+            AlarmBackgroundCancellation.run { await coordinator.dismissCurrent() }
         } label: {
             Text(coordinator.snapshot.record?.phase == .cancellationPending ? "Retry stop" : "Stop")
                 .font(coordinator.snapshot.record?.phase == .alerting ? .title3.weight(.semibold) : .body)

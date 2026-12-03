@@ -19,7 +19,7 @@ import UIKit
         observation = Task { [weak self] in
             for await _ in AlarmManager.shared.alarmUpdates {
                 guard let self else { return }
-                await coordinator.reconcilePhone()
+                await AlarmBackgroundCancellation.run { await self.coordinator.reconcilePhone() }.value
             }
         }
     }

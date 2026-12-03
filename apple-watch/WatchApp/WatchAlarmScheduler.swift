@@ -118,7 +118,7 @@ import WatchKit
     nonisolated func extendedRuntimeSession(_ extendedRuntimeSession: WKExtendedRuntimeSession,
                                            didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason,
                                            error: Error?) {
-        Task { @MainActor [weak self] in
+        AlarmBackgroundCancellation.run { @MainActor [weak self] in
             guard let self else { return }
             notifiedSessions.remove(ObjectIdentifier(extendedRuntimeSession))
             if expectedInvalidations.remove(ObjectIdentifier(extendedRuntimeSession)) != nil { return }

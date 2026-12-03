@@ -50,7 +50,7 @@ struct WatchAlarmHomeView: View {
             }
             Spacer(minLength: 0)
             if hasAlarm {
-                Button(role: .destructive) { Task { await coordinator.dismissCurrent() } } label: {
+                Button(role: .destructive) { AlarmBackgroundCancellation.run { await coordinator.dismissCurrent() } } label: {
                     Text("Stop").font(.headline).frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent).tint(.red)

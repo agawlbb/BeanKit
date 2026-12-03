@@ -183,30 +183,40 @@ public enum DeviceRole: Sendable { case phone, watch }
     }
 
     public func dismiss(_ id: UUID) async {
-        // Save the tombstone before any await or side effect.
+        // Save the tombstone before any await or side effect, even when an OS
+        // execution allowance has already expired.
         snapshot.dismiss(id)
         do { try persist() } catch {
-            // A disk failure must not prevent the user from stopping a local alert.
-            try? await scheduler.cancel(id)
             link.enqueue(AlarmMessage(.cancel, id: id))
+            try? await scheduler.cancel(id)
+            if !Task.isCancelled { _ = try? await link.request(AlarmMessage(.cancel, id: id)) }
             return
         }
         link.enqueue(AlarmMessage(.cancel, id: id))
+        var localError: Error?
         do {
             try await scheduler.cancel(id)
             markLocalStopped(id)
             try persist()
+        } catch { localError = error }
+
+        // WatchKit may refuse local invalidation while backgrounded. That must
+        // not prevent the phone fallback from being cancelled immediately.
+        var remoteError: Error?
+        do {
+            try Task.checkCancellation()
             let reply = try await link.request(AlarmMessage(.cancel, id: id))
             try check(reply)
-            snapshot.acknowledgeCancellation(id)
-            try persist()
-            clearResolvedCancellationIssue()
-        } catch {
-            if snapshot.pendingCancellations.contains(id) {
-                issue = "Cancellation pending. The other device's alarm may still alert. \(error.localizedDescription)"
-            } else {
-                clearResolvedCancellationIssue()
+            if localError == nil {
+                snapshot.acknowledgeCancellation(id)
+                try persist()
             }
+        } catch { remoteError = error }
+        if snapshot.pendingCancellations.contains(id) {
+            let detail = (localError ?? remoteError)?.localizedDescription ?? "Local cancellation is still pending."
+            issue = "Cancellation pending. Check both devices. \(detail)"
+        } else {
+            clearResolvedCancellationIssue()
         }
     }
 

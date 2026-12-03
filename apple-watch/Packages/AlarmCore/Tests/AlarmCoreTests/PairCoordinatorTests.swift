@@ -437,3 +437,70 @@ import Testing
     #expect(!(await restored.receive(AlarmMessage(.settings, settings: rejected))).success)
     #expect(restored.displayedSettings == AlarmSettings())
 }
+
+@Test @MainActor func localWatchInvalidationFailureStillCancelsPhoneImmediately() async throws {
+    let pair = Pair()
+    await pair.watch.arm()
+    let id = try #require(pair.watch.snapshot.record?.occurrence.id)
+    pair.watchScheduler.cancelFails = true
+    await pair.watch.dismissCurrent()
+    #expect(pair.phoneScheduler.ids.isEmpty)
+    #expect(pair.watchScheduler.ids.contains(id))
+    #expect(pair.watch.snapshot.pendingCancellations.contains(id))
+    #expect(pair.watch.snapshot.record?.phase == .cancellationPending)
+    pair.watchScheduler.cancelFails = false
+    await pair.watch.synchronize()
+    #expect(pair.watchScheduler.ids.isEmpty)
+    #expect(pair.watch.snapshot.pendingCancellations.isEmpty)
+}
+
+@Test @MainActor func expiredStopStillPersistsAndEnqueuesBeforeReturning() async throws {
+    let pair = Pair()
+    await pair.watch.arm()
+    let id = try #require(pair.watch.snapshot.record?.occurrence.id)
+    let stop = Task { @MainActor in
+        // Model expiration before the actor task starts running.
+        withUnsafeCurrentTask { $0?.cancel() }
+        await pair.watch.dismissCurrent()
+    }
+    await stop.value
+    #expect(pair.watchStore.state.dismissedIDs.contains(id))
+    #expect(pair.watchStore.state.pendingCancellations.contains(id))
+    #expect(pair.watchLink.queued.contains { $0.kind == .cancel && $0.id == id })
+    #expect(pair.watchScheduler.ids.isEmpty)
+    #expect(pair.phoneScheduler.ids.contains(id))
+    await pair.watchLink.deliverQueued()
+    #expect(pair.phoneScheduler.ids.isEmpty)
+}
+
+@Test @MainActor func localFailureAndRestartCannotResurrectStoppedPhone() async throws {
+    let pair = Pair()
+    await pair.watch.arm()
+    let id = try #require(pair.watch.snapshot.record?.occurrence.id)
+    pair.watchScheduler.cancelFails = true
+    await pair.watch.dismissCurrent()
+    #expect(pair.phoneScheduler.ids.isEmpty)
+    pair.watchScheduler.cancelFails = false
+    let restored = PairCoordinator(role: .watch, scheduler: pair.watchScheduler,
+                                   link: pair.watchLink, persistence: pair.watchStore)
+    await restored.synchronize()
+    #expect(restored.snapshot.record?.phase == .dismissed)
+    #expect(pair.watchScheduler.ids.isEmpty)
+    let late = await restored.receive(AlarmMessage(.state,
+        record: AlarmRecord(occurrence: try #require(pair.phone.snapshot.record?.occurrence),
+                            phase: .armed, phoneScheduled: true, watchScheduled: true)))
+    #expect(late.success)
+    #expect(restored.snapshot.dismissedIDs.contains(id))
+    #expect(!restored.confirmedArmed)
+}
+
+@Test @MainActor func storageFailureStillAttemptsCancellationOnBothDevices() async {
+    let pair = Pair()
+    await pair.watch.arm()
+    pair.watchStore.saveFails = true
+    await pair.watch.dismissCurrent()
+    #expect(pair.watchScheduler.ids.isEmpty)
+    #expect(pair.phoneScheduler.ids.isEmpty)
+    #expect(pair.watch.issue != nil)
+    #expect(!pair.watch.confirmedArmed)
+}
