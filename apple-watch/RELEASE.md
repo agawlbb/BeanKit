@@ -1,3 +1,27 @@
+# Unreleased paired-alarm dismissal fixes — December 3, 2026
+
+Source8d2f06c is committed/pushed and verified by175 BeanKit plus65 AlarmCore
+tests and phone/watch/two-complication SDK checks in
+https://github.com/agawlbb/BeanKit/actions/runs/47230803159 .
+409 Python regressions and41 Python source compilation checks passed. No new
+app build, signing, upload, deployment or physical alarm test was authorized or
+performed; released0.16.0(55) does not contain these changes.
+
+A bounded OS activity protects Stop through backgrounding; pre-activation handoffs
+are buffered and flushed before reconciliation, and live requests await local
+activation instead of failing immediately. Native watch invalidation failure no
+longer blocks the phone fallback cancellation attempt. Pending cancellation
+stays durable and cannot be cleared by a remote acknowledgment while local Stop
+still fails. Context-write failures cannot hold OS cancellation transfers behind
+settings, and expired/late live replies cannot win twice.
+
+The reported foreground-watch failure is not attributed solely to WatchKit's
+background invalidation restriction. Both original reports and required paired
+retests are in [ALARMS.md](ALARMS.md). A newly requested app build/release and
+device checks are the remaining delivery/verification steps. Test scratch
+/tmp/pytest-of-dev/pytest-2 is removed; no task artifact retained. The permanent
+AlarmBeans retirement archive remains unchanged and retained as requested.
+
 # BeanKit Alarms — 0.16.0 (55), December 3, 2026
 
 Finished and verified: the paired app is available in the existing Internal

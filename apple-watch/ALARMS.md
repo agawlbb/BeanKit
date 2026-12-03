@@ -80,10 +80,52 @@ Samba. Bounded task staging at
 absent. Git history origin: main ac975274cad3141e3db66da62a73f1b14ab0d624.
 Preserve this archive permanently; do not restore old active alarms automatically.
 
+## Dismissal source fix — pending app delivery
+
+Source 8d2f06c47e00877d90ead78a20277d14ab11f89a addresses the delivery gaps found
+while investigating the reports below. It is not in released build55. No new app
+build or physical alarm test was performed for this source-only fix.
+
+Stop handling now requests a bounded OS execution allowance before the watch
+invalidation callback hops to the main actor. The same helper covers watch/phone
+in-app Stop, the native AlarmKit Stop intent and alarm-update reconciliation.
+The allowance ends on completion, OS expiration or a20-second cap. Cancellation
+intent and OS handoff are persisted/enqueued even when the activity is already
+expired; live work then observes cancellation rather than claiming success.
+
+A cold WatchConnectivity session now retains handoffs instead of dropping them.
+Live requests wait up to five seconds for local activation, then up to12 seconds
+for a reply. Activation flushes OS handoffs before asynchronous reconciliation.
+Durable cancel/ack transfers take priority over coalesced settings-context writes.
+Timeout/cancellation wins exactly once; late callbacks cannot complete a newer
+request or resurrect an occurrence.
+
+Local scheduler failure no longer prevents an immediate peer cancellation request.
+A background watch that cannot invalidate its scheduled session can still ask
+the phone to cancel its fallback. Local failure keeps cancellation pending until
+local invalidation succeeds; peer acknowledgment alone cannot mark both stopped.
+WatchKit's active-app restriction on scheduled-session invalidation remains in
+force. These source changes do not establish guaranteed OS runtime or delivery.
+
+All175 BeanKit and65 AlarmCore tests pass, including14 new activation, expiration,
+handoff, local-failure, stale-reply and restart regressions. Phone/watch/both
+complication SDK typechecks passed on standard xcode-27 in
+https://github.com/agawlbb/BeanKit/actions/runs/47230803159 .
+409 Python regressions and41-source Python compilation also passed. No app
+binary/archive was built. Temporary pytest scratch was removed.
+
+After an explicitly requested app build/release, retest both reports on the paired
+devices: cold phone/system Stop and in-app Stop with Watch active; watch system
+Stop followed by immediate backgrounding without reopening; delayed activation,
+disconnection/reconnection, and no duplicate or resurrected alarms. Retain truthful
+pending state where watchOS cannot invalidate a background scheduled session.
+OSLog category AlarmDelivery correlates queued/send/receive/ack/error events by
+occurrence UUID and numeric transport code, without tokens, URLs or message bodies.
+
 ## BeanKit dismissal follow-up
 
-These are unresolved user reports, accepted for retirement, not fixes in this
-documentation change. Investigate them separately after retirement.
+These are the original build55 reports, accepted for retirement. The source fix
+above closes identified code gaps; hardware verification remains pending.
 
 1. Watch system-alarm Stop immediately backgrounds the app. Phone cancellation
    does not finish while it is backgrounded; opening BeanKit on Watch immediately
@@ -101,8 +143,8 @@ documentation change. Investigate them separately after retirement.
 Expected behavior remains durable cross-device cancellation with truthful pending
 state when delivery/invalidation cannot complete. Preserve the native phone
 fallback, occurrence scoping, tombstones, recovery, and no-server alarm design.
-Any eventual fixes need meaningful lifecycle regressions and paired-device checks;
-no current claim of immediate cross-device dismissal is made.
+The source fix has lifecycle regressions; paired-device checks still require an
+updated app. No current claim of guaranteed immediate cross-device dismissal is made.
 
 ## Paired-device acceptance
 
