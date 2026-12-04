@@ -30,7 +30,7 @@ public final class MessageStore: @unchecked Sendable {
         guard flock(descriptor, LOCK_EX) == 0 else { throw CocoaError(.fileWriteUnknown) }
         defer { flock(descriptor, LOCK_UN) }
         let url = root.appendingPathComponent("messages.json")
-        let data = try? Data(contentsOf: url)
+        let data = FileManager.default.fileExists(atPath: url.path) ? try Data(contentsOf: url) : nil
         var state = try data.map { try JSONDecoder().decode(State.self, from: $0) } ?? State()
         let original = state
         let result = try body(&state)

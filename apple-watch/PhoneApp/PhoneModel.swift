@@ -73,7 +73,15 @@ import BeanKitCore
         #endif
         foregroundWork?.cancel()
         foregroundWork = Task {
+            let center = UNUserNotificationCenter.current()
+            let authorization = await center.notificationSettings().authorizationStatus
+            if [.authorized, .provisional].contains(authorization), !defaults.bool(forKey: "messageBadgeAuthorizationRequested") {
+                if (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) != nil {
+                    defaults.set(true, forKey: "messageBadgeAuthorizationRequested")
+                }
+            }
             await loadDeliveredMessages()
+            updateBadge()
             await registerPush()
             while !Task.isCancelled {
                 expireMessages()
