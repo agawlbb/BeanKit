@@ -1,3 +1,48 @@
+# Car Automations and direct Tesla providers — 0.18.0 (58), December 4, 2026
+
+Finished and verified: BeanKit and FlightSync are deployed, and 0.18.0 (58) is
+available in the existing Internal TestFlight group. Update both phone and watch
+and open each once. Apple build `b5966e98-9034-4b3f-8c5a-f4a3c86f355b` is VALID,
+not expired, IN_BETA_TESTING, autoNotifyEnabled=true and
+usesNonExemptEncryption=false. Membership in existing group
+`b10514ca-fe63-46a3-bb49-fa216e5252e3` was independently read back; tester audience
+is unchanged.
+
+Exact signed source `b45fb5479f0f7bdd2b677149bdb8566f0a4c39b8`, tag
+`v0.18.0-build58`. [Release run 47444602981](https://github.com/agawlbb/BeanKit/actions/runs/47444602981)
+succeeded on standard `xcode-27`: 182 BeanKitCore and 65 AlarmCore tests, signed
+archive/export, deep signatures, production APNs, bundle versions and App Groups
+for phone/watch/message service and both complications, upload, Apple processing
+and existing Internal access. Temporary signing cleanup succeeded. Processing
+artifact `15899674749` was reviewed and deleted; the run retains zero artifacts.
+No local IPA/archive was downloaded. Permanent signing credentials are preserved.
+
+The hamburger menu now includes Car Automations above Settings. It shows applicable
+trip charging status and tappable pre-trip/trip-end charging settings, with
+revision protection for saved edits. Planned charging times use the phone time
+zone; charging completion estimates use the car time zone and actual telemetry.
+Status/settings reads do not wake. Vehicle-control entry waits 1.5 seconds on
+launch, swipe and return from Settings; commands bypass the delay. A command,
+settled entry or already-due approved rule shares one durable bounded wake.
+
+BeanKit `e23b3d6` uses direct Tessie reads/commands, direct NWS weather and private
+zones. FlightSync `1dd97d7` adds canonical duty/current-end/completed-trip context.
+Existing IDs, pairing, approved rules and house controls are preserved. See
+[server deployment](../server/README.md) for exact images and read-only live checks.
+425 BeanKit/legacy and 66 FlightSync tests passed in the exact offline server
+images at production limits; one optional database check was skipped. HA/Tessie,
+NWS and fresh FlightSync data passed live checks without submitting physical or
+entry commands or synthetic notifications. Other thirteen containers are unchanged.
+VM/VPS task staging, caches/exports and unreferenced old images were removed.
+
+Installed-device inline editing, colors, menu navigation, time-zone presentation,
+swipe/wrist-down wake suppression and user-authorized physical Tesla outcomes
+remain device checks. Automated success does not establish those checks or APNs
+receipt. Existing accepted alarm behavior is unchanged. No deployment or app build
+remains pending for this release; future releases require a new explicit request.
+
+---
+
 # Navigation and unread messages — 0.17.0 (57), December 4, 2026
 
 Finished and verified: the server is deployed and BeanKit 0.17.0 (57) is available
@@ -1753,15 +1798,3 @@ Simulator captures are synthetic rendering checks; automated tests do not prove
 physical delivery, playback or vehicle behavior. iOS background work remains
 opportunistic, including when Background App Refresh is disabled or an app is
 force-quit. Wear OS development/build/test/lint remains paused and untouched.
-# Prepared Car Automations and direct-provider source — December 4, 2026
-
-Not an app release. Source `5aff34f` adds Car Automations status/settings and the
-1.5-second vehicle-entry delay on opening and Settings return. Corresponding
-server source and FlightSync `1dd97d7` must be deployed before releasing these apps.
-Exact-source core/AlarmCore tests and iPhone/watch/both-complication SDK checks
-passed on standard `xcode-27` in
-[run 47441883353](https://github.com/agawlbb/BeanKit/actions/runs/47441883353).
-No simulator app, signed archive, upload, deployment or physical command was run.
-Installed-device inline editing, colors, menu navigation, time-zone formatting,
-swipe/wrist-down wake suppression and user-authorized Tesla outcomes remain checks
-for a separately requested app build/release. Existing alarm acceptance is unchanged.

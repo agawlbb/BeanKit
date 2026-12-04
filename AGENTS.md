@@ -2,9 +2,10 @@
 
 ## Direct Tesla providers and Car Automations — December 4, 2026
 
-Prepared source adds direct Tessie access, NWS weather, private BeanKit zones and
+Deployed source adds direct Tessie access, NWS weather, private BeanKit zones and
 editable phone Car Automations with trip/charging status. See server/README.md.
-Deployment and app release require separate explicit requests. House controls
+Server/feed rollout is verified; app delivery is recorded in apple-watch/RELEASE.md.
+Future deployments and releases require new explicit requests. House controls
 stay on HA. Only a submitted command, a vehicle-control tile visibly open for
 1.5 seconds, or an already-due approved rule may authorize one bounded shared wake.
 This supersedes immediate primary-entry wake and the blanket ban on due-rule wakes.

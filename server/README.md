@@ -1,8 +1,9 @@
 # BeanKit server
 
-## Direct providers and editable car automations — source prepared December 4, 2026
+## Direct providers and editable car automations — deployed December 4, 2026
 
-Not deployed. Car Automations is an owner-authenticated phone page with revisioned
+BeanKit `e23b3d6` and FlightSync `1dd97d7` are deployed. Car Automations is an
+owner-authenticated phone page with revisioned
 charging settings and read-only trip/charging status. `POST /v1/owner/car_automations`
 reads settings, `car_automations_update` accepts `revision` and `settings`, and
 `car_automations_status` reads the saved-rule projection. Settings edits and status
@@ -41,9 +42,10 @@ Phone scheduled times use device time; estimated completion uses the car time zo
 and its observation timestamp plus reported remaining duration. Unknown evidence
 is neutral rather than green/red. No HA cleanup is part of this migration.
 
-Server/FlightSync deployment and phone/watch build/release remain pending explicit
-requests. Automated checks do not establish installed-device rendering, APNs receipt
-or physical vehicle effects. Use only synthetic fixtures for validation.
+The owner authorized deployment and release. Server/feed rollout passed live
+checks; the coordinated phone/watch release is recorded in
+[RELEASE.md](../apple-watch/RELEASE.md). Automated checks do not establish
+installed-device rendering, APNs receipt or physical vehicle effects.
 
 Local source verification: 432 full-suite Python regressions pass, including direct-provider
 HA-outage delivery, duplicate acceptance, ambiguous horn recovery, wake persistence,
@@ -57,8 +59,21 @@ on standard `xcode-27` (182 BeanKit tests and 65 AlarmCore tests). A backend-onl
 cancellation follow-up also passes all 36 affected provider/rule regressions and
 compilation: an undispatched wake can recover after either durable-save boundary,
 while ambiguous dispatched wakes remain unreplayed. Apple source is unchanged.
-No simulator/signed app build, deployment or physical command was performed.
-Task test scratch was removed; no artifact retained.
+The exact deployed images passed 425 BeanKit/legacy regressions and 66 FlightSync
+regressions (one optional database check skipped), offline at production limits.
+BeanKit started at 23:18:35 UTC, FlightSync at 23:19:14 UTC. HTTPS health, HA/Tessie
+connections, both NWS observations/hourly forecasts, authenticated passive car reads
+and fresh additive FlightSync data passed. Thirteen other container IDs are unchanged.
+Existing configuration, pairing and state are preserved; 24 verified vehicle bindings,
+two private zones and a read-only Tessie token mount were added. Original exchange
+key remains untouched. Memory/no-swap/PIDs remain 192 MiB/64 and 256 MiB/128,
+with no restarts or OOM. No entry/physical command or synthetic notification was
+submitted for validation. Task image exports, builder/test scratch, VPS staging
+and unreferenced superseded images were removed; no task artifact retained.
+
+BeanKit manifest `sha256:649fe181db086ec8cc34540ec72b358580b8e45813da5ecdf569946744d6b0c5`;
+FlightSync manifest `sha256:2c30ad93ecadc2a174adf1d00beca14c9250bb4bb1ce49a199c50a1f9b0d53fd`.
+Production Compose is pinned in `vps_admin` infrastructure commit `1a18748`.
 
 ## Message notification actions — December 4, 2026
 
