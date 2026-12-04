@@ -94,8 +94,9 @@ import BeanKitCore
                                           withCompletionHandler completionHandler: @escaping () -> Void) {
         Task { @MainActor in
             if response.actionIdentifier == MessageNotifications.markRead {
-                WatchMessageReads.shared.markRead(response.notification)
-                center.removeDeliveredNotifications(withIdentifiers: [response.notification.request.identifier])
+                if WatchMessageReads.shared.markRead(response.notification) {
+                    center.removeDeliveredNotifications(withIdentifiers: [response.notification.request.identifier])
+                }
             }
             completionHandler()
         }

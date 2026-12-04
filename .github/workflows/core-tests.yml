@@ -43,7 +43,7 @@ jobs:
           echo "PHONE_TEST_DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
-          open -a Simulator --args -CurrentDeviceUDID "$device"
+          open -a "$DEVELOPER_DIR/Applications/Simulator.app" --args -CurrentDeviceUDID "$device"
       - run: swift test
       - run: swift test --package-path Packages/AlarmCore
       - name: Typecheck watch sources without building an app

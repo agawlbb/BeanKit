@@ -87,6 +87,7 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
         for task in completed { task.setTaskCompletedWithSnapshot(false) }
     }
     func requestLatest(completion: ((Bool) -> Void)? = nil) {
+        WatchMessageReads.shared.flush()
         installBackgroundMusic()
         ExercisePlayer.shared.connectivityReady()
         provision()
