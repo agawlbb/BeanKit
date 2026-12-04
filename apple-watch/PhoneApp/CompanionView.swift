@@ -99,6 +99,7 @@ struct CompanionView: View {
         case .podcasts: page(item) { PodcastView() }
         case .music: page(item) { ExerciseMusicView(importing: $importing) }
         case .alarms: PhoneAlarmsView()
+        case .carAutomations: NavigationStack { CarAutomationsView() }
         case .settings: NavigationStack { SettingsView() }
         }
     }

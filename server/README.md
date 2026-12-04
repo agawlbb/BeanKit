@@ -1,5 +1,58 @@
 # BeanKit server
 
+## Direct providers and editable car automations — source prepared December 4, 2026
+
+Not deployed. Car Automations is an owner-authenticated phone page with revisioned
+charging settings and read-only trip/charging status. `POST /v1/owner/car_automations`
+reads settings, `car_automations_update` accepts `revision` and `settings`, and
+`car_automations_status` reads the saved-rule projection. Settings edits and status
+reads never wake or command a vehicle. Charging still adjusts limits/current;
+it does not explicitly start charging. Forecast minima span preparation through
+trip start/end; exactly the low-amp threshold uses the longer window.
+
+Merge the optional blocks in `providers.example.json` into private runtime config
+only during an authorized deployment. Its VIN and coordinates are synthetic.
+Copy exact existing approved entity IDs into each vehicle's role bindings, add
+both cars, and import the actual Home/Work Parking coordinates/radii once through
+HA's supported API. Bind every vehicle role (including rule location, cable,
+limit/current and Sentry) to its correct VIN; Garage and house scripts stay on HA.
+Mixed-provider vehicle panels are rejected. No HA entity is renamed or removed.
+The owner supplied the Tessie key in the VPS exchange folder; leave that original
+untouched and install a private service-readable token file only at deployment.
+Never print the key, embed it in source/images, or put it in URL query parameters.
+
+HA connectivity no longer gates Tessie controls, snapshots or the owner catalog.
+Existing app IDs/wire formats remain. Source timestamps determine freshness;
+cached downloads cannot renew old evidence. Tessie REST reads use `use_cache=true`.
+Desired-state retries remain BeanKit-owned; Tessie command attempts are one.
+Trunk direction is guarded by fresh state and ambiguous one-shots never replay.
+Wake dispatch boundaries are durable and shared per VIN across rule/entry/command
+callers. A rule can request one wake only after its durable action becomes due;
+cached parked/plugged state may authorize that wake, but setting dispatch requires
+fresh location/cable/target evidence. No-op rules do not wake. Entry delay is
+1.5 seconds on launch, swipes and returning from Settings. User commands bypass it.
+
+Deploy only after prior accepted operations/rule jobs settle; older accepted HA
+work must not move to Tessie. The updated FlightSync feed adds duty, current trip
+end and actual completed-trip context without changing existing watch fields.
+Completion status lasts one hour from source actual IN, not delivery/restart time.
+NWS observations/forecasts and zone time zones are private server configuration.
+Phone scheduled times use device time; estimated completion uses the car time zone
+and its observation timestamp plus reported remaining duration. Unknown evidence
+is neutral rather than green/red. No HA cleanup is part of this migration.
+
+Server/FlightSync deployment and phone/watch build/release remain pending explicit
+requests. Automated checks do not establish installed-device rendering, APNs receipt
+or physical vehicle effects. Use only synthetic fixtures for validation.
+
+Local source verification: 431 Python regressions pass, including direct-provider
+HA-outage delivery, duplicate acceptance, ambiguous horn recovery, wake persistence,
+status boundaries/ETA and settings revision/validation checks. Python compilation
+passes without generated caches. FlightSync publisher/shared progress: 66 pass.
+Its optional MariaDB check stopped at the existing-table preservation guard; the
+occupied test table was left untouched. Apple SDK/core verification follows push;
+no simulator/signed app build, deployment or physical command is authorized here.
+
 ## Message notification actions — December 4, 2026
 
 Deployed server source `ba56e3c` adds the `BEANKIT_MESSAGE` notification category

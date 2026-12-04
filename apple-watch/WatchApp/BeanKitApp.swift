@@ -74,9 +74,11 @@ import BeanKitCore
     func enter(resetSelection: Bool = true, allowEntryWake: Bool = true) {
         // A refresh launch can instantiate the view without user-visible entry.
         guard WKExtension.shared().applicationState == .active else { return }
+        let openingVehicleControls = !visible
         flightEntryID = UUID()
         leave(resetReceipts: resetSelection); visible = true
-        if resetSelection { WatchCompanion.shared.beginEntry(); connection = Vault.load(); sessionTarget = explicitAlarmOpening ? AlarmTile.id : connection.map { defaultTile.opening($0, podcastPlaying: WatchPodcast.shared.isPlaying(for: $0)) } ?? defaultTile.unpairedOpening; showingSettings = false; feedback = nil; wakeAfter = nil }
+        if resetSelection { WatchCompanion.shared.beginEntry(); connection = Vault.load(); sessionTarget = explicitAlarmOpening ? AlarmTile.id : connection.map { defaultTile.opening($0, podcastPlaying: WatchPodcast.shared.isPlaying(for: $0)) } ?? defaultTile.unpairedOpening; showingSettings = false; feedback = nil; wakeAfter = .now.advanced(by: .milliseconds(1500)) }
+        if openingVehicleControls && allowEntryWake { wakeAfter = .now.advanced(by: .milliseconds(1500)) }
         // Migrate older unlocked-only keychain entries before the next wrist-down push.
         if let connection { try? Vault.save(connection) }
         if let connection, resetSelection {

@@ -1,0 +1,31 @@
+{
+  "tessie": {
+    "token_file": "/private/tessie-token",
+    "vehicles": {
+      "blue": {
+        "name": "Blue Car",
+        "vin": "SYNTHETIC00000001",
+        "timezone": "America/New_York",
+        "entities": {
+          "device_tracker.baby_blue_location": "location",
+          "binary_sensor.baby_blue_charge_cable": "cable",
+          "number.baby_blue_charge_limit": "charge_limit",
+          "number.baby_blue_charge_current": "charge_current",
+          "sensor.baby_blue_battery": "battery",
+          "climate.baby_blue_climate": "climate",
+          "switch.baby_blue_sentry_mode": "sentry",
+          "button.baby_blue_wake": "wake",
+          "binary_sensor.baby_blue_online": "awake",
+          "lock.baby_blue_doors": "lock",
+          "cover.baby_blue_trunk": "trunk",
+          "button.baby_blue_horn": "horn"
+        }
+      }
+    }
+  },
+  "zones": {
+    "zone.home": { "latitude": 34, "longitude": -83, "radius": 100, "timezone": "America/New_York" },
+    "zone.work_parking": { "latitude": 35, "longitude": -80, "radius": 100, "timezone": "America/New_York" }
+  },
+  "weather": { "enabled": true, "user_agent": "BeanKit (https://beankit.coffeybean.com)" }
+}

@@ -1,0 +1,183 @@
+"""Owner settings and read-only charging projections shared with the rule worker."""
+import copy
+from datetime import datetime, timezone
+import math
+import time
+from zoneinfo import ZoneInfo
+
+from .providers import numeric, timestamp, recent
+
+DEFAULTS = {
+    'pre_trip': {'hours_before': 11, 'base_percent': 95, 'cold_temperature_f': 50, 'cold_percent': 100},
+    'trip_end': {'hours_before': 5, 'low_amps_threshold': 20, 'low_amps_hours_before': 11,
+                 'base_percent': 90, 'cool_temperature_f': 50, 'cool_percent': 95,
+                 'cold_temperature_f': 40, 'cold_percent': 100},
+}
+
+
+def validate(value):
+    if not isinstance(value, dict) or set(value) != set(DEFAULTS):
+        raise ValueError('Invalid charging settings')
+    for section, fields in DEFAULTS.items():
+        given = value[section]
+        if not isinstance(given, dict) or set(given) != set(fields):
+            raise ValueError('Invalid charging settings')
+        for key, item in given.items():
+            if numeric(item) is None:
+                raise ValueError('Enter a finite number')
+            if key.endswith('percent') and (not float(item).is_integer() or not 50 <= item <= 100):
+                raise ValueError('Charge limits must be whole percentages from 50 to 100')
+            if 'hours' in key and not 0 < item <= 168:
+                raise ValueError('Hours must be greater than zero and no more than 168')
+            if key == 'low_amps_threshold' and not 0 < item <= 100:
+                raise ValueError('Amperage must be greater than zero and no more than 100')
+            if key.endswith('temperature_f') and not -100 < item < 150:
+                raise ValueError('Temperature outside supported range')
+        targets = [given['base_percent']] + ([given['cool_percent']] if section == 'trip_end' else []) + [given['cold_percent']]
+        if targets != sorted(targets):
+            raise ValueError('Colder conditions cannot lower the charge target')
+        if section == 'trip_end' and (given['cold_temperature_f'] >= given['cool_temperature_f'] or
+                                       given['low_amps_hours_before'] < given['hours_before']):
+            raise ValueError('Check temperature thresholds and low-amperage preparation time')
+    result = copy.deepcopy(value)
+    for fields in result.values():
+        for key in fields:
+            if key.endswith('percent'):
+                fields[key] = int(fields[key])
+    return result
+
+
+def iso(value):
+    return datetime.fromtimestamp(value, timezone.utc).isoformat() if value is not None else None
+
+
+class CarAutomations:
+    def __init__(self, backend):
+        self.b = backend
+        self.record = {'revision': 1, 'settings': copy.deepcopy(DEFAULTS)}
+
+    async def start(self):
+        saved = await self.b.db.store('car_automations').async_load()
+        if saved:
+            validate(saved['settings'])
+            self.record = saved
+
+    def read(self):
+        return {**copy.deepcopy(self.record), 'enabled': self.b.rules is not None,
+                'vehicle_name': 'Blue Car'}
+
+    async def update(self, body):
+        value = validate(body.get('settings'))
+        if value == self.record['settings']:
+            return self.read()
+        if type(body.get('revision')) is not int or body['revision'] != self.record['revision']:
+            from fastapi import HTTPException
+            raise HTTPException(409, 'Settings changed. Refresh before saving.')
+        record = {'revision': self.record['revision'] + 1, 'settings': value}
+        await self.b.db.store('car_automations').async_save(record)
+        self.record = record
+        return self.read()
+
+    def state(self, entity):
+        value = self.b.ha.states.get(entity)
+        if value is None or value.state in ('unknown', 'unavailable'):
+            return None
+        stamp = value.last_reported or value.last_updated
+        return value if stamp and recent(stamp.timestamp()) else None
+
+    def amperage(self):
+        from .rules import AMPS
+        state = self.state(AMPS)
+        return numeric(state.attributes.get('max')) if state else None
+
+    def prepare(self, kind, end, amps=None):
+        settings = self.record['settings'][kind]
+        hours = settings['hours_before']
+        if kind == 'trip_end' and amps is not None and amps <= settings['low_amps_threshold']:
+            hours = settings['low_amps_hours_before']
+        start = end - hours * 3600
+        method = getattr(self.b.ha, 'temperature_window', None)
+        weather = method('KGVL' if kind == 'pre_trip' else 'KCLT', start, end) if method else None
+        # HA remains a supported source until direct providers are explicitly configured.
+        if method is None:
+            entity = 'weather.kgvl' if kind == 'pre_trip' else 'weather.nws_35_214_80_943_kclt'
+            observed = self.state(entity)
+            value = numeric(observed.attributes.get('temperature')) if observed else None
+            if value is not None and observed.attributes.get('temperature_unit') == '°F':
+                weather = {'temperature_f': value, 'source': 'current'}
+        temperature = weather['temperature_f'] if weather else None
+        target = settings['base_percent']
+        if temperature is not None:
+            if temperature <= settings['cold_temperature_f']:
+                target = settings['cold_percent']
+            elif kind == 'trip_end' and temperature <= settings['cool_temperature_f']:
+                target = settings['cool_percent']
+        return {'planned_at': iso(start) if kind != 'trip_end' or amps is not None and amps > 0 else None,
+                'temperature': weather, 'target_percent': target, 'settings_revision': self.record['revision']}
+
+    def status(self):
+        from .rules import CAR, CABLE
+        now = time.time()
+        watch_id = self.b.config.get('rules', {}).get('watch_id')
+        snapshot = self.b.flight_snapshot(watch_id)
+        trip = snapshot.get('trip_status', {})
+        if not snapshot.get('available') or type(trip.get('on_trip')) is not bool:
+            return {'visible': True, 'available': False}
+        completed = trip.get('last_completed_trip') or {}
+        completed_at = timestamp(completed.get('end'))
+        if trip['on_trip']:
+            kind, end = 'trip_end', timestamp(trip.get('current_trip_end') or trip.get('next_trip_end'))
+        elif completed_at is not None and 0 <= now - completed_at <= 3600:
+            kind, end = 'trip_end', completed_at
+        else:
+            end = timestamp(trip.get('next_trip_start'))
+            if trip.get('on_duty') is None:
+                return {'visible': True, 'available': False}
+            if trip.get('on_duty') is not False or end is None or not 0 <= end - now <= 86400:
+                return {'visible': False, 'available': True}
+            kind = 'pre_trip'
+        if end is None:
+            return {'visible': True, 'available': False}
+        amps = self.amperage()
+        projection = self.prepare(kind, end, amps)
+        zone_id = 'zone.home' if kind == 'pre_trip' else 'zone.work_parking'
+        location, cable = self.state(CAR), self.state(CABLE)
+        zone = self.b.ha.states.get(zone_id)
+        at_location = None
+        if location and zone:
+            from .rules import distance
+            separation = distance(location.attributes, zone.attributes)
+            radius = numeric(zone.attributes.get('radius'))
+            if separation is not None and radius is not None:
+                at_location = separation <= radius
+        plugged = cable.state == 'on' if cable and cable.state in ('on', 'off') else None
+        stamp = min((s.last_reported or s.last_updated).timestamp() for s in (location, cable) if s) if location or cable else None
+        zone_name = zone.attributes.get('timezone', 'America/New_York') if zone else None
+        result = {'visible': True, 'available': True, 'kind': kind, 'trip_time': iso(end), **projection,
+                  'at_location': at_location, 'plugged_in': plugged, 'available_amps': amps,
+                  'observed_at': iso(stamp), 'car_timezone': zone_name, 'charging': None}
+        # Completion belongs to actual charging telemetry, never operation acknowledgments.
+        binding = getattr(self.b.ha, 'bindings', {}).get(CAR)
+        if binding:
+            car = self.b.ha.vehicles[binding[0]]
+            raw = car['raw'].get('charge_state', {})
+            source_ms = numeric(raw.get('timestamp'))
+            source = source_ms / 1000 if source_ms is not None else None
+            if recent(source):
+                minutes = numeric(raw.get('minutes_to_full_charge'))
+                if minutes is None:
+                    hours = numeric(raw.get('time_to_full_charge'))
+                    minutes = hours * 60 if hours is not None else None
+                charging = raw.get('charging_state')
+                result['charging'] = {'state': charging, 'battery_percent': numeric(raw.get('battery_level')),
+                                      'limit_percent': numeric(raw.get('charge_limit_soc')),
+                                      'completion_at': iso(source + minutes * 60) if charging == 'Charging' and minutes is not None and minutes > 0 else None}
+                result['car_timezone'] = car.get('timezone', zone_name)
+        return result
+
+    def descriptions(self, original):
+        rules = copy.deepcopy(original)
+        home, work = self.record['settings']['pre_trip'], self.record['settings']['trip_end']
+        rules[0]['description'] = (f"Prepare charging {home['hours_before']:g} hours before a trip starts. Charge to {home['base_percent']}% unless current or forecast temperature is at or below {home['cold_temperature_f']:g}°F, then {home['cold_percent']}%. Never lower a higher limit or explicitly start charging.")
+        rules[1]['description'] = (f"Prepare charging {work['hours_before']:g} hours before trip end, or {work['low_amps_hours_before']:g} hours at {work['low_amps_threshold']:g} A or below. Charge to {work['base_percent']}%, {work['cool_percent']}% at {work['cool_temperature_f']:g}°F or below, or {work['cold_percent']}% at {work['cold_temperature_f']:g}°F or below. Current and forecast temperatures through trip end apply. Never explicitly start charging.")
+        return rules

@@ -1,0 +1,290 @@
+"""Direct providers and charging status: synthetic vehicles, never live commands."""
+import asyncio
+import copy
+from datetime import datetime, timezone
+import time
+from unittest.mock import AsyncMock
+import uuid
+
+import pytest
+
+from server.beankit.car_automations import CarAutomations, DEFAULTS, iso, validate
+from server.beankit.ha import HomeAssistantError, State
+from server.beankit.providers import Providers
+from server.beankit.domain import vehicle_operations as operations
+from server.beankit.domain.panels import validate_panel
+from server.beankit.rules import CAR, CABLE, AMPS, LIMIT, Rules
+from .test_server import service
+
+ENTITIES = {CAR: 'location', CABLE: 'cable', AMPS: 'charge_current', LIMIT: 'charge_limit',
+            'climate.car': 'climate', 'lock.car': 'lock', 'button.wake': 'wake',
+            'binary_sensor.online': 'awake', 'button.horn': 'horn', 'cover.trunk': 'trunk'}
+
+
+async def direct(backend, tmp_path):
+    token = tmp_path / 'synthetic-tessie'
+    token.write_text('synthetic-tessie-credential')
+    configuration = {'tessie': {'token_file': str(token), 'vehicles': {
+        'blue': {'vin': 'SYNTHETIC00000001', 'timezone': 'America/New_York', 'entities': ENTITIES}}},
+        'zones': {'zone.home': {'latitude': 34, 'longitude': -83, 'radius': 100, 'timezone': 'America/New_York'},
+                  'zone.work_parking': {'latitude': 35, 'longitude': -80, 'radius': 100, 'timezone': 'America/New_York'}}}
+    provider = Providers(backend.ha, configuration, backend.db)
+    backend.ha = provider
+    await provider.prepare()
+    provider.ha.ready = False
+    provider.json = AsyncMock(return_value={'result': True})
+    car = provider.vehicles['blue']
+    stamp = int(time.time() * 1000)
+    car.update(status='awake', status_at=time.time(), raw={
+        'charge_state': {'timestamp': stamp, 'battery_level': 60, 'conn_charge_cable': 'SAE',
+                         'charge_limit_soc': 95, 'charge_limit_soc_min': 50, 'charge_limit_soc_max': 100,
+                         'charge_current_request': 16, 'charger_pilot_current': 20, 'charge_current_request_max': 48,
+                         'charging_state': 'Charging', 'minutes_to_full_charge': 90},
+        'drive_state': {'timestamp': stamp, 'gps_as_of': time.time(), 'latitude': 34, 'longitude': -83},
+        'climate_state': {'timestamp': stamp, 'is_climate_on': False, 'min_avail_temp': 15, 'max_avail_temp': 28},
+        'vehicle_state': {'timestamp': stamp, 'locked': False, 'rt': 0}})
+    backend.config['rules'] = {'watch_id': 'a'*32, 'enabled': True}
+    return provider, car
+
+
+@pytest.mark.asyncio
+async def test_owner_settings_are_atomic_revision_checked_and_restart_safe(service):
+    b, client, owner = service
+    assert (await client.post('/v1/owner/car_automations', json={})).status_code == 401
+    initial = (await client.post('/v1/owner/car_automations', json={}, headers=owner)).json()
+    changed = copy.deepcopy(initial['settings']); changed['pre_trip']['hours_before'] = 12.5
+    value = {'revision': initial['revision'], 'settings': changed}
+    accepted = await client.post('/v1/owner/car_automations_update', json=value, headers=owner)
+    assert accepted.status_code == 200
+    assert (await client.post('/v1/owner/car_automations_update', json=value, headers=owner)).json() == accepted.json()
+    stale = copy.deepcopy(value); stale['settings']['pre_trip']['hours_before'] = 9
+    assert (await client.post('/v1/owner/car_automations_update', json=stale, headers=owner)).status_code == 409
+    invalid = copy.deepcopy(value); invalid['revision'] = accepted.json()['revision']
+    invalid['settings']['trip_end']['cold_temperature_f'] = 60
+    assert (await client.post('/v1/owner/car_automations_update', json=invalid, headers=owner)).status_code == 400
+    restored = CarAutomations(b); await restored.start()
+    assert restored.record == b.car_automations.record
+    b.ha.services.async_call.assert_not_awaited()
+
+
+@pytest.mark.parametrize('key,value', [('hours_before', 0), ('hours_before', float('nan')),
+                                    ('base_percent', 110), ('base_percent', True), ('cold_percent', 90)])
+def test_invalid_settings(key, value):
+    settings = copy.deepcopy(DEFAULTS); settings['pre_trip'][key] = value
+    with pytest.raises(ValueError):
+        validate(settings)
+
+
+@pytest.mark.asyncio
+async def test_status_boundary_completion_time_and_no_wake(service, tmp_path, monkeypatch):
+    b, client, owner = service
+    p, car = await direct(b, tmp_path)
+    now = float(int(time.time()))
+    monkeypatch.setattr('server.beankit.car_automations.time.time', lambda: now)
+    trip = {'on_trip': False, 'on_duty': False, 'next_trip_start': iso(now+86400)}
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': trip}
+    first = (await client.post('/v1/owner/car_automations_status', json={}, headers=owner)).json()
+    assert first['kind'] == 'pre_trip' and first['at_location'] is True and first['plugged_in'] is True
+    assert first['available_amps'] == 20
+    assert first['car_timezone'] == 'America/New_York'
+    completion = datetime.fromisoformat(first['charging']['completion_at']).timestamp()
+    assert completion == pytest.approx(car['raw']['charge_state']['timestamp']/1000 + 5400)
+    trip['next_trip_start'] = iso(now+86401)
+    assert b.car_automations.status()['visible'] is False
+    trip['on_trip'] = True; trip['next_trip_end'] = iso(now+7200)
+    assert b.car_automations.status()['kind'] == 'trip_end'
+    trip['on_trip'] = False; trip['last_completed_trip'] = {'end': iso(now-3600)}
+    assert b.car_automations.status()['kind'] == 'trip_end'
+    trip['last_completed_trip'] = {'end': iso(now-3601)}
+    assert b.car_automations.status()['visible'] is False
+    p.json.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_stale_and_missing_data_never_turns_green_or_fabricates_eta(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': True, 'next_trip_end': iso(time.time()+3600)}}
+    car['raw']['drive_state']['timestamp'] -= 300000
+    car['raw']['charge_state']['timestamp'] -= 300000
+    status = b.car_automations.status()
+    assert status['at_location'] is None and status['plugged_in'] is None and status['charging'] is None
+    assert p.state(CAR) is None
+    p.json.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_forecast_window_and_exact_amp_threshold_share_rule_calculation(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    end = time.time()+36000
+    p.weather_data = {'KCLT': {'properties': {'timestamp': iso(time.time()), 'temperature': {'value': 20, 'unitCode': 'wmoUnit:degC'}}},
+        'KCLT:forecast': {'properties': {'updateTime': iso(time.time()), 'periods': [
+            {'startTime': iso(end-3600), 'temperature': 35, 'temperatureUnit': 'F'},
+            {'startTime': iso(end+3600), 'temperature': -20, 'temperatureUnit': 'F'}]}}}
+    projection = b.car_automations.prepare('trip_end', end, 20)
+    assert projection['target_percent'] == 100
+    assert datetime.fromisoformat(projection['planned_at']).timestamp() == pytest.approx(end-11*3600)
+    assert projection['temperature'] == {'temperature_f': 35, 'source': 'forecast'}
+    assert datetime.fromisoformat(b.car_automations.prepare('trip_end', end, 20.1)['planned_at']).timestamp() == pytest.approx(end-5*3600)
+    assert b.car_automations.prepare('pre_trip', end)['target_percent'] == 95
+
+
+@pytest.mark.asyncio
+async def test_shared_wake_is_durable_across_lost_response_and_restart(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    car['status'] = 'asleep'
+    async def lost(*args, **kwargs):
+        saved = await b.db.store('provider_wakes').async_load()
+        assert next(iter(saved.values()))['dispatched'] is True
+        raise HomeAssistantError('Synthetic lost wake response')
+    p.json = AsyncMock(side_effect=lost)
+    with pytest.raises(HomeAssistantError):
+        await p.request_wake('button.wake', time.time()+90)
+    await p.request_wake('climate.car', time.time()+90)
+    await p.prepare()
+    await p.request_wake('button.wake', time.time()+90)
+    assert p.json.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_cached_reads_never_wake_or_promote_old_timestamps(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    old = copy.deepcopy(car['raw']); old['vin'] = car['vin']; old['climate_state']['timestamp'] -= 300000
+    car['raw'] = {}
+    p.json = AsyncMock(side_effect=[{'status': 'asleep'}, old])
+    await p.refresh_car('blue')
+    assert p.state('climate.car') is None
+    assert all(c.args[0] == 'GET' for c in p.json.await_args_list)
+    assert p.json.await_args_list[1].kwargs['params'] == {'use_cache': 'true'}
+    await p.refresh_car('blue')
+    assert p.json.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_direct_commands_use_single_attempt_and_keep_house_actions_on_ha(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    await p.call_service('climate', 'turn_on', {'entity_id': 'climate.car'})
+    assert p.json.await_args.kwargs['params'] == {'max_attempts': 1, 'wait_for_completion': 'true'}
+    assert p.json.await_args.args[1].endswith('/command/start_climate')
+    await p.call_service('cover', 'close_cover', {'entity_id': 'cover.trunk'})
+    assert p.json.await_count == 1  # already closed: never toggle it open
+    p.ha.call_service = AsyncMock()
+    await p.call_service('script', 'turn_on', {'entity_id': 'script.house'})
+    p.ha.call_service.assert_awaited_once_with('script', 'turn_on', {'entity_id': 'script.house'})
+
+
+@pytest.mark.asyncio
+async def test_binding_change_cancels_accepted_work_without_new_dispatch(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    panel = validate_panel({'type': 'driving', 'id': 'drive', 'garage_entity': 'cover.house',
+        'trunk_entity': 'cover.trunk', 'climate_entity': 'climate.car', 'wake_entity': 'button.wake',
+        'awake_entity': 'binary_sensor.online', 'horn_entity': 'button.horn'})
+    watch = b.runtime['manager'].watches['a'*32]; watch['panels'] = [panel]
+    value = {'action': 'operation_submit', 'operation_id': str(uuid.uuid4()), 'issued_at_ms': operations.now_ms(),
+             'panel_id': 'drive', 'panel_config': panel, 'command': 'honk'}
+    operations.handle(p, b.runtime, 'a'*32, watch, value)
+    op = b.runtime['vehicle_operations'][('a'*32, value['operation_id'])]
+    assert await operations.valid(p, b.runtime, op)
+    car['vin'] = 'SYNTHETIC00000002'
+    assert not await operations.valid(p, b.runtime, op)
+    op['gate'].set(); await op['task']
+    p.json.assert_not_awaited()
+
+
+def driving_watch(backend):
+    panel = validate_panel({'type': 'driving', 'id': 'drive', 'garage_entity': 'cover.house',
+        'trunk_entity': 'cover.trunk', 'climate_entity': 'climate.car', 'wake_entity': 'button.wake',
+        'awake_entity': 'binary_sensor.online', 'horn_entity': 'button.horn'})
+    watch = backend.runtime['manager'].watches['a'*32]; watch['panels'] = [panel]
+    return watch, {'action': 'operation_submit', 'operation_id': str(uuid.uuid4()),
+        'issued_at_ms': operations.now_ms(), 'panel_id': 'drive', 'panel_config': panel, 'command': 'climate_on'}
+
+
+@pytest.mark.asyncio
+async def test_ha_outage_command_is_durable_confirmed_and_duplicate_safe(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    watch, body = driving_watch(b)
+    async def transport(method, url, **kwargs):
+        if method == 'GET':
+            return {'status': 'awake'} if url.endswith('/status') else {**copy.deepcopy(car['raw']), 'vin': car['vin']}
+        saved = (await b.db.store('operations').async_load())['operations'][0]
+        assert saved['status'] == 'delivering' and saved['provider_bindings']
+        car['raw']['climate_state'].update(is_climate_on=True, timestamp=int(time.time()*1000))
+        return {'result': True}
+    p.json = AsyncMock(side_effect=transport)
+    result = await b.operation('a'*32, watch, body, operations.now_ms())
+    assert result['operation_status'] in operations.ACTIVE
+    op = b.runtime['vehicle_operations'][('a'*32, body['operation_id'])]
+    await asyncio.wait_for(op['task'], 3)
+    assert op['status'] == 'complete'
+    await b.operation('a'*32, watch, body, operations.now_ms())
+    posts = [c for c in p.json.await_args_list if c.args[0] == 'POST']
+    assert len(posts) == 1 and posts[0].args[1].endswith('/command/start_climate')
+    assert not p.ha.ready
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_horn_boundary_survives_recovery_without_replay(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    watch, body = driving_watch(b); body['command'] = 'honk'
+    async def transport(method, url, **kwargs):
+        if method == 'GET':
+            return {'status': 'awake'} if url.endswith('/status') else {**copy.deepcopy(car['raw']), 'vin': car['vin']}
+        saved = (await b.db.store('operations').async_load())['operations'][0]
+        assert saved['sent'] is True
+        raise HomeAssistantError('Synthetic ambiguous command response')
+    p.json = AsyncMock(side_effect=transport)
+    await b.operation('a'*32, watch, body, operations.now_ms())
+    op = b.runtime['vehicle_operations'][('a'*32, body['operation_id'])]
+    await asyncio.sleep(.05)
+    assert op['sent'] is True
+    saved = operations.records(b.runtime)[0]
+    saved['issued'] = operations.now_ms() - 196000
+    saved['not_before'] = saved['issued']
+    op['task'].cancel(); await op['task']
+    await operations.restore(p, b.runtime, [saved])
+    restored = b.runtime['vehicle_operations'][('a'*32, body['operation_id'])]
+    await asyncio.wait_for(restored['task'], 1)
+    assert restored['status'] == 'unconfirmed'
+    assert len([c for c in p.json.await_args_list if c.args[0] == 'POST']) == 1
+
+
+@pytest.mark.asyncio
+async def test_due_sleeping_rule_can_wake_once_but_status_never_does(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    car['status'] = 'asleep'
+    car['raw']['drive_state']['timestamp'] -= 300000
+    car['raw']['charge_state']['timestamp'] -= 300000
+    car['raw']['charge_state']['charge_limit_soc'] = 80
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': False, 'on_duty': False,
+                                                                  'next_trip_start': iso(time.time()+3600)}}
+    # Fixed source timestamp prevents repeated tick identities changing.
+    snapshot = b.flight_snapshot(None); b.flight_snapshot = lambda _: snapshot
+    r = Rules(b); r.state = {'jobs': {}, 'seen': {}}
+    await r.tick()
+    assert len(r.state['jobs']) == 1
+    await r.tick()
+    assert len(r.state['jobs']) == 1
+    b.car_automations.status()
+    p.json.assert_not_awaited()
+    assert p.sleeping_parked(CAR, 'zone.home') is not None
+    assert p.sleeping_parked(CAR, 'zone.work_parking') is None
+
+
+@pytest.mark.asyncio
+async def test_provider_cannot_mix_two_cars_or_fall_back_to_ha_roles(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    watch, body = driving_watch(b)
+    p.validate_panels(watch['panels'])
+    changed = copy.deepcopy(body['panel_config']); changed['climate_entity'] = 'climate.unbound'
+    with pytest.raises(ValueError):
+        p.validate_panels([changed])

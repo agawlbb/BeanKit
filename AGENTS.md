@@ -1,5 +1,18 @@
 # Unified BeanKit repository
 
+## Direct Tesla providers and Car Automations — December 4, 2026
+
+Prepared source adds direct Tessie access, NWS weather, private BeanKit zones and
+editable phone Car Automations with trip/charging status. See server/README.md.
+Deployment and app release require separate explicit requests. House controls
+stay on HA. Only a submitted command, a vehicle-control tile visibly open for
+1.5 seconds, or an already-due approved rule may authorize one bounded shared wake.
+This supersedes immediate primary-entry wake and the blanket ban on due-rule wakes.
+Status/settings screens, background snapshots and restarts never authorize wakes.
+Charging rules adjust limits/current; never explicitly start charging. Preserve
+source freshness, binding/credential scoping and durable dispatch boundaries.
+
+
 ## Phone navigation and message retention — December 4, 2026
 
 The phone uses a shared hamburger menu, with Settings at the bottom, including

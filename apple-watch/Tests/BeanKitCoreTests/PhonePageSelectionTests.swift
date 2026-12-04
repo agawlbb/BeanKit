@@ -9,6 +9,9 @@ final class PhonePageSelectionTests: XCTestCase {
         let old = Data("{\"page\":\"music\",\"presented\":[]}".utf8)
         XCTAssertEqual(try JSONDecoder().decode(PhonePageSelection.self, from: old).page, .music)
         XCTAssertEqual(PhonePage.allCases.last, .settings)
+        XCTAssertEqual(PhonePage.allCases.dropLast().last, .carAutomations)
+        selection.page = .carAutomations
+        XCTAssertEqual(try JSONDecoder().decode(PhonePageSelection.self, from: JSONEncoder().encode(selection)).page, .carAutomations)
     }
     func testOpeningPriorityAndManualNavigation() {
         var selection = PhonePageSelection()

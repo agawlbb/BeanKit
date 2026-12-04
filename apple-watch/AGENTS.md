@@ -1,5 +1,17 @@
 ## Product scope
 
+## Car Automations and delayed entry — prepared December 4, 2026
+
+Car Automations is an owner phone menu destination above Settings, with read-only
+trip/charging status and tappable charging rule values. Preserve draft/revision
+protection. Its status reads never wake. Scheduled preparation uses device time;
+completion estimates use the car time zone and source observation timestamp.
+Vehicle-control entry waits 1.5 seconds on launch, swipe and Settings return;
+leaving/wrist-down cancels the unsubmitted entry work. This replaces immediate
+primary-entry wake below. User command taps bypass the delay. Server-approved due
+rules may join the same bounded wake; configuration, snapshots and restarts cannot.
+See server/README.md. New server/feed deployment and app release are pending.
+
 ## Phone navigation and messages — December 4, 2026
 
 Use the shared hamburger menu on all app-owned phone screens and sheets, with

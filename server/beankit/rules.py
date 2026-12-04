@@ -95,6 +95,11 @@ class Rules:
 
     def state_of(self, entity):
         s = self.b.ha.states.get(entity)
+        if s and hasattr(self.b.ha, 'capture') and not entity.startswith('zone.'):
+            from .providers import recent
+            stamp = s.last_reported or s.last_updated
+            if stamp is None or not recent(stamp.timestamp()):
+                return None
         return s if s and s.state not in ('unknown', 'unavailable', '') else None
 
     def value(self, entity):
@@ -128,10 +133,6 @@ class Rules:
         identity = hashlib.sha256(key.encode()).hexdigest()
         existing = self.state['jobs'].get(identity)
         if existing and key.startswith('home:') and actions[0]['value'] > existing['actions'][0]['value']:
-            if existing['status'] == 'pending':
-                existing['actions'][0]['value'] = actions[0]['value']
-                await self.save()
-                return
             key += ':' + str(actions[0]['value'])
             identity = hashlib.sha256(key.encode()).hexdigest()
         if identity in self.state['jobs'] or len(self.state['jobs']) >= 256:
@@ -144,6 +145,10 @@ class Rules:
         field = 'next_trip_start' if key.startswith('home:') else 'on_trip' if key.startswith('return:') else 'next_trip_end'
         self.state['jobs'][identity].update(trip_field=field, trip_value=trip.get(field))
         self.state['jobs'][identity]['at_least'] = key.startswith(('home:', 'amps:'))
+        job = self.state['jobs'][identity]
+        job['settings_revision'] = self.b.car_automations.record['revision']
+        if hasattr(self.b.ha, 'binding'):
+            job['provider_bindings'] = {e: self.b.ha.binding(e) for e in {CAR, CABLE, guard, *(a['entity'] for a in actions)}}
         await self.save()  # durable before dispatch; retries only absolute desired states
         if self.task is not None:
             self.jobs[identity] = asyncio.create_task(self.execute(identity))
@@ -154,6 +159,8 @@ class Rules:
             snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
             watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
             if not watch or hashlib.sha256(watch['secret'].encode()).hexdigest() != job['watch_hash']:
+                return False
+            if hasattr(self.b.ha, 'binding') and any(self.b.ha.binding(e) != binding for e, binding in job.get('provider_bindings', {}).items()):
                 return False
             if not self.b.ha.ready or not snapshot.get('available'):
                 return None  # recover a temporary observation outage within the original deadline
@@ -167,7 +174,21 @@ class Rules:
                 job['status'] = 'cancelled'; return
             if time.time() > job['deadline'] + 300:
                 job['status'] = 'expired'; return
+            if hasattr(self.b.ha, 'request_wake') and not job.get('wake_requested') and time.time() < job['deadline']:
+                # Only an already-due durable rule can request readiness, never passive ticks.
+                if job.get('provider_bindings') is None:
+                    job['status'] = 'cancelled'; return  # do not reroute legacy jobs
+                job['wake_requested'] = True
+                await self.save()
+                first = next((a['entity'] for a in job['actions'] if a['entity'] in self.b.ha.bindings), None)
+                if first and valid() is not False:
+                    try:
+                        await self.b.ha.request_wake(first, min(job['deadline'], time.time() + 90), lambda: valid() is not False)
+                    except Exception:
+                        pass
             while time.time() < job['deadline'] + 15:
+                if hasattr(self.b.ha, 'refresh_active'):
+                    await self.b.ha.refresh_active(int((job['deadline'] + 15) * 1000))
                 permitted = valid()
                 if permitted is False:
                     job['status'] = 'cancelled'; return
@@ -233,6 +254,8 @@ class Rules:
             return
         trip = data.get('trip_status', {})
         on = trip.get('on_trip')
+        if type(on) is not bool:
+            return
         previous = self.state.get('on_trip')
         if type(on) is bool:
             self.state['on_trip'] = on
@@ -242,40 +265,45 @@ class Rules:
                      {**self.action('switch.baby_blue_sentry_mode', 'on', 'switch', 'turn_on', 'unused'), 'best_effort': True}],
                     'zone.work_parking', 'Baby Blue climate', 'Baby Blue’s climate is on and the car is getting ready for your drive home.')
         start, end = instant(trip.get('next_trip_start')), instant(trip.get('next_trip_end'))
-        if start and 0 < start-now <= 39600 and self.parked('zone.home'):
-            current = number(self.value(LIMIT))
-            temp = self.temperature('weather.kgvl')
-            target = 100 if temp is not None and temp <= 50 else 95
+        cached_home = self.b.ha.sleeping_parked(CAR, 'zone.home') if hasattr(self.b.ha, 'sleeping_parked') else None
+        cached_work = self.b.ha.sleeping_parked(CAR, 'zone.work_parking') if hasattr(self.b.ha, 'sleeping_parked') else None
+        home = self.b.car_automations.record['settings']['pre_trip']
+        if on is False and start and 0 < start-now <= home['hours_before'] * 3600 and (self.parked('zone.home') or cached_home):
+            current = number(self.value(LIMIT)) if not cached_home else number(cached_home.get('charge_limit_soc'))
+            projection = self.b.car_automations.prepare('pre_trip', start)
+            target = projection['target_percent']
             if current is not None and current < target:
                 await self.schedule(f'home:{start}:{target}', [self.action(LIMIT, target)], 'zone.home', 'Baby Blue home charging')
             # Optional forecast cannot delay the weather-independent 95% job.
-            if current is not None and current < 100 and (not self.forecast or now-self.forecast[0] >= 1800 or self.forecast[1] != start):
+            if not hasattr(self.b.ha, 'temperature_window') and current is not None and current < home['cold_percent'] and (not self.forecast or now-self.forecast[0] >= 1800 or self.forecast[1] != start):
                 self.forecast = (now, start)
                 weather = self.state_of('weather.kgvl')
                 if weather and weather.attributes.get('temperature_unit') == '°F':
                     try:
                         result = await self.b.ha.call_service('weather', 'get_forecasts', {'entity_id': 'weather.kgvl', 'type': 'hourly'}, return_response=True)
                         forecasts = (result or {}).get('response', {}).get('weather.kgvl', {}).get('forecast', [])
-                        entries = [(abs(instant(f.get('datetime'))-(start-18000)), number(f.get('temperature'))) for f in forecasts if instant(f.get('datetime')) is not None and number(f.get('temperature')) is not None]
-                        nearest = min(entries) if entries else None
-                        if nearest and nearest[0] <= 3600 and -100 < nearest[1] <= 50:
-                            await self.schedule(f'home:{start}:100', [self.action(LIMIT, 100)], 'zone.home', 'Baby Blue home charging')
+                        entries = [number(f.get('temperature')) for f in forecasts if instant(f.get('datetime')) is not None and start-home['hours_before']*3600 <= instant(f['datetime']) <= start and number(f.get('temperature')) is not None]
+                        if entries and -100 < min(entries) <= home['cold_temperature_f']:
+                            await self.schedule(f"home:{start}:{home['cold_percent']}", [self.action(LIMIT, home['cold_percent'])], 'zone.home', 'Baby Blue home charging')
                     except Exception:
                         pass
         amps = self.state_of(AMPS)
         maximum = number(amps.attributes.get('max')) if amps else None
         current = number(amps.state) if amps else None
-        if end and 0 < end-now <= 86400 and self.parked('zone.work_parking') and maximum and maximum > 0:
+        if cached_work:
+            capacity = [number(cached_work.get(k)) for k in ('charger_pilot_current', 'charge_current_request_max')]
+            maximum = min(capacity) if all(v is not None for v in capacity) else None
+            current = number(cached_work.get('charge_current_request'))
+        if on is True and end and 0 < end-now <= 86400 and (self.parked('zone.work_parking') or cached_work) and maximum and maximum > 0:
             if current is not None and maximum > current:
                 await self.schedule(f'amps:{end}:{maximum}', [self.action(AMPS, maximum)], 'zone.work_parking', 'Baby Blue charging current')
-            window = 39600 if maximum < 20 else 18000
-            key = f'work:{end}:{window}'
-            # Once per window, including recovery within the scheduled minute.
-            if 0 <= now-(end-window) < 60:
-                temp = self.temperature('weather.nws_35_214_80_943_kclt')
-                if temp is not None:
-                    target = 100 if temp <= 40 else 95 if temp <= 50 else 90
-                    await self.schedule(key, [{**self.action(AMPS, maximum), 'best_effort': True}, self.action(LIMIT, target)],
+            projection = self.b.car_automations.prepare('trip_end', end, maximum)
+            planned = instant(projection['planned_at'])
+            # Durable identities allow recovery after the scheduled minute without replay.
+            if planned is not None and planned <= now:
+                if projection['temperature'] is not None:
+                    target = projection['target_percent']
+                    await self.schedule(f'work:{end}:{target}', [{**self.action(AMPS, maximum), 'best_effort': True}, self.action(LIMIT, target)],
                                         'zone.work_parking', 'Baby Blue charging limit needs attention')
 
     async def run(self):

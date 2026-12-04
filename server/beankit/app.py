@@ -28,6 +28,8 @@ from .domain import companion, vehicle_operations as operations
 from .domain.push import PushCoordinator, registration
 from .domain.notifications import notification_text
 from .rules import Rules, RULES
+from .providers import Providers
+from .car_automations import CarAutomations
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,6 +105,14 @@ def flight_data(value):
         for key in ('next_trip_start', 'next_trip_end'):
             if trip.get(key) is not None and instant(trip[key]) is None:
                 raise ValueError('Invalid trip timestamp')
+        if trip.get('on_duty') is not None and type(trip['on_duty']) is not bool:
+            raise ValueError('Invalid duty status')
+        if trip.get('current_trip_end') is not None and instant(trip['current_trip_end']) is None:
+            raise ValueError('Invalid trip end')
+        completed = trip.get('last_completed_trip')
+        if completed is not None and (not isinstance(completed, dict) or instant(completed.get('end')) is None or
+                                      not isinstance(completed.get('id'), str) or len(completed['id']) > 128):
+            raise ValueError('Invalid completed trip')
     return value
 
 
@@ -113,13 +123,19 @@ class Backend:
         self.public_url = address(config["public_url"], external=True)
         self.db = Database(Path(config["private_dir"]) / "beankit.sqlite3")
         self.ha = ha or HA(config["ha_url"], Path(config["ha_token_file"]).read_text().strip(), config["private_dir"])
+        if any(config.get(key) for key in ('tessie', 'zones', 'weather')):
+            self.ha = Providers(self.ha, config, self.db)
         self.state, self.deliveries, self.attempts = {}, {}, {}
         self.admin_lock, self.delivery_lock = asyncio.Lock(), asyncio.Lock()
         self.runtime = None
         self.worker = None
         self.rules = None
+        self.car_automations = CarAutomations(self)
 
     async def start(self):
+        await self.car_automations.start()
+        if isinstance(self.ha, Providers):
+            await self.ha.prepare()
         # Reserved identity for trusted-network messages; never a Bearer credential.
         self.config.setdefault("services", {})["internal-messages"] = {
             "credential_hash": "internal-network-v1", "capabilities": [], "watch_ids": []}
@@ -127,6 +143,9 @@ class Backend:
         self.deliveries = await self.db.store("deliveries").async_load() or {}
         store = self.db.store("devices")
         saved = await store.async_load() or {}
+        if isinstance(self.ha, Providers):
+            for watch in saved.get('watches', {}).values():
+                self.ha.validate_panels(watch.get('panels', []))
         self.runtime = {"manager": Manager(saved.get("watches"), nonces=saved.get("nonces")),
                         "store": store, "lock": asyncio.Lock(), "operation_store": self.db.store("operations"),
                         "push_settings": self.config.get("apns", {})}
@@ -463,7 +482,9 @@ def create_app(config, ha=None):
 
     @app.get("/health")
     async def health(request: Request):
-        return {"status": "running", "ha_connected": request.app.state.backend.ha.ready}
+        provider = request.app.state.backend.ha
+        return {"status": "running", "ha_connected": provider.ha.ready if isinstance(provider, Providers) else provider.ready,
+                "tessie_connected": any(time.time() - c['status_at'] < 120 for c in provider.vehicles.values()) if isinstance(provider, Providers) else False}
 
     @app.post("/v1/owner/setup")
     async def setup(request: Request):
@@ -516,10 +537,17 @@ def create_app(config, ha=None):
         backend.authorize_owner(request)
         value = await body(request)
         runtime = backend.runtime
+        if action in ('car_automations', 'car_automations_update', 'car_automations_status'):
+            async with backend.admin_lock:
+                if action == 'car_automations_update':
+                    return await backend.car_automations.update(value)
+                if action == 'car_automations_status':
+                    return backend.car_automations.status()
+                return backend.car_automations.read()
         async with runtime["lock"]:
             manager = runtime["manager"]
             if action == 'rules':
-                return {'enabled': backend.rules is not None, 'rules': RULES}
+                return {'enabled': backend.rules is not None, 'rules': backend.car_automations.descriptions(RULES)}
             if action == "catalog":
                 if not backend.ha.ready:
                     raise HTTPException(503, "Home Assistant unavailable")
@@ -632,16 +660,23 @@ def create_app(config, ha=None):
                 if entity_ids:
                     devices(entity_ids)
                 panels = [validate_panel(panel) for panel in value.get("panels", [])]
+                if isinstance(backend.ha, Providers):
+                    backend.ha.validate_panels(panels)
                 if len(entity_ids) + len(panels) > 16 or len({p["id"] for p in panels}) != len(panels):
                     raise ValueError("Invalid panel count or duplicate ID")
                 approved = set(entity_ids)
                 approved.update(v for p in panels for k, v in p.items() if k.endswith("_entity") and v)
-                if not backend.ha.ready or any(entity not in backend.ha._states for entity in approved):
+                retained = {d['entity'] for d in watch.get('devices', [])}
+                retained.update(v for p in watch.get('panels', []) for k, v in p.items() if k.endswith('_entity') and v)
+                if not isinstance(backend.ha, Providers) or backend.ha.ha.ready:
+                    retained = set()
+                catalog = backend.ha._states
+                if not backend.ha.ready or any(entity not in catalog and entity not in retained for entity in approved):
                     raise ValueError("HA entity unavailable")
-                if any(p["type"] == "work_morning" and backend.ha._states[p["battery_entity"]].attributes.get("unit_of_measurement") != "%" for p in panels):
+                if any(p["type"] == "work_morning" and p['battery_entity'] in catalog and catalog[p["battery_entity"]].attributes.get("unit_of_measurement") != "%" for p in panels):
                     raise ValueError("Select a percentage battery sensor")
                 previous = copy.deepcopy(watch)
-                watch.update(devices=[{"entity": entity, "title": str(backend.ha._states[entity].attributes.get("friendly_name", entity))[:80]} for entity in entity_ids],
+                watch.update(devices=[{"entity": entity, "title": str(catalog[entity].attributes.get("friendly_name", entity) if entity in catalog else entity)[:80]} for entity in entity_ids],
                              panels=panels, entity="", revision=watch["revision"] + 1)
                 watch.pop("active_panel", None)
                 try:

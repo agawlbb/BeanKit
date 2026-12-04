@@ -170,6 +170,9 @@ async def restore(hass, runtime, saved):
         if now_ms() > op["issued"] + 600000:
             continue
         operations[(op["watch_id"], op["id"])] = op
+        if hasattr(hass, 'capture') and 'provider_bindings' not in op:
+            # Legacy accepted work must never move from HA to a new provider.
+            op['provider_bindings'] = {entity: 'ha:' + entity for entity in hass.capture(op['panel'])}
         if op["command"] != "wake":
             key = (op["watch_id"], op["panel"]["id"])
             previous = runtime.setdefault("vehicle_latest", {}).get(key)
@@ -228,6 +231,8 @@ def matches(hass, op):
 async def valid(hass, runtime, op):
     """Short lock scope; exact owner/key/config identity, independent of selection."""
     async with runtime["lock"]:
+        if hasattr(hass, 'capture') and op.get('provider_bindings') != hass.capture(op['panel']):
+            return False
         watch = runtime["manager"].watches.get(op["watch_id"])
         if (hass.data.get(DOMAIN) is not runtime or op["status"] == "cancelled" or watch is None
                 or watch.get("owner_id") != op["owner"] or watch.get("secret") != op["secret"]
@@ -331,7 +336,7 @@ async def finish(hass, runtime, op, status, reason=""):
 
 async def run(hass, runtime, op):
     action, p = op["command"], op["panel"]
-    independent = not p.get("wake_entity") or action.startswith("garage_") or action == "podcast"
+    independent = not p.get("wake_entity") or action.startswith("garage_") or action in ("podcast", "leave")
     one_shot = action in ("honk", "leave", "activate", "podcast") or action.startswith(("trunk_", "garage_"))
     op["one_shot"] = one_shot
     sent, next_attempt, attempts = op.get("sent", False), 0, 0
@@ -510,6 +515,8 @@ def handle(hass, runtime, watch_id, watch, body, *, received_ms=None):
           "status": "pending", "stage": "accepted", "steps": [],
           "not_before": min(issued + 1000, max(issued, body.get("not_before_ms", issued))),
           "timing": {"watch_issued_ms": issued, "received_ms": now if received_ms is None else received_ms}, "events": [] }
+    if hasattr(hass, 'capture'):
+        op['provider_bindings'] = hass.capture(p)
     event(op, "registered")
     operations[key] = op
     if body["command"] != "wake":

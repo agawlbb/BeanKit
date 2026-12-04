@@ -208,3 +208,16 @@ The linked iPhone app has swipeable Messages, Watch Tiles, Podcasts, and Exercis
 Opening the app prioritizes unpresented messages, then an actively playing podcast, then the saved page. New messages immediately select Messages; notification taps open message details. Settings and file import remain open when a message arrives. Presentation history is local to the pairing and resets on unlink or pairing changes. Playback and transfers continue across page changes. No new HA capability or integration version is required.
 
 Remaining device checks: swipe/tab consistency, retained search and scroll position, VoiceOver and large text, edit controls, podcast seeking versus page swipes, foreground/background notification routing (including while importing or in Settings), and uninterrupted playback/music transfers. These require an explicitly requested Apple app build; core tests and source typechecking do not prove device rendering or playback.
+# Car Automations — prepared source, not released
+
+The hamburger menu adds Car Automations above Settings: trip-aware charging status
+and editable inline numbers for pre-trip/trip-end preparation. Save commits both
+sections with revision checks; navigation protects unsaved drafts. This screen is
+read-only toward the car, including while charging, and never authorizes a wake.
+Home/Work Parking and plugged-in guards remain enforced without extra prose.
+Future times describe preparation, not an explicit charging-start command.
+Completion uses the car time zone; planned times use the phone time zone.
+Vehicle tile entry waits 1.5 seconds on launch/swipe/Settings return, while command
+taps hand off immediately. BeanKit's server owns direct Tessie access and NWS data;
+HA remains responsible for house controls. Requires the corresponding server and
+additive FlightSync feed deployment. Build/release and device checks are pending.
