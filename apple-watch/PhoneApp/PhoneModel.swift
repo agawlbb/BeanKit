@@ -140,7 +140,10 @@ import BeanKitCore
             while !Task.isCancelled {
                 try? await center.setBadgeCount(count)
                 guard !Task.isCancelled else { return }
-                let latest = (try? MessageNotifications.store?.transaction { $0.inbox.unreadCount }) ?? unreadCount
+                let currentWatch = connection?.watch_id
+                let latest = (try? MessageNotifications.store?.transaction {
+                    $0.watchID == currentWatch ? $0.inbox.unreadCount : 0
+                }) ?? unreadCount
                 if latest == count { return }
                 count = latest
             }
