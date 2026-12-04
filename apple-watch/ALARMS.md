@@ -80,11 +80,11 @@ Samba. Bounded task staging at
 absent. Git history origin: main ac975274cad3141e3db66da62a73f1b14ab0d624.
 Preserve this archive permanently; do not restore old active alarms automatically.
 
-## Dismissal source fix — pending app delivery
+## Dismissal fix — released0.16.1(56), paired checks pending
 
 Source 8d2f06c47e00877d90ead78a20277d14ab11f89a addresses the delivery gaps found
-while investigating the reports below. It is not in released build55. No new app
-build or physical alarm test was performed for this source-only fix.
+while investigating the reports below. Released0.16.1(56) contains these fixes;
+original build55 does not. No physical alarm test has been performed.
 
 Stop handling now requests a bounded OS execution allowance before the watch
 invalidation callback hops to the main actor. The same helper covers watch/phone
@@ -112,9 +112,11 @@ handoff, local-failure, stale-reply and restart regressions. Phone/watch/both
 complication SDK typechecks passed on standard xcode-27 in
 https://github.com/agawlbb/BeanKit/actions/runs/47230803159 .
 409 Python regressions and41-source Python compilation also passed. No app
-binary/archive was built. Temporary pytest scratch was removed.
+binary/archive was built during source validation. Release47232540086 subsequently
+passed signed archive/export, upload, processing and Internal access. Temporary
+pytest scratch and release processing artifact were removed.
 
-After an explicitly requested app build/release, retest both reports on the paired
+After updating both phone and watch to0.16.1(56), retest both reports on the paired
 devices: cold phone/system Stop and in-app Stop with Watch active; watch system
 Stop followed by immediate backgrounding without reopening; delayed activation,
 disconnection/reconnection, and no duplicate or resurrected alarms. Retain truthful

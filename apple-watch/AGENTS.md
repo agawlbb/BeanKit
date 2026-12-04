@@ -17,8 +17,8 @@ The owner explicitly accepted current parity and waived remaining retirement
 device checks on December 3, with both old alarms stopped. Those checks are not
 claimed passed. Retirement is complete: the verified Samba archive is retained,
 local source is removed, and owner-side Apple/GitHub removals are independently
-verified. Preserve the archive. Dismissal delivery fixes are source-verified;
-app delivery/paired checks remain pending in ALARMS.md. Build55 is unchanged.
+verified. Preserve the archive. Dismissal delivery fixes are released in0.16.1(56);
+paired-device checks remain pending in ALARMS.md. Build55 predates those fixes.
 
 ## Current backend — December 1, 2026
 

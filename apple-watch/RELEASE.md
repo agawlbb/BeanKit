@@ -1,26 +1,34 @@
-# Unreleased paired-alarm dismissal fixes — December 3, 2026
+# Paired-alarm dismissal fixes — 0.16.1 (56), December 4, 2026
 
-Source8d2f06c is committed/pushed and verified by175 BeanKit plus65 AlarmCore
-tests and phone/watch/two-complication SDK checks in
-https://github.com/agawlbb/BeanKit/actions/runs/47230803159 .
-409 Python regressions and41 Python source compilation checks passed. No new
-app build, signing, upload, deployment or physical alarm test was authorized or
-performed; released0.16.0(55) does not contain these changes.
+Finished and verified: published to the existing Internal TestFlight group.
+Update both phone and watch. Apple build f8bfe748-a5a1-4b36-985c-c4463a3b6338
+is VALID, not expired, IN_BETA_TESTING, autoNotifyEnabled=true and declares no
+non-exempt encryption. Existing group b10514ca-fe63-46a3-bb49-fa216e5252e3
+membership independently read back; tester audience unchanged.
 
-A bounded OS activity protects Stop through backgrounding; pre-activation handoffs
-are buffered and flushed before reconciliation, and live requests await local
-activation instead of failing immediately. Native watch invalidation failure no
-longer blocks the phone fallback cancellation attempt. Pending cancellation
-stays durable and cannot be cleared by a remote acknowledgment while local Stop
-still fails. Context-write failures cannot hold OS cancellation transfers behind
-settings, and expired/late live replies cannot win twice.
+Exact signed source b8468da15dd54c3ccbae708982cc3b2140fc602e, tag
+v0.16.1-build56. Includes dismissal fixes8d2f06c: bounded OS execution for Stop,
+activation buffering/waiting, cancellation priority and peer cancellation despite
+local scheduler failure. Durable pending outcomes, tombstones and native fallback
+remain intact. No backend deployment or physical alarm action was performed.
 
-The reported foreground-watch failure is not attributed solely to WatchKit's
-background invalidation restriction. Both original reports and required paired
-retests are in [ALARMS.md](ALARMS.md). A newly requested app build/release and
-device checks are the remaining delivery/verification steps. Test scratch
-/tmp/pytest-of-dev/pytest-2 is removed; no task artifact retained. The permanent
-AlarmBeans retirement archive remains unchanged and retained as requested.
+Release https://github.com/agawlbb/BeanKit/actions/runs/47232540086 passed on
+standard xcode-27:175 BeanKit and65 AlarmCore tests, signed archive/export,
+deep signature, production APNs and alarm App Group verification for phone/watch
+and both complications, upload, Apple processing, existing Internal access and
+temporary signing cleanup. Core/SDK checks on the exact release source also passed
+in https://github.com/agawlbb/BeanKit/actions/runs/47232540773 . Earlier source
+validation passed409 Python regressions and41-source compilation.
+
+Paired-device checks remain: native watch Stop followed by immediate backgrounding
+without reopening; phone native/in-app Stop with watch foreground; delayed
+activation and disconnect/reconnect; no stale or resurrected alarms. Automation
+does not establish OS background execution or actual device receipt. See ALARMS.md.
+
+Processing artifact15787821899 was removed after verification; release artifact
+list is empty. No local IPA/archive, staging or new test scratch was created.
+Permanent signing credentials and the requested retirement archive are preserved.
+No deployment or app build remains pending for these fixes.
 
 # BeanKit Alarms — 0.16.0 (55), December 3, 2026
 
