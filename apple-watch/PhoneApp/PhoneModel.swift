@@ -51,6 +51,14 @@ import BeanKitCore
             """
             connection = try? JSONDecoder().decode(Connection.self, from: Data(json.utf8)).validated()
             settings = CompanionSettings(order: ["fan.office", "panel.driving", "panel.exercise"])
+            if ProcessInfo.processInfo.arguments.contains("--preview-messages"), let c = connection {
+                let sample = AppMessage(id: "preview-message", title: "Sample message", message: "Synthetic message for navigation checks.", atMS: messageTime)
+                inbox = (try? MessageNotifications.store?.transaction { state in
+                    state = MessageStore.State(); state.watchID = c.watch_id
+                    state.inbox.receive(sample, now: messageTime)
+                    return state.inbox
+                }) ?? MessageInbox()
+            }
             return
         }
         #endif
@@ -58,6 +66,7 @@ import BeanKitCore
     }
     func foreground() {
         publish()
+        expireMessages(); updateBadge()
         Task { await PodcastPlayer.shared.refresh() }
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("--preview-companion") { return }
@@ -85,12 +94,12 @@ import BeanKitCore
                 }
                 if connection != nil, let raw = defaults.data(forKey: "phoneMessages"),
                    let saved = try? JSONDecoder().decode([AppMessage].self, from: raw) {
+                    let deleted = defaults.dictionary(forKey: "phoneMessageDismissals") as? [String: Int64] ?? [:]
+                    state.inbox = MessageInbox(messages: state.inbox.messages,
+                        dismissed: state.inbox.dismissed.merging(deleted) { first, _ in first }, readAt: state.inbox.readAt)
                     for message in saved {
                         _ = state.inbox.receive(message, now: messageTime)
                         state.inbox.markRead(message.id, at: messageTime, now: messageTime)
-                    }
-                    for (id, at) in defaults.dictionary(forKey: "phoneMessageDismissals") as? [String: Int64] ?? [:] {
-                        state.inbox.dismiss(id, now: at)
                     }
                 }
                 state.inbox.expire(now: messageTime)

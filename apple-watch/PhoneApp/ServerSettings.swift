@@ -186,13 +186,13 @@ private struct WatchConfigurationView: View {
             Button("Save") { save() }.disabled(!loaded || saving)
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
         }
+        .disabled(saving)
         .navigationTitle(watch.name)
         .phoneMenu()
         .phoneUnsavedChanges(loaded && (selected != savedSelected || configurationData(panels) != savedPanels)) {
             selected = savedSelected
             if let savedPanels, let value = try? JSONSerialization.jsonObject(with: savedPanels) as? [[String: Any]] { panels = value }
         }
-        .disabled(saving)
         .task { await load() }
         .refreshable { await load() }
         .sheet(item: $editing) { draft in

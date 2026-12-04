@@ -25,6 +25,9 @@ import UIKit
     }
 
     func foreground() async {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--preview-companion") { return }
+        #endif
         await checkAuthorization()
         await coordinator.synchronize()
     }

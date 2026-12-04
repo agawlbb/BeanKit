@@ -167,6 +167,18 @@ targets:
         ITSAppUsesNonExemptEncryption: false
     scheme:
       gatherCoverageData: false
+      testTargets: [BeanKitUITests]
+
+  BeanKitUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: BeanKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.fancontrol.watch.uitests
+        GENERATE_INFOPLIST_FILE: YES
 
   MessageService:
     type: app-extension
