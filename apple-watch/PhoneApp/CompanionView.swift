@@ -55,13 +55,14 @@ struct CompanionView: View {
         }
         .onChange(of: phase) { _, value in if value == .active { route(opening: true) } }
         .onChange(of: pairing) { _, _ in
-            navigation.menuID = nil
+            navigation.pairingChanged()
             importing = false
             route(opening: true)
         }
         .onChange(of: messageIDs) { _, _ in route(opening: false) }
         .onChange(of: navigation.page) { _, value in navigation.visited.insert(value); markPresented(); persist() }
         .onChange(of: navigation.menuID) { _, value in if value == nil { markPresented() } }
+        .onChange(of: navigation.sheets) { _, value in if value.isEmpty { markPresented() } }
         .onChange(of: importing) { _, _ in markPresented() }
         .onChange(of: model.selectedMessage?.id) { _, value in
             if value != nil {
@@ -148,7 +149,7 @@ struct CompanionView: View {
         persist()
     }
     private func markPresented() {
-        guard phase == .active, pairing != nil, navigation.menuID == nil, !importing, model.selectedMessage == nil else { return }
+        guard phase == .active, pairing != nil, navigation.menuID == nil, navigation.sheets.isEmpty, !importing, model.selectedMessage == nil else { return }
         navigation.selection.present(messageIDs)
         persist()
     }

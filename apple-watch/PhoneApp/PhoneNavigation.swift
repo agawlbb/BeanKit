@@ -9,6 +9,7 @@ import BeanKitCore
     @Published var visited: Set<PhonePage> = [.messages]
     @Published var resets = Dictionary(uniqueKeysWithValues: PhonePage.allCases.map { ($0, UUID()) })
     @Published var sectionChange = UUID()
+    @Published var sheets = Set<UUID>()
     @Published private(set) var edits: [UUID: () -> Void] = [:]
     var onSelect: (() -> Void)?
     var page: PhonePage {
@@ -20,8 +21,7 @@ import BeanKitCore
         if !edits.isEmpty { pending = destination }
         else { select(destination) }
     }
-    func discard() {
-        guard let destination = pending else { return }
+    func discard(_ destination: PhonePage) {
         let callbacks = Array(edits.values)
         for discard in callbacks { discard() }
         edits.removeAll(); resets[page] = UUID()
@@ -35,6 +35,11 @@ import BeanKitCore
     }
     func edit(_ id: UUID, dirty: Bool, discard: @escaping () -> Void) {
         if dirty { edits[id] = discard } else { edits.removeValue(forKey: id) }
+    }
+    func pairingChanged() {
+        menuID = nil; pending = nil; edits.removeAll(); sheets.removeAll()
+        resets = Dictionary(uniqueKeysWithValues: PhonePage.allCases.map { ($0, UUID()) })
+        sectionChange = UUID()
     }
 }
 
@@ -115,8 +120,8 @@ private struct PhoneMenu: ViewModifier {
             .confirmationDialog("Discard unsaved changes?", isPresented: Binding(
                 get: { open && navigation.pending != nil },
                 set: { if !$0 { navigation.pending = nil } }
-            ), titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { navigation.discard() }
+            ), titleVisibility: .visible, presenting: navigation.pending) { destination in
+                Button("Discard Changes", role: .destructive) { navigation.discard(destination) }
                 Button("Keep Editing", role: .cancel) { navigation.pending = nil; navigation.menuID = nil }
             }
             .onDisappear { if open { navigation.menuID = nil; navigation.pending = nil } }
@@ -155,8 +160,12 @@ private struct PhoneUnsavedChanges: ViewModifier {
 private struct PhoneSheet: ViewModifier {
     @ObservedObject private var navigation = PhoneNavigation.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var id = UUID()
     func body(content: Content) -> some View {
-        content.onChange(of: navigation.sectionChange) { _, _ in dismiss() }
+        content
+            .onAppear { navigation.sheets.insert(id) }
+            .onDisappear { navigation.sheets.remove(id) }
+            .onChange(of: navigation.sectionChange) { _, _ in dismiss() }
     }
 }
 
