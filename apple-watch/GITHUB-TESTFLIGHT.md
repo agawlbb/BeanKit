@@ -2,11 +2,12 @@
 
 All new builds and releases use `agawlbb/BeanKit`. The original Apple release records are preserved in `agawlbb/FanControl-Apple-history`. The same five existing signing credentials were securely copied into the unified repository with explicit user approval; app identifiers and the Apple team are unchanged. Apple source lives in `apple-watch/`; the workflow files live in the repository root under `.github/workflows/`. Run local Apple checks from `apple-watch/`.
 
-## Alarm complication provisioning — 0.16.0
+## App Group provisioning — alarms and message service
 
-The phone, watch and new `dev.fancontrol.watch.watchkitapp.alarms` extension require
+The phone, watch, `dev.fancontrol.watch.watchkitapp.alarms` complication and
+`dev.fancontrol.watch.messages` notification service require
 `group.dev.fancontrol.watch.alarms`. Enable App Groups and register/assign that
-group to all three identifiers in Apple Developer before signing. Existing
+group to all four identifiers in Apple Developer before signing. Existing
 Active Panel keeps its identifier and needs no alarm App Group. Preserve
 production APNs on the phone/watch and the existing signing certificate.
 Automatic provisioning may report authentication/profile errors when App Group
@@ -88,7 +89,7 @@ not upload a build or assign it to testers.
 After a signed build succeeds and the owner authorizes the release, run the same
 workflow with **Upload signed build to TestFlight** checked. Choose a build number
 greater than every number already uploaded for the current app version. The last
-documented upload was version 0.16.1, build 56; check App Store Connect before choosing
+documented upload was version 0.17.0, build 57; check App Store Connect before choosing
 the next number because other releases may have occurred.
 
 The release job checks uploaded build numbers directly with App Store Connect

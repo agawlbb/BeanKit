@@ -1,17 +1,27 @@
 # Navigation and unread messages — 0.17.0 (57), December 4, 2026
 
-Source implementation is complete and pushed. The server deployment is finished
-and verified. The authorized app release is blocked by provisioning for the new
-message notification extension; build57 has not been uploaded. Current TestFlight
-remains0.16.1(56). Do not treat the navigation/message changes as installed yet.
+Finished and verified: the server is deployed and BeanKit 0.17.0 (57) is available
+in the existing Internal TestFlight group. Update both phone and watch and open
+each once. Apple build 543bdf07-4e86-4873-aae2-68903b5a02fb is VALID, not expired,
+IN_BETA_TESTING, autoNotifyEnabled=true and usesNonExemptEncryption=false.
+Existing group b10514ca-fe63-46a3-bb49-fa216e5252e3 membership was independently
+read back; tester audience is unchanged.
 
-Apple registered `dev.fancontrol.watch.messages` (bundle ID FG4UGD36RP) and enabled
-its App Groups capability. Release attempt47245515837 failed before archive/upload:
-Xcode reported authentication failure and no development provisioning profile for
-that extension. Assign the existing `group.dev.fancontrol.watch.alarms` group to
-BeanKit Message Service in Apple Developer, then retry the already-authorized
-release. Reuse the permanent signing identity; no new group/certificate is needed.
-The failed attempt retained zero artifacts and ran temporary signing cleanup.
+Exact signed source 15b42e503b1fad3c7175ef534bee1304f0bbdc2e, tag v0.17.0-build57.
+Release https://github.com/agawlbb/BeanKit/actions/runs/47326336889 succeeded on
+standard xcode-27: 182 BeanKitCore tests, 65 AlarmCore tests, signed archive/export,
+deep signature, production APNs, versions and App Groups for phone/watch/message
+service and both complications, upload, Apple processing and Internal access.
+Temporary signing cleanup succeeded. Processing artifact 15837659428 was removed
+after verification; the run now has zero artifacts. No local IPA/archive or
+new staging was created. Permanent signing credentials are preserved.
+
+The owner completed the message extension App Group assignment before this retry.
+Apple created active App Store profile 7YTRRG3582 for dev.fancontrol.watch.messages;
+the existing signing identity and group were reused. Earlier attempt 47245515837
+failed before upload with authentication/missing-profile errors; it retained zero
+artifacts. Preserve group.dev.fancontrol.watch.alarms on the message extension
+as well as the phone, watch and alarm complication for future provisioning.
 
 Replaces phone tabs with a hamburger throughout nested screens and app-owned
 sheets, with Settings at the bottom and confirmation before discarding unsaved
@@ -49,7 +59,7 @@ simulator architecture; no larger/paid runner or increased timeout was used.
 Both completed as cancelled; the earlier empty result artifact was deleted and
 the final run retained zero artifacts. Simulator fixtures are isolated from real
 pairing/alarms/credentials. Do not describe these UI or paired-device checks as
-passed. The first release attempt never uploaded build57.
+passed. The first release attempt never uploaded build57; the retry above succeeded.
 
 Cleanup verified after the interruption: VM build/messages-20261204, its4GiB
 build/.messages-20261204.ext4 backing, task-only build/.messages-block device node,
@@ -58,8 +68,8 @@ detached. Source/image exports, disposable test dependencies/cache, reviewed raw
 logs, local test image and superseded VPS image removed. Builder stopped and
 original shared cache preserved. VPS temporary Compose absent; no VPS image archive
 was created. VM94GiB free. No task artifact remains; permanent signing credentials
-and AlarmBeans archive A-033 are untouched. See shared deferred-work entry D-113
-for the Apple provisioning/app-release blocker.
+and AlarmBeans archive A-033 are untouched. Shared entry D-113 now records
+completed delivery and the remaining paired-device checks.
 
 Remaining paired-device checks: actual phone/forwarded-watch/direct-watch Mark Read,
 badge permission/background APNs receipt, offline watch receipt recovery and
