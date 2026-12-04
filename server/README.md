@@ -45,7 +45,7 @@ Server/FlightSync deployment and phone/watch build/release remain pending explic
 requests. Automated checks do not establish installed-device rendering, APNs receipt
 or physical vehicle effects. Use only synthetic fixtures for validation.
 
-Local source verification: 431 Python regressions pass, including direct-provider
+Local source verification: 432 full-suite Python regressions pass, including direct-provider
 HA-outage delivery, duplicate acceptance, ambiguous horn recovery, wake persistence,
 status boundaries/ETA and settings revision/validation checks. Python compilation
 passes without generated caches. FlightSync publisher/shared progress: 66 pass.
@@ -53,8 +53,12 @@ Its optional MariaDB check stopped at the existing-table preservation guard; the
 occupied test table was left untouched. Exact source `5aff34f` passed Apple core,
 AlarmCore and phone/watch/both-complication SDK verification in
 [run 47441883353](https://github.com/agawlbb/BeanKit/actions/runs/47441883353)
-on standard `xcode-27`. No simulator/signed app build, deployment or physical
-command was performed. Task pytest8/9/10 scratch was removed; no artifact retained.
+on standard `xcode-27` (182 BeanKit tests and 65 AlarmCore tests). A backend-only
+cancellation follow-up also passes all 36 affected provider/rule regressions and
+compilation: an undispatched wake can recover after either durable-save boundary,
+while ambiguous dispatched wakes remain unreplayed. Apple source is unchanged.
+No simulator/signed app build, deployment or physical command was performed.
+Task test scratch was removed; no artifact retained.
 
 ## Message notification actions — December 4, 2026
 

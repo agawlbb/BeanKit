@@ -292,11 +292,25 @@ class Providers:
                 return
             self.wakes = {k: v for k, v in self.wakes.items() if v['expires'] > time.time()}
             self.wakes[key] = {'expires': min(deadline, time.time() + 90), 'dispatched': True}
-            await self.db.store('provider_wakes').async_save(self.wakes)
+            try:
+                await self.db.store('provider_wakes').async_save(self.wakes)
+            except asyncio.CancelledError:
+                # The external call has not begun. Do not poison another live donor.
+                self.wakes.pop(key, None)
+                await self.db.store('provider_wakes').async_save(self.wakes)
+                raise
             if time.time() >= deadline or valid is not None and not valid():
+                self.wakes.pop(key, None)
+                await self.db.store('provider_wakes').async_save(self.wakes)
                 return
         # Ambiguity is durable; timeout/restart never causes another wake in this window.
         await self.json('POST', 'https://api.tessie.com/' + car['vin'] + '/wake', tessie=True)
+
+    def wake_dispatched(self, entity):
+        identity, _ = self.bindings[entity]
+        key = hashlib.sha256((self.vehicles[identity]['vin'] + ':wake:' + self.token).encode()).hexdigest()
+        record = self.wakes.get(key)
+        return bool(record and record['dispatched'] and record['expires'] > time.time())
 
     async def call_service(self, domain, service, data, **kwargs):
         entity = data.get('entity_id', '')

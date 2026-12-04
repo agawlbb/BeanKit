@@ -90,6 +90,7 @@ class Rules:
     async def save(self):
         encoded = json.dumps(self.state, sort_keys=True)
         if encoded != self.saved:
+            self.saved = None  # a cancelled durable write may have committed
             await self.b.db.store('rules').async_save(self.state)
             self.saved = encoded
 
@@ -179,13 +180,18 @@ class Rules:
                 if job.get('provider_bindings') is None:
                     job['status'] = 'cancelled'; return  # do not reroute legacy jobs
                 job['wake_requested'] = True
-                await self.save()
                 first = next((a['entity'] for a in job['actions'] if a['entity'] in self.b.ha.bindings), None)
-                if first and valid() is not False:
-                    try:
+                try:
+                    await self.save()
+                    if first and valid() is not False:
                         await self.b.ha.request_wake(first, min(job['deadline'], time.time() + 90), lambda: valid() is not False)
-                    except Exception:
-                        pass
+                except asyncio.CancelledError:
+                    if first and not self.b.ha.wake_dispatched(first):
+                        job['wake_requested'] = False
+                        await self.save()
+                    raise
+                except Exception:
+                    pass
             while time.time() < job['deadline'] + 15:
                 if hasattr(self.b.ha, 'refresh_active'):
                     await self.b.ha.refresh_active(int((job['deadline'] + 15) * 1000))

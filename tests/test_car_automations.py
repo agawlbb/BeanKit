@@ -288,3 +288,63 @@ async def test_provider_cannot_mix_two_cars_or_fall_back_to_ha_roles(service, tm
     changed = copy.deepcopy(body['panel_config']); changed['climate_entity'] = 'climate.unbound'
     with pytest.raises(ValueError):
         p.validate_panels([changed])
+
+
+@pytest.mark.asyncio
+async def test_cancelled_before_external_wake_does_not_poison_next_donor(service, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    car['status'] = 'asleep'
+    original = b.db.store
+    real = original('provider_wakes')
+    calls = 0
+    async def cancelled_save(value):
+        nonlocal calls
+        await real.async_save(value)
+        calls += 1
+        if calls == 1:
+            raise asyncio.CancelledError
+    monkeypatch.setattr(b.db, 'store', lambda name: SimpleNamespace(async_save=cancelled_save) if name == 'provider_wakes' else original(name))
+    watch, body = driving_watch(b)
+    operations.handle(p, b.runtime, 'a'*32, watch, body)
+    op = b.runtime['vehicle_operations'][('a'*32, body['operation_id'])]
+    with pytest.raises(asyncio.CancelledError):
+        await operations.service(p, b.runtime, op, 'button', 'press', {'entity_id': 'button.wake'})
+    assert not p.wakes
+    assert await real.async_load() == {}
+    assert op['wake_started'] is False and 'wake_call_started' not in op
+    saved_op = (await original('operations').async_load())['operations'][0]
+    assert saved_op['wake_started'] is False
+    op['task'].cancel(); await asyncio.gather(op['task'], return_exceptions=True)
+    p.json.assert_not_awaited()
+    await p.request_wake('climate.car', time.time()+90)
+    p.json.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('cancel_store', ['provider_wakes', 'rules'])
+async def test_rule_cancelled_before_wake_remains_recoverable(service, tmp_path, monkeypatch, cancel_store):
+    from types import SimpleNamespace
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    car['status'] = 'asleep'
+    snapshot = {'available': True, 'trip_status': {'on_trip': False, 'next_trip_start': iso(time.time()+3600)}}
+    b.flight_snapshot = lambda _: snapshot
+    r = Rules(b); r.state = {'jobs': {}, 'seen': {}}
+    await r.schedule('home:synthetic:100', [r.action(LIMIT, 100)], 'zone.home', 'Synthetic rule')
+    original = b.db.store; real = original(cancel_store); called = False
+    async def cancelled_save(value):
+        nonlocal called
+        await real.async_save(value)
+        if not called:
+            called = True
+            raise asyncio.CancelledError
+    monkeypatch.setattr(b.db, 'store', lambda name: SimpleNamespace(async_save=cancelled_save) if name == cancel_store else original(name))
+    identity = next(iter(r.state['jobs']))
+    with pytest.raises(asyncio.CancelledError):
+        await r.execute(identity)
+    assert r.state['jobs'][identity]['wake_requested'] is False
+    saved = await original('rules').async_load()
+    assert saved['jobs'][identity]['wake_requested'] is False
+    p.json.assert_not_awaited()

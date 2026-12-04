@@ -254,17 +254,25 @@ async def service(hass, runtime, op, domain, name, data):
         op["wake_started"] = True
     elif op.get("one_shot"):
         op["sent"] = True
-    await persist(runtime)
-    if not await valid(hass, runtime, op) or now_ms() >= op["issued"] + DELIVERY_SECONDS * 1000:
-        raise asyncio.CancelledError
-    if data.get("entity_id") == op["panel"].get("wake_entity"):
-        op["wake_call_started"] = True
-    event(op, "service_start", service=name)
-    if data.get("entity_id") != op["panel"].get("wake_entity"):
-        event(op, "command_dispatch", service=name)
-    if name == "press" and data.get("entity_id") == op["panel"].get("wake_entity"):
-        event(op, "wake_dispatch")
-    await hass.services.async_call(domain, name, data, blocking=True, context=Context(user_id=op["owner"]))
+    try:
+        await persist(runtime)
+        if not await valid(hass, runtime, op) or now_ms() >= op["issued"] + DELIVERY_SECONDS * 1000:
+            raise asyncio.CancelledError
+        if data.get("entity_id") == op["panel"].get("wake_entity"):
+            op["wake_call_started"] = True
+        event(op, "service_start", service=name)
+        if data.get("entity_id") != op["panel"].get("wake_entity"):
+            event(op, "command_dispatch", service=name)
+        if name == "press" and data.get("entity_id") == op["panel"].get("wake_entity"):
+            event(op, "wake_dispatch")
+        await hass.services.async_call(domain, name, data, blocking=True, context=Context(user_id=op["owner"]))
+    except asyncio.CancelledError:
+        if (data.get('entity_id') == op['panel'].get('wake_entity') and hasattr(hass, 'wake_dispatched')
+                and data['entity_id'] in hass.bindings and not hass.wake_dispatched(data['entity_id'])):
+            op['wake_started'] = False
+            op.pop('wake_call_started', None)
+            await persist(runtime)
+        raise
     event(op, "service_return", service=name)
     if data.get("entity_id") != op["panel"].get("wake_entity"):
         event(op, "command_return", service=name)
@@ -303,13 +311,15 @@ async def wake(hass, runtime, op):
                         await service(hass, runtime, candidate, *panel_command(hass, p, "wake"))
                     return
                 except asyncio.CancelledError:
-                    if candidate.get("wake_call_started") or runtime.get("unloading"):
+                    dispatched = hass.wake_dispatched(p['wake_entity']) if hasattr(hass, 'wake_dispatched') and p['wake_entity'] in hass.bindings else candidate.get('wake_call_started')
+                    if dispatched or runtime.get("unloading"):
                         return
                     candidate["status"] = "cancelled"
                 except Exception:
                     return
                 finally:
-                    record["dispatched"] = record["dispatched"] or candidate.get("wake_call_started", False)
+                    dispatched = hass.wake_dispatched(p['wake_entity']) if hasattr(hass, 'wake_dispatched') and p['wake_entity'] in hass.bindings else candidate.get('wake_call_started', False)
+                    record["dispatched"] = record["dispatched"] or dispatched
         record["task"] = asyncio.create_task(deliver())
         wakes[key] = record
     op["status"], op["stage"] = "waking", "wake"
