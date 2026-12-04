@@ -34,6 +34,8 @@ struct AlarmHomeView: View {
     }
 
     private var visibleIssue: String? {
+        // Cancellation continues durably, without an alert on the phone's main screen.
+        if phoneStopPending { return nil }
         return coordinator.issue ?? (hasAlarm ? coordinator.snapshot.record?.detail : nil)
     }
 
@@ -145,10 +147,12 @@ struct AlarmHomeView: View {
 
     @ViewBuilder private var action: some View {
         if hasAlarm {
-            if coordinator.snapshot.record?.phase == .alerting {
-                stopButton.buttonStyle(.borderedProminent).tint(.red)
-            } else {
-                stopButton.buttonStyle(.bordered)
+            if !phoneStopPending {
+                if coordinator.snapshot.record?.phase == .alerting {
+                    stopButton.buttonStyle(.borderedProminent).tint(.red)
+                } else {
+                    stopButton.buttonStyle(.bordered)
+                }
             }
         } else {
             #if os(watchOS)
@@ -188,14 +192,14 @@ struct AlarmHomeView: View {
         case .preparing: return "Arming…"
         case .armed: return "Active"
         case .alerting: return "Ringing"
-        case .cancellationPending: return "Stop pending"
+        case .cancellationPending: return phoneStopPending ? "Inactive" : "Stop pending"
         case .failed: return "Action needed"
         case .dismissed: return "Inactive"
         }
     }
 
     private var statusColor: Color {
-        guard hasAlarm else { return .secondary }
+        guard hasAlarm && !phoneStopPending else { return .secondary }
         switch coordinator.snapshot.record?.phase {
         case .armed, .alerting: return beanGreen
         default: return .orange
