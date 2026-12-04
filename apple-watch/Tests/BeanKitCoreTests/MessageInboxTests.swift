@@ -24,28 +24,54 @@ final class MessageInboxTests: XCTestCase {
         XCTAssertFalse(reopened.receive(item("one", at: now), now: now + 1000))
         XCTAssertTrue(reopened.receive(item("two", at: now + 1000), now: now + 1000))
     }
-    func testTwelveHourBoundaryExpiresMessagesAndCannotImportThemAgain() {
+    func testUnreadSurvivesAndReadExpiresExactlyOneHourAfterFirstRead() {
         var inbox = MessageInbox()
         let original = item("one", at: now)
         inbox.receive(original, now: now)
-        XCTAssertTrue(inbox.expire(now: now + MessageInbox.lifetimeMS - 1).isEmpty)
-        XCTAssertEqual(inbox.expire(now: now + MessageInbox.lifetimeMS), ["one"])
-        XCTAssertFalse(inbox.receive(original, now: now + MessageInbox.lifetimeMS + 1))
+        let readTime = now + 3 * 24 * MessageInbox.lifetimeMS
+        XCTAssertTrue(inbox.expire(now: readTime).isEmpty)
+        XCTAssertEqual(inbox.unreadCount, 1)
+        inbox.markRead("one", at: readTime, now: readTime)
+        XCTAssertEqual(inbox.unreadCount, 0)
+        inbox.markRead("one", at: readTime + 1000, now: readTime + 1000)
+        XCTAssertTrue(inbox.expire(now: readTime + MessageInbox.lifetimeMS - 1).isEmpty)
+        XCTAssertEqual(inbox.expire(now: readTime + MessageInbox.lifetimeMS), ["one"])
+        XCTAssertFalse(inbox.receive(original, now: readTime + MessageInbox.lifetimeMS + 1))
         XCTAssertTrue(inbox.messages.isEmpty)
     }
-    func testDismissalMarkersExpireAndFutureClockDoesNotExtendRetention() {
+    func testDeletionMarkersSurviveAndFutureClockCannotExtendRetention() {
         var inbox = MessageInbox()
         inbox.receive(item("one", at: now + 100_000), now: now)
         XCTAssertEqual(inbox.messages.first?.at_ms, now)
         inbox.dismiss("one", now: now)
         inbox.expire(now: now + MessageInbox.lifetimeMS)
-        XCTAssertTrue(inbox.dismissed.isEmpty)
+        XCTAssertFalse(inbox.dismissed.isEmpty)
+        XCTAssertFalse(inbox.receive(item("one", at: now), now: now + MessageInbox.lifetimeMS * 100))
     }
     func testNotificationCenterImportPreservesOriginalAge() {
         var inbox = MessageInbox()
         let old = item("old", at: now - MessageInbox.lifetimeMS - 1)
-        XCTAssertFalse(inbox.receive(old, now: now))
+        XCTAssertTrue(inbox.receive(old, now: now))
         XCTAssertTrue(inbox.receive(item("recent", at: now - 6000), now: now))
         XCTAssertEqual(inbox.messages.first?.at_ms, now - 6000)
+    }
+    func testReadBeforeImportAndDelayedWatchReceiptUseOriginalReadTime() throws {
+        var inbox = MessageInbox()
+        inbox.markRead("one", at: now - 2000, now: now)
+        XCTAssertTrue(inbox.receive(item("one", at: now - 10000), now: now))
+        XCTAssertEqual(inbox.unreadCount, 0)
+        inbox.markRead("one", at: now - 5000, now: now)
+        inbox.markRead("one", at: now + 10000, now: now)
+        XCTAssertEqual(inbox.readAt["one"], now - 5000)
+        let restored = try JSONDecoder().decode(MessageInbox.self, from: JSONEncoder().encode(inbox))
+        XCTAssertEqual(restored, inbox)
+        inbox.markRead("late", at: now - MessageInbox.lifetimeMS, now: now)
+        XCTAssertFalse(inbox.receive(item("late", at: now - 10000000), now: now))
+        XCTAssertFalse(inbox.isUnread("late"))
+    }
+    func testReadReceiptRequiresExactPairingAndValidIdentifier() {
+        XCTAssertTrue(MessageReadReceipt(watchID: "watch-a", id: "one", readAtMS: now).matches(watchID: "watch-a"))
+        XCTAssertFalse(MessageReadReceipt(watchID: "watch-a", id: "one", readAtMS: now).matches(watchID: "watch-b"))
+        XCTAssertFalse(MessageReadReceipt(watchID: "watch-a", id: "", readAtMS: now).matches(watchID: "watch-a"))
     }
 }

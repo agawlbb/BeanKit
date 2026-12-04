@@ -20,6 +20,7 @@ struct RulesView: View {
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
         }
         .navigationTitle("Rules")
+        .phoneMenu()
         .task { await refresh() }
         .refreshable { await refresh() }
     }

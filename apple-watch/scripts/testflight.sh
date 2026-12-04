@@ -27,6 +27,12 @@ for bundle, expected in [(apps[0],'dev.fancontrol.watch'),(watch[0],'dev.fancont
     assert info['CFBundleIdentifier']==expected
     assert info['CFBundleVersion']==os.environ.get('BUILD_NUMBER','1')
 assert plistlib.loads((watch[0]/'Info.plist').read_bytes())['WKRunsIndependentlyOfCompanionApp']
+phone_extensions=list((apps[0]/'PlugIns').glob('*.appex'))
+assert len(phone_extensions)==1, 'Expected the message notification service'
+message_info=plistlib.loads((phone_extensions[0]/'Info.plist').read_bytes())
+assert message_info['CFBundleIdentifier']=='dev.fancontrol.watch.messages'
+assert message_info['CFBundleVersion']==os.environ.get('BUILD_NUMBER','1')
+assert message_info['NSExtension']['NSExtensionPointIdentifier']=='com.apple.usernotifications.service'
 assert not plistlib.loads((apps[0]/'Info.plist').read_bytes()).get('LSApplicationLaunchProhibited', False)
 extensions=list((watch[0]/'PlugIns').glob('*.appex'))
 assert len(extensions)==2, 'Expected active-panel and alarm complications'
@@ -61,9 +67,9 @@ with tempfile.TemporaryDirectory() as temp:
     entitlements=plistlib.loads(subprocess.run(['codesign','-d','--entitlements',':-',str(watch)],capture_output=True,check=True).stdout)
     assert entitlements.get('aps-environment')=='production', 'Watch distribution push entitlement missing'
     assert plistlib.loads((watch/'Info.plist').read_bytes())['FanControlAPNSEnvironment']=='production', 'Watch APNs environment mismatch'
-    for bundle in [app,watch,*list((watch/'PlugIns').glob('*.appex'))]:
+    for bundle in [app,watch,*list((watch/'PlugIns').glob('*.appex')),*list((app/'PlugIns').glob('*.appex'))]:
         info=plistlib.loads((bundle/'Info.plist').read_bytes())
-        assert info['CFBundleIdentifier'] in ['dev.fancontrol.watch','dev.fancontrol.watch.watchkitapp','dev.fancontrol.watch.watchkitapp.activepanel','dev.fancontrol.watch.watchkitapp.alarms']
+        assert info['CFBundleIdentifier'] in ['dev.fancontrol.watch','dev.fancontrol.watch.watchkitapp','dev.fancontrol.watch.watchkitapp.activepanel','dev.fancontrol.watch.watchkitapp.alarms','dev.fancontrol.watch.messages']
         assert info['CFBundlePackageType']==('XPC!' if bundle.suffix=='.appex' else 'APPL')
         signature=subprocess.run(['codesign','-d','--verbose=4',str(bundle)],capture_output=True,text=True,check=True).stderr
         assert 'Identifier='+info['CFBundleIdentifier']+'\n' in signature, 'Signature identifier mismatch'

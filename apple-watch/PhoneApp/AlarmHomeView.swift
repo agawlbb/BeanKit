@@ -78,6 +78,7 @@ struct AlarmHomeView: View {
             }
             .background(Color.black)
             .navigationTitle("Alarms")
+            .phoneMenu()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem {
@@ -94,7 +95,7 @@ struct AlarmHomeView: View {
             }
             .sheet(isPresented: $showingSettings) {
                 AlarmSettingsView(coordinator: coordinator, phoneAlarmsDenied: phoneAlarmsDenied,
-                                  permissionError: permissionError, locked: hasAlarm || coordinator.busy)
+                                  permissionError: permissionError, locked: hasAlarm || coordinator.busy).phoneSheet()
             }
             .onChange(of: hasAlarm) { _, active in
                 if active { showingSettings = false }
@@ -106,8 +107,10 @@ struct AlarmHomeView: View {
                         .datePickerStyle(.wheel).labelsHidden().padding()
                         .disabled(hasAlarm || coordinator.busy)
                         .navigationTitle("Alarm time")
+                        .phoneMenu()
                         .toolbar { ToolbarItem { Button("Done") { editingTime = false } } }
                 }
+                .phoneSheet()
                 .presentationDetents([.medium])
             }
             #endif
@@ -237,7 +240,7 @@ private struct AlarmSettingsView: View {
                         ForEach(AlarmHapticPattern.allCases, id: \.self) { pattern in
                             Text(pattern.title).tag(pattern)
                         }
-                    }
+                    }.pickerStyle(.menu)
                     Stepper(value: setting(\.fallbackMinutes), in: 1...30) {
                         Text("Phone offset: \(coordinator.snapshot.settings.value.fallbackMinutes) min")
                     }
@@ -266,6 +269,7 @@ private struct AlarmSettingsView: View {
                 #endif
             }
             .navigationTitle("Settings")
+            .phoneMenu()
             .toolbar { ToolbarItem { Button("Done") { dismiss() } } }
         }
     }

@@ -8,35 +8,21 @@ struct CompanionView: View {
     @ObservedObject private var model = PhoneModel.shared
     @ObservedObject private var library = PhoneLibrary.shared
     @State private var importing = false
-    @State private var showingSettings = false
-    @State private var navigation = PhonePageSelection()
+    @ObservedObject private var navigation = PhoneNavigation.shared
     @State private var restored = false
     @Environment(\.scenePhase) private var phase
     private var messageIDs: Set<String> { Set(model.messages.map(\.id)) }
     private var pairing: String? { model.connection.map { "\($0.url)|\($0.watch_id)" } }
 
     var body: some View {
-        VStack(spacing: 0) {
-            TabView(selection: $navigation.page) {
-                page(.messages) { messages }.tag(PhonePage.messages)
-                page(.tiles) { WatchTilesView() }.tag(PhonePage.tiles)
-                page(.podcasts) { PodcastView() }.tag(PhonePage.podcasts)
-                page(.music) { ExerciseMusicView(importing: $importing) }.tag(PhonePage.music)
-                PhoneAlarmsView().tag(PhonePage.alarms)
+        ZStack {
+            ForEach(PhonePage.allCases.filter { navigation.visited.contains($0) }, id: \.self) { item in
+                destination(item)
+                    .id(navigation.resets[item])
+                    .opacity(navigation.page == item ? 1 : 0)
+                    .allowsHitTesting(navigation.page == item)
+                    .accessibilityHidden(navigation.page != item)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            HStack(spacing: 0) {
-                ForEach(PhonePage.allCases, id: \.self) { item in
-                    Button { navigation.page = item } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: item.symbol).font(.title3)
-                            Text(item.title).font(.caption2).multilineTextAlignment(.center)
-                        }.frame(maxWidth: .infinity, minHeight: 48)
-                    }
-                    .foregroundStyle(navigation.page == item ? Color.mint : Color.secondary)
-                    .accessibilityAddTraits(navigation.page == item ? .isSelected : [])
-                }
-            }.padding(.horizontal, 4).padding(.vertical, 6).background(.bar)
         }
         .tint(.mint)
         .task { await PhoneAlarmRuntime.shared.foreground() }
@@ -56,34 +42,36 @@ struct CompanionView: View {
         .onAppear {
             if !restored {
                 if let data = UserDefaults.standard.data(forKey: "phonePageSelection"),
-                   let saved = try? JSONDecoder().decode(PhonePageSelection.self, from: data) { navigation = saved }
+                   let saved = try? JSONDecoder().decode(PhonePageSelection.self, from: data) {
+                    navigation.selection = saved; navigation.visited.insert(saved.page)
+                }
+                navigation.onSelect = { model.selectedMessage = nil; importing = false }
                 restored = true
                 route(opening: true)
             }
             #if DEBUG && targetEnvironment(simulator)
-            if ProcessInfo.processInfo.arguments.contains("--preview-settings") { showingSettings = true }
+            if ProcessInfo.processInfo.arguments.contains("--preview-settings") { navigation.page = .settings }
             #endif
         }
         .onChange(of: phase) { _, value in if value == .active { route(opening: true) } }
         .onChange(of: pairing) { _, _ in
-            showingSettings = false
+            navigation.menuID = nil
             importing = false
             route(opening: true)
         }
         .onChange(of: messageIDs) { _, _ in route(opening: false) }
-        .onChange(of: navigation.page) { _, _ in markPresented(); persist() }
-        .onChange(of: showingSettings) { _, _ in markPresented() }
+        .onChange(of: navigation.page) { _, value in navigation.visited.insert(value); markPresented(); persist() }
+        .onChange(of: navigation.menuID) { _, value in if value == nil { markPresented() } }
         .onChange(of: importing) { _, _ in markPresented() }
         .onChange(of: model.selectedMessage?.id) { _, value in
             if value != nil {
                 navigation.page = .messages
-                showingSettings = false
                 importing = false
             } else { markPresented() }
         }
         .sheet(isPresented: Binding(
-            get: { model.selectedMessage != nil || showingSettings },
-            set: { if !$0 { model.selectedMessage = nil; showingSettings = false } }
+            get: { model.selectedMessage != nil },
+            set: { if !$0 { model.selectedMessage = nil } }
         )) {
             NavigationStack {
                 if let message = model.selectedMessage {
@@ -95,12 +83,22 @@ struct CompanionView: View {
                         }.frame(maxWidth: .infinity, alignment: .leading).padding()
                     }
                     .navigationTitle("Message")
+                    .phoneMenu()
+                    .task(id: message.id) { model.markMessageRead(message.id) }
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.selectedMessage = nil } } }
-                } else {
-                    SettingsView()
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSettings = false } } }
                 }
-            }.environment(\.editMode, .constant(.inactive))
+            }.environment(\.editMode, .constant(.inactive)).phoneSheet()
+        }
+    }
+
+    @ViewBuilder private func destination(_ item: PhonePage) -> some View {
+        switch item {
+        case .messages: page(item) { messages }
+        case .tiles: page(item) { WatchTilesView() }
+        case .podcasts: page(item) { PodcastView() }
+        case .music: page(item) { ExerciseMusicView(importing: $importing) }
+        case .alarms: PhoneAlarmsView()
+        case .settings: NavigationStack { SettingsView() }
         }
     }
 
@@ -115,12 +113,7 @@ struct CompanionView: View {
                 } else { content() }
             }
                 .navigationTitle(item.title)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { showingSettings = true } label: { Image(systemName: "gearshape") }
-                            .accessibilityLabel("Settings")
-                    }
-                }
+                .phoneMenu()
         }
     }
     private var messages: some View {
@@ -129,31 +122,38 @@ struct CompanionView: View {
             ForEach(model.messages) { message in
                 Button { model.selectedMessage = message } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(message.title).font(.headline)
+                        HStack {
+                            if model.isUnread(message.id) { Circle().fill(.mint).frame(width: 8, height: 8).accessibilityHidden(true) }
+                            Text(message.title).font(model.isUnread(message.id) ? .headline : .body)
+                        }
                         Text(message.message).lineLimit(2)
                     }.foregroundStyle(Color.primary).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
+                .accessibilityValue(model.isUnread(message.id) ? "Unread" : "Read")
+                .swipeActions { Button("Delete", role: .destructive) { model.dismissMessage(message.id) } }
             }
             if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
         }.refreshable { _ = await model.refresh() }
     }
     private func route(opening: Bool) {
         guard restored else { return }
-        navigation.updatePairing(pairing)
+        navigation.selection.updatePairing(pairing)
         if pairing != nil {
-            navigation.route(messageIDs: messageIDs, playing: PodcastPlayer.shared.playing, opening: opening)
+            if navigation.edits.isEmpty, navigation.menuID == nil {
+                navigation.selection.route(messageIDs: messageIDs, playing: PodcastPlayer.shared.playing, opening: opening)
+            }
             if model.selectedMessage != nil { navigation.page = .messages }
             markPresented()
         }
         persist()
     }
     private func markPresented() {
-        guard phase == .active, pairing != nil, !showingSettings, !importing, model.selectedMessage == nil else { return }
-        navigation.present(messageIDs)
+        guard phase == .active, pairing != nil, navigation.menuID == nil, !importing, model.selectedMessage == nil else { return }
+        navigation.selection.present(messageIDs)
         persist()
     }
     private func persist() {
-        guard restored, let data = try? JSONEncoder().encode(navigation) else { return }
+        guard restored, let data = try? JSONEncoder().encode(navigation.selection) else { return }
         UserDefaults.standard.set(data, forKey: "phonePageSelection")
     }
 }
@@ -235,7 +235,7 @@ private struct SettingsView: View {
                         Task { @MainActor in
                             defer { enablingNotifications = false }
                             do {
-                                _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                                _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
                                 notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
                                 UIApplication.shared.registerForRemoteNotifications()
                                 await model.registerPush()
@@ -263,10 +263,12 @@ private struct SettingsView: View {
                     if let date = model.refreshedAt { LabeledContent("Last update", value: date.formatted()) }
                     LabeledContent("Watch snapshot", value: model.watchSequence > 0 ? String(model.watchSequence) : "Unknown")
                     ForEach(Array(model.events.enumerated()), id: \.offset) { _, value in Text(value).font(.caption.monospaced()) }
-                }.navigationTitle("Diagnostics")
+                }.navigationTitle("Diagnostics").phoneMenu()
             }
             if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
         }.navigationTitle("Settings")
+            .phoneMenu()
+            .phoneUnsavedChanges(headset != model.settings.headset) { headset = model.settings.headset }
             .onAppear { headset = model.settings.headset }
             .task(id: phase) {
                 notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus

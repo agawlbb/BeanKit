@@ -20,6 +20,7 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
     static let refreshID = "dev.fancontrol.watch.phone.refresh"
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        MessageNotifications.register()
         _ = PhoneAlarmRuntime.shared
         _ = PhoneModel.shared
         _ = PodcastPlayer.shared
@@ -54,13 +55,23 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
                 completionHandler([]); return
             }
             let accepted = PhoneModel.shared.receiveNotification(notification.request.content, deliveredAt: notification.date)
-            completionHandler(accepted ? [.banner, .list, .sound] : [])
+            completionHandler(accepted ? [.banner, .list, .sound, .badge] : [])
         }
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         Task { @MainActor in
-            PhoneModel.shared.receiveNotification(response.notification.request.content, deliveredAt: response.notification.date, open: true)
+            let notification = response.notification
+            if response.actionIdentifier == MessageNotifications.markRead {
+                _ = PhoneModel.shared.receiveNotification(notification.request.content, deliveredAt: notification.date)
+                if let (watch, message) = MessageNotifications.message(notification.request.content, deliveredAt: notification.date),
+                   watch == PhoneModel.shared.connection?.watch_id {
+                    PhoneModel.shared.markMessageRead(message.id)
+                    center.removeDeliveredNotifications(withIdentifiers: [notification.request.identifier])
+                }
+            } else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+                PhoneModel.shared.receiveNotification(notification.request.content, deliveredAt: notification.date, open: true)
+            }
             completionHandler()
         }
     }

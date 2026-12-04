@@ -139,6 +139,10 @@ struct ServerSettingsView: View {
             if !server.error.isEmpty { Text(server.error).foregroundStyle(.red) }
         }
         .navigationTitle("BeanKit server")
+        .phoneMenu()
+        .phoneUnsavedChanges((server.owner == nil && (!address.isEmpty || !credential.isEmpty)) || !code.isEmpty) {
+            address = ""; credential = ""; code = ""; fingerprint = ""; name = "Watch"
+        }
         .task { if server.owner != nil { await server.reload() } }
         .refreshable { await server.reload() }
         .confirmationDialog("Revoke this watch and its linked phone?", isPresented: Binding(get: { revoke != nil }, set: { if !$0 { revoke = nil } })) {
@@ -163,6 +167,8 @@ private struct WatchConfigurationView: View {
     @State private var saving = false
     @State private var error = ""
     @State private var editing: PanelDraft?
+    @State private var savedPanels: Data?
+    @State private var savedSelected = Set<String>()
     var body: some View {
         Form {
             Section("Panels") {
@@ -181,6 +187,11 @@ private struct WatchConfigurationView: View {
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
         }
         .navigationTitle(watch.name)
+        .phoneMenu()
+        .phoneUnsavedChanges(loaded && (selected != savedSelected || configurationData(panels) != savedPanels)) {
+            selected = savedSelected
+            if let savedPanels, let value = try? JSONSerialization.jsonObject(with: savedPanels) as? [[String: Any]] { panels = value }
+        }
         .disabled(saving)
         .task { await load() }
         .refreshable { await load() }
@@ -193,6 +204,7 @@ private struct WatchConfigurationView: View {
                     editing = nil
                 }
             }
+            .phoneSheet()
         }
     }
     private func load() async {
@@ -202,6 +214,7 @@ private struct WatchConfigurationView: View {
             revision = value["revision"] as? Int ?? 0
             selected = Set((value["devices"] as? [[String: Any]] ?? []).compactMap { $0["entity"] as? String })
             panels = value["panels"] as? [[String: Any]] ?? []
+            savedPanels = configurationData(panels); savedSelected = selected
             loaded = true; error = ""
         } catch { self.error = "Configuration unavailable. Pull to refresh." }
     }
@@ -232,6 +245,7 @@ private struct PanelEditor: View {
     let entities: [ServerEntity]
     let save: ([String: Any]) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var savedDraft: Data?
     private var type: String { draft.value["type"] as? String ?? "fan" }
     private var roles: [(String, String, [String])] {
         let climate = ("climate_entity", "Climate", type == "work_morning" ? ["climate", "switch", "input_boolean"] : ["climate"])
@@ -252,7 +266,7 @@ private struct PanelEditor: View {
             Picker("Type", selection: text("type")) {
                 Text("Fan").tag("fan"); Text("Work Morning").tag("work_morning")
                 Text("Driving").tag("driving"); Text("Exercise").tag("exercise"); Text("On a Trip").tag("on_duty")
-            }
+            }.pickerStyle(.menu)
             TextField("ID", text: text("id")).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(draft.existing)
             TextField("Name", text: text("name"))
             ForEach(roles, id: \.0) { role in
@@ -261,7 +275,7 @@ private struct PanelEditor: View {
                     ForEach(entities.filter { role.2.contains(String($0.id.split(separator: ".")[0])) }) { entity in
                         Text(entity.name).tag(entity.id)
                     }
-                }
+                }.pickerStyle(.menu)
             }
             if type == "work_morning" {
                 TextField("Climate label", text: text("climate_label"))
@@ -269,6 +283,11 @@ private struct PanelEditor: View {
             }
         }
         .navigationTitle("Panel")
+        .phoneMenu()
+        .onAppear { if savedDraft == nil { savedDraft = configurationData(draft.value) } }
+        .phoneUnsavedChanges(savedDraft != nil && configurationData(draft.value) != savedDraft) {
+            if let savedDraft, let value = try? JSONSerialization.jsonObject(with: savedDraft) as? [String: Any] { draft.value = value }
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) { Button("Done") {
@@ -278,4 +297,8 @@ private struct PanelEditor: View {
             } }
         }
     }
+}
+
+private func configurationData(_ value: Any) -> Data? {
+    try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
 }

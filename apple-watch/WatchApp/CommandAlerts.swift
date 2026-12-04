@@ -90,6 +90,16 @@ import BeanKitCore
             completionHandler([.banner, .sound])
         }
     }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                          withCompletionHandler completionHandler: @escaping () -> Void) {
+        Task { @MainActor in
+            if response.actionIdentifier == MessageNotifications.markRead {
+                WatchMessageReads.shared.markRead(response.notification)
+                center.removeDeliveredNotifications(withIdentifiers: [response.notification.request.identifier])
+            }
+            completionHandler()
+        }
+    }
     func outcome(_ id: String, state: [String: Any]) {
         guard state["operation_id"] as? String == id else { return }
         if CommandPolicy.owns(state) || state["operation_status"] as? String == "cancelled" { clear(id); return }

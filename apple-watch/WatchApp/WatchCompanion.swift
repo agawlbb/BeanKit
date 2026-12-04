@@ -130,6 +130,7 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
         }
     }
     private func receive(_ message: [String: Any], live: Bool = false) {
+        if let ack = message["message_read_ack"] as? Data { WatchMessageReads.shared.acknowledge(ack); return }
         if let raw = message["server_bootstrap"] as? Data { connectServer(raw) }
         if serverPairing != nil { return }
         WatchPodcast.shared.receive(message, live: live)
@@ -174,7 +175,7 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
             }
             self.receive(session.receivedApplicationContext)
             self.installBackgroundMusic(); self.provision()
-            if activationState == .activated { await AlarmConnectivity.shared.reconnect() }
+            if activationState == .activated { WatchMessageReads.shared.flush(); await AlarmConnectivity.shared.reconnect() }
             if WKExtension.shared().applicationState == .active { self.requestLatest() }
         }
     }
@@ -183,6 +184,7 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
         Task { @MainActor in
             defer { deliveries.end(); finishBackgroundTasks() }
             guard session.isReachable else { return }
+            WatchMessageReads.shared.flush()
             await AlarmConnectivity.shared.reconnect()
             if WKExtension.shared().applicationState == .active { self.requestLatest() }
         }

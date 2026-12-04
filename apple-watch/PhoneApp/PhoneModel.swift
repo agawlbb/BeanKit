@@ -11,6 +11,8 @@ import BeanKitCore
     @Published var settings = CompanionSettings()
     @Published private var inbox = MessageInbox()
     var messages: [AppMessage] { inbox.messages }
+    var unreadCount: Int { inbox.unreadCount }
+    func isUnread(_ id: String) -> Bool { inbox.isUnread(id) }
     @Published var selectedMessage: AppMessage?
     @Published var error = ""
     @Published private(set) var flightSyncPaired = PhoneFlightSync.shared.paired
@@ -38,7 +40,7 @@ import BeanKitCore
         if let c = connection { settings = c.companion_settings ?? CompanionSettings() }
         if let raw = defaults.data(forKey: "phoneSnapshot"), let saved = try? JSONDecoder().decode(CompanionSnapshot.self, from: raw),
            let c = connection, (try? saved.resolved(for: c)) != nil { snapshot = saved; refreshedAt = Date(timeIntervalSince1970: Double(saved.atMS) / 1000) }
-        if let raw = defaults.data(forKey: "phoneMessages"), let saved = try? JSONDecoder().decode([AppMessage].self, from: raw), connection != nil { inbox = MessageInbox(messages: saved, dismissed: defaults.dictionary(forKey: "phoneMessageDismissals") as? [String: Int64] ?? [:]) }
+        restoreMessages()
         expireMessages()
         events = defaults.stringArray(forKey: "phoneEvents") ?? []
         outbox = defaults.array(forKey: "phoneReceipts") as? [[String: Any]] ?? []
@@ -73,42 +75,103 @@ import BeanKitCore
         }
     }
     private var messageTime: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
-    private func saveMessages() {
-        if let raw = try? JSONEncoder().encode(messages) { defaults.set(raw, forKey: "phoneMessages") }
-        defaults.set(inbox.dismissed, forKey: "phoneMessageDismissals")
+    private var badgeTask: Task<Void, Never>?
+    private func restoreMessages() {
+        guard let store = MessageNotifications.store else { error = "Message storage unavailable"; return }
+        do {
+            inbox = try store.transaction { state in
+                if state.watchID != connection?.watch_id {
+                    state = MessageStore.State(); state.watchID = connection?.watch_id
+                }
+                if connection != nil, let raw = defaults.data(forKey: "phoneMessages"),
+                   let saved = try? JSONDecoder().decode([AppMessage].self, from: raw) {
+                    for message in saved {
+                        _ = state.inbox.receive(message, now: messageTime)
+                        state.inbox.markRead(message.id, at: messageTime, now: messageTime)
+                    }
+                    for (id, at) in defaults.dictionary(forKey: "phoneMessageDismissals") as? [String: Int64] ?? [:] {
+                        state.inbox.dismiss(id, now: at)
+                    }
+                }
+                state.inbox.expire(now: messageTime)
+                return state.inbox
+            }
+            defaults.removeObject(forKey: "phoneMessages"); defaults.removeObject(forKey: "phoneMessageDismissals")
+            updateBadge()
+        } catch { self.error = "Messages unavailable" }
+    }
+    @discardableResult private func changeMessages(_ change: (inout MessageInbox) -> Void) -> Bool {
+        guard let store = MessageNotifications.store else { return false }
+        do {
+            let updated = try store.transaction { state -> MessageInbox in
+                guard state.watchID == connection?.watch_id else { throw ControlError.invalidConfiguration }
+                change(&state.inbox)
+                state.inbox.expire(now: messageTime)
+                return state.inbox
+            }
+            if updated != inbox { inbox = updated; updateBadge() }
+            if let selectedMessage, !messages.contains(where: { $0.id == selectedMessage.id }) { self.selectedMessage = nil }
+            return true
+        } catch { self.error = "Messages unavailable"; return false }
+    }
+    private func updateBadge() {
+        let previous = badgeTask
+        badgeTask = Task {
+            await previous?.value
+            let center = UNUserNotificationCenter.current()
+            var count = unreadCount
+            while !Task.isCancelled {
+                try? await center.setBadgeCount(count)
+                guard !Task.isCancelled else { return }
+                let latest = (try? MessageNotifications.store?.transaction { $0.inbox.unreadCount }) ?? unreadCount
+                if latest == count { return }
+                count = latest
+            }
+        }
     }
     private func clearMessages() {
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         inbox = MessageInbox(); selectedMessage = nil
+        do {
+            try MessageNotifications.store?.transaction { state in
+                state = MessageStore.State(); state.acceptAfterMS = messageTime
+            }
+        } catch { self.error = "Message reset failed" }
+        updateBadge()
         defaults.removeObject(forKey: "phoneMessageDismissals")
     }
     func dismissMessage(_ id: String) {
         guard let original = connection else { return }
-        inbox.dismiss(id, now: messageTime)
+        guard changeMessages({ $0.dismiss(id, now: messageTime) }) else { return }
         if selectedMessage?.id == id { selectedMessage = nil }
-        saveMessages()
         Task { await removeDeliveredMessages([id], original: original) }
     }
     func expireMessages() {
-        var updated = inbox
-        let ids = Set(updated.expire(now: messageTime))
-        guard updated != inbox else { return }
-        inbox = updated
-        if let selectedMessage, !messages.contains(where: { $0.id == selectedMessage.id }) { self.selectedMessage = nil }
-        saveMessages()
+        let before = Set(messages.map(\.id))
+        _ = changeMessages { $0.expire(now: messageTime) }
+        let ids = before.subtracting(messages.map(\.id))
         if !ids.isEmpty, let original = connection { Task { await removeDeliveredMessages(ids, original: original) } }
     }
+    func markMessageRead(_ id: String, at: Int64? = nil) {
+        _ = changeMessages { $0.markRead(id, at: at ?? messageTime, now: messageTime) }
+    }
+    private func receiveMessageRead(_ data: Data) -> Bool {
+        guard let receipt = try? JSONDecoder().decode(MessageReadReceipt.self, from: data),
+              receipt.matches(watchID: connection?.watch_id),
+              changeMessages({ $0.markRead(receipt.id, at: receipt.readAtMS, now: messageTime) }) else { return false }
+        if let c = connection { Task { await removeDeliveredMessages([receipt.id], original: c) } }
+        if session.activationState == .activated {
+            session.transferUserInfo(["message_read_ack": data])
+        }
+        return true
+    }
     @discardableResult func receiveNotification(_ content: UNNotificationContent, deliveredAt: Date = Date(), open: Bool = false) -> Bool {
-        guard let hint = content.userInfo["fancontrol"] as? [String: Any],
-              hint["notification"] as? Bool == true,
-              hint["watch_id"] as? String == connection?.watch_id,
-              let id = hint["update_id"] as? String else { return false }
-        expireMessages()
-        let received = Int64(deliveredAt.timeIntervalSince1970 * 1000)
-        let at = min(hint["sent_at_ms"] as? Int64 ?? received, received)
-        let accepted = inbox.receive(AppMessage(id: id, title: content.title, message: content.body, atMS: at), now: messageTime)
-        saveMessages()
-        if open, accepted { selectedMessage = messages.first { $0.id == id } }
+        guard let (watch, message) = MessageNotifications.message(content, deliveredAt: deliveredAt),
+              watch == connection?.watch_id, let store = MessageNotifications.store,
+              (try? store.transaction { $0.watchID == watch && message.at_ms >= $0.acceptAfterMS }) == true else { return false }
+        var accepted = false
+        guard changeMessages({ accepted = $0.receive(message, now: messageTime) }) else { return false }
+        if open, accepted { selectedMessage = messages.first { $0.id == message.id } }
         return accepted
     }
     private func removeDeliveredMessages(_ ids: Set<String>, original: Connection) async {
@@ -156,7 +219,7 @@ import BeanKitCore
         guard connection?.watch_id == watchID else { return }
         foregroundWork?.cancel(); connection = nil; snapshot = nil; Vault.clear()
         PhoneFlightSync.shared.forget(); flightSyncPaired = false
-        clearMessages(); saveMessages(); publish()
+        clearMessages(); publish()
     }
     func link() {
         guard session.activationState == .activated, session.isReachable else { error = "Open BeanKit on your watch."; return }
@@ -314,6 +377,7 @@ import BeanKitCore
         outbox.removeAll { acknowledged.contains($0["id"] as? String ?? "") }; defaults.set(outbox, forKey: "phoneReceipts")
     }
     private func receive(_ value: [String: Any]) {
+        if let read = value["message_read"] as? Data { _ = receiveMessageRead(read); return }
         if let raw = value["server_pair_request"] as? Data { approveServerWatch(raw) }
         if let ready = value["server_pair_complete"] as? [String: String] { finishServerWatch(ready) }
         if let grant = value["grant"] as? Data, let c = try? JSONDecoder().decode(Connection.self, from: grant).validated(), c.companion == true {
@@ -328,6 +392,11 @@ import BeanKitCore
                     for key in ["phoneSnapshot", "phoneReceipts", "phoneEvents", "phoneMessages", "phoneMessageDismissals"] { defaults.removeObject(forKey: key) }
                 }
                 try Vault.save(c); connection = c; settings = c.companion_settings ?? CompanionSettings(); error = ""
+                do {
+                    try MessageNotifications.store?.transaction { state in
+                        if state.watchID != c.watch_id { state.watchID = c.watch_id; state.acceptAfterMS = messageTime }
+                    }
+                } catch { self.error = "Message storage unavailable" }
                 Task { await registerPush(); _ = await refresh() }
             } catch { self.error = "Link failed" }
         }
@@ -429,6 +498,9 @@ import BeanKitCore
     }
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         Task { @MainActor in
+            if let data = message["message_read"] as? Data {
+                replyHandler(receiveMessageRead(data) ? ["message_read_ack": data] : [:]); return
+            }
             if CompanionContext.isAlarm(message) {
                 replyHandler(await AlarmConnectivity.shared.receive(message)); return
             }

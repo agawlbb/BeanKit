@@ -1,10 +1,11 @@
 import Foundation
 
 public enum PhonePage: String, CaseIterable, Codable, Sendable {
-    case messages, tiles, podcasts, music, alarms
+    case messages, tiles, podcasts, music, alarms, settings
 
     public var title: String {
         switch self {
+        case .settings: return "Settings"
         case .alarms: return "Alarms"
         case .messages: return "Messages"
         case .tiles: return "Watch Tiles"
@@ -14,6 +15,7 @@ public enum PhonePage: String, CaseIterable, Codable, Sendable {
     }
     public var symbol: String {
         switch self {
+        case .settings: return "gearshape"
         case .alarms: return "alarm"
         case .messages: return "message"
         case .tiles: return "applewatch"

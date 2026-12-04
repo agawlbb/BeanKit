@@ -322,7 +322,8 @@ class Backend:
                                     and current_target == target and digest(watch["secret"]) == job["recipient_hash"])
                         job["status"] = "dispatching"
                         await self.persist_deliveries()
-                    payload = {"aps": {"alert": {"title": job["title"], "body": job["message"]}, "sound": "default"},
+                    from .domain.notifications import message_aps
+                    payload = {"aps": message_aps(job["title"], job["message"], phone=job["destination"] == "phone"),
                                "fancontrol": {"notification": True, "update_id": job["id"], "watch_id": job["watch_id"], "sent_at_ms": job["accepted_ms"]}}
                     result = await self.runtime["push"].send(target, payload, update_id=job["id"], push_type="alert", collapse_id="bk-" + job["id"], current=current, expires_at=job["expires"])
                     async with self.delivery_lock:

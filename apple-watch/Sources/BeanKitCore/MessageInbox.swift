@@ -1,24 +1,35 @@
 import Foundation
 
 /// Phone-owned messages. Dismissal IDs prevent an in-flight banner import restoring a removed row.
-public struct MessageInbox: Equatable, Sendable {
-    public static let lifetimeMS: Int64 = 12 * 60 * 60 * 1000
+public struct MessageInbox: Codable, Equatable, Sendable {
+    public static let lifetimeMS: Int64 = 60 * 60 * 1000
     public private(set) var messages: [AppMessage]
     public private(set) var dismissed: [String: Int64]
+    public private(set) var readAt: [String: Int64]
 
-    public init(messages: [AppMessage] = [], dismissed: [String: Int64] = [:]) {
+    public init(messages: [AppMessage] = [], dismissed: [String: Int64] = [:], readAt: [String: Int64] = [:]) {
         self.messages = messages
         self.dismissed = dismissed
+        self.readAt = readAt
+    }
+    public var unreadCount: Int { messages.filter { isUnread($0.id) }.count }
+    public func isUnread(_ id: String) -> Bool { readAt[id] == nil }
+    public mutating func markRead(_ id: String, at: Int64, now: Int64) {
+        guard !id.isEmpty else { return }
+        let time = min(now, max(0, at))
+        readAt[id] = min(readAt[id] ?? time, time)
+        expire(now: now)
     }
     @discardableResult public mutating func expire(now: Int64) -> [String] {
-        let expired = messages.filter { $0.at_ms <= now - Self.lifetimeMS }.map(\.id)
+        let expired = messages.filter { readAt[$0.id].map { $0 <= now - Self.lifetimeMS } ?? false }.map(\.id)
+        for id in expired { dismissed[id] = readAt[id] }
         messages.removeAll { expired.contains($0.id) }
-        dismissed = dismissed.filter { $0.value > now - Self.lifetimeMS }
         return expired
     }
     @discardableResult public mutating func receive(_ message: AppMessage, now: Int64) -> Bool {
         expire(now: now)
-        guard message.at_ms > now - Self.lifetimeMS, dismissed[message.id] == nil else { return false }
+        guard dismissed[message.id] == nil,
+              !(readAt[message.id].map { $0 <= now - Self.lifetimeMS } ?? false) else { return false }
         guard !messages.contains(where: { $0.id == message.id }) else { return true }
         messages.append(AppMessage(id: message.id, title: message.title, message: message.message, atMS: min(message.at_ms, now)))
         messages.sort { $0.at_ms > $1.at_ms }

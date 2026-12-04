@@ -136,7 +136,7 @@ class PushCoordinator:
         """A visible alert, independent of app background execution and snapshots."""
         import uuid
         from ..ha import HomeAssistantError
-        from .notifications import notification_text
+        from .notifications import notification_text, message_aps
         notification_text(title, 200)
         notification_text(message, 1500)
         watch = self.runtime["manager"].watches.get(watch_id)
@@ -166,7 +166,7 @@ class PushCoordinator:
             owner = await self.hass.auth.async_get_user(owner_id)
             if not current() or owner is None or not owner.is_active or not owner.is_admin:
                 raise HomeAssistantError("Notification recipient is no longer available")
-            payload = {"aps": {"alert": {"title": title, "body": message}, "sound": "default",
+            payload = {"aps": {**message_aps(title, message, phone=True),
                                "thread-id": "fancontrol-automations", "content-available": 1},
                        "fancontrol": {"notification": True, "update_id": notification_id, "watch_id": watch_id, "sent_at_ms": int(time.time() * 1000)}}
             result = await self.send(target, payload, update_id=notification_id, push_type="alert",

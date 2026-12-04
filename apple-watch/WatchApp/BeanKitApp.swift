@@ -6,7 +6,7 @@ import BeanKitCore
 @main struct BeanKitApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @WKApplicationDelegateAdaptor(PushNotifications.self) private var pushDelegate
-    init() { _ = WatchAlarmRuntime.shared; UNUserNotificationCenter.current().delegate = CommandAlerts.shared; WatchCompanion.shared.start(); CommandDelivery.shared.recover() }
+    init() { _ = WatchAlarmRuntime.shared; MessageNotifications.register(); UNUserNotificationCenter.current().delegate = CommandAlerts.shared; WatchCompanion.shared.start(); CommandDelivery.shared.recover() }
     var body: some Scene {
         WindowGroup {
             root.onChange(of: scenePhase) { _, phase in

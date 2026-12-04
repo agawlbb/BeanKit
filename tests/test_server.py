@@ -96,6 +96,32 @@ async def test_internal_message_deduplicates_phone_and_bounds_queue(service):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("destination", ["phone", "watch"])
+async def test_delivered_message_has_mark_read_category_and_phone_only_extension(service, destination):
+    backend, _, _ = service
+    field = "push_registration" if destination == "phone" else "command_push_registration"
+    backend.runtime["manager"].watches["a" * 32][field] = {
+        "destination": destination, "device_token": "d" * 64, "environment": "production"}
+    backend.runtime["push"].send = AsyncMock(return_value={"http_status": 202, "apns_status": 200})
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=internal_app(backend)), base_url="http://beankit:3001") as client:
+        assert (await client.post("/message", json={"message": "Unread test", "destination": destination})).status_code == 202
+    for _ in range(100):
+        messages = [call for call in backend.runtime["push"].send.call_args_list
+                    if call.args[1].get("fancontrol", {}).get("notification")]
+        if messages:
+            break
+        await asyncio.sleep(0.02)
+    assert len(messages) == 1
+    target, payload = messages[0].args
+    assert target["destination"] == destination
+    assert payload["aps"]["category"] == "BEANKIT_MESSAGE"
+    assert payload["aps"].get("mutable-content") == (1 if destination == "phone" else None)
+    assert "badge" not in payload["aps"]
+    assert payload["fancontrol"]["watch_id"] == "a" * 32
+    assert payload["fancontrol"]["update_id"]
+
+
+@pytest.mark.asyncio
 async def test_internal_listener_starts_and_stops_with_backend(tmp_path, monkeypatch):
     monkeypatch.setenv("BEANKIT_INTERNAL_PORT", "0")
     app = create_app({"public_url": "https://beankit.test", "private_dir": str(tmp_path)}, FakeHA(tmp_path))

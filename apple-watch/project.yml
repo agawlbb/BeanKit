@@ -8,8 +8,8 @@ settings:
   base:
     SWIFT_VERSION: '5.9'
     DEVELOPMENT_TEAM: FKR675M7PM
-    MARKETING_VERSION: '0.16.1'
-    CURRENT_PROJECT_VERSION: '56'
+    MARKETING_VERSION: '0.17.0'
+    CURRENT_PROJECT_VERSION: '57'
 packages:
   BeanKitCore:
     path: .
@@ -65,7 +65,7 @@ targets:
   BeanKitWatch:
     type: application
     platform: watchOS
-    sources: [WatchApp, AlarmShared]
+    sources: [WatchApp, AlarmShared, MessageShared]
     dependencies:
       - package: BeanKitCore
       - package: AlarmCore
@@ -117,10 +117,12 @@ targets:
   BeanKit:
     type: application
     platform: iOS
-    sources: [PhoneApp, AlarmShared]
+    sources: [PhoneApp, AlarmShared, MessageShared]
     dependencies:
       - package: BeanKitCore
       - package: AlarmCore
+      - target: MessageService
+        embed: true
       - target: BeanKitWatch
         embed: true
         link: false
@@ -165,5 +167,32 @@ targets:
         ITSAppUsesNonExemptEncryption: false
     scheme:
       gatherCoverageData: false
+
+  MessageService:
+    type: app-extension
+    platform: iOS
+    sources: [MessageService, MessageShared]
+    dependencies:
+      - package: BeanKitCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.fancontrol.watch.messages
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+    entitlements:
+      path: MessageService/MessageService.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.fancontrol.watch.alarms]
+    info:
+      path: MessageService/Info.plist
+      properties:
+        CFBundleDisplayName: BeanKit Messages
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        BeanKitAlarmAppGroup: group.dev.fancontrol.watch.alarms
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
 
 

@@ -2,6 +2,14 @@ import XCTest
 @testable import BeanKitCore
 
 final class PhonePageSelectionTests: XCTestCase {
+    func testSettingsAndLegacyPagePersistence() throws {
+        var selection = PhonePageSelection()
+        selection.page = .settings
+        XCTAssertEqual(try JSONDecoder().decode(PhonePageSelection.self, from: JSONEncoder().encode(selection)).page, .settings)
+        let old = Data("{\"page\":\"music\",\"presented\":[]}".utf8)
+        XCTAssertEqual(try JSONDecoder().decode(PhonePageSelection.self, from: old).page, .music)
+        XCTAssertEqual(PhonePage.allCases.last, .settings)
+    }
     func testOpeningPriorityAndManualNavigation() {
         var selection = PhonePageSelection()
         selection.updatePairing("watch-a")

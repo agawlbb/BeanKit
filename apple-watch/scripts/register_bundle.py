@@ -47,6 +47,7 @@ def request(path, body=None):
 for identifier, name in (
     ("dev.fancontrol.watch.watchkitapp.activepanel", "BeanKit Active Panel Complication"),
     ("dev.fancontrol.watch.watchkitapp.alarms", "BeanKit Alarms Complication"),
+    ("dev.fancontrol.watch.messages", "BeanKit Message Service"),
 ):
     result = request("bundleIds?"+urllib.parse.urlencode({"filter[identifier]":identifier}))
     if not result["data"]:
@@ -72,7 +73,7 @@ for identifier in ("dev.fancontrol.watch", "dev.fancontrol.watch.watchkitapp"):
 
 # Group registration and assignment are handled by Xcode automatic provisioning
 # from the three targets' identical entitlements; do not borrow AlarmBeans' group.
-for identifier in ("dev.fancontrol.watch", "dev.fancontrol.watch.watchkitapp", "dev.fancontrol.watch.watchkitapp.alarms"):
+for identifier in ("dev.fancontrol.watch", "dev.fancontrol.watch.watchkitapp", "dev.fancontrol.watch.watchkitapp.alarms", "dev.fancontrol.watch.messages"):
     result = request("bundleIds?"+urllib.parse.urlencode({"filter[identifier]":identifier}))
     matches = [item for item in result["data"] if item["attributes"]["identifier"] == identifier]
     assert len(matches) == 1, "Exact alarm bundle ID missing or ambiguous"
