@@ -42,7 +42,6 @@ jobs:
           device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"].startswith("iPhone") and d["state"]=="Shutdown"))')
           echo "PHONE_TEST_DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
       - run: swift test
       - run: swift test --package-path Packages/AlarmCore
       - name: Typecheck watch sources without building an app
@@ -93,8 +92,14 @@ jobs:
         run: |
           xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKit \
             -destination "platform=iOS Simulator,id=$PHONE_TEST_DEVICE" -jobs 2 \
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES build-for-testing
+          xcrun simctl bootstatus "$PHONE_TEST_DEVICE" -b
+          xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKit \
+            -destination "platform=iOS Simulator,id=$PHONE_TEST_DEVICE" -jobs 2 \
             -parallel-testing-enabled NO CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
-            -resultBundlePath "$RUNNER_TEMP/phone-navigation.xcresult" test
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+            -resultBundlePath "$RUNNER_TEMP/phone-navigation.xcresult" test-without-building
       - name: Save simulator test results for review
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
         uses: actions/upload-artifact@v4
