@@ -1,5 +1,15 @@
 # Unified BeanKit repository
 
+## Phone navigation and message retention — December 4, 2026
+
+The phone uses a shared hamburger menu, with Settings at the bottom, including
+nested screens and app-owned sheets. Unread badges reflect the phone inbox.
+Opening message details or notification Mark Read sets the first read time;
+unread messages stay until read/deleted, and read content expires one hour later.
+This replaces the previous 12-hour arrival-based retention. Preserve read/deletion
+markers against duplicate/late imports, and durable watch-to-phone read receipts.
+These remain separate from physical command, alarm and watch-tile behavior.
+
 ## Current architecture — December 1, 2026
 
 The user approved replacing the custom HA integration with the standalone service

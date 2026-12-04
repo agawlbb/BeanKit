@@ -5,7 +5,7 @@ final class PhoneNavigationTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["--preview-companion", "--preview-messages"]
+        app.launchArguments = ["--preview-companion", "--preview-messages", "-phonePageSelection", ""]
         app.launch()
         XCTAssertTrue(app.buttons["navigation.menu"].waitForExistence(timeout: 10))
     }
@@ -35,7 +35,7 @@ final class PhoneNavigationTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Message"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["navigation.menu"].exists)
         XCTAssertTrue(app.staticTexts["Synthetic message for navigation checks."].exists)
-        let cleared = NSPredicate(format: "value == %@", "")
+        let cleared = NSPredicate(format: "value == nil OR value == %@", "")
         expectation(for: cleared, evaluatedWith: app.buttons["navigation.menu"])
         waitForExpectations(timeout: 3)
         select("alarms")

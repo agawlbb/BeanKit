@@ -1,6 +1,30 @@
+## Phone navigation and messages — 0.17.0
+
+The phone uses a hamburger menu throughout its sections, nested screens and
+app-owned sheets. Settings stays at the bottom. Leaving unsaved edits requires
+Discard Changes or Keep Editing. System file pickers and permission dialogs keep
+their native interface.
+
+Unread counts appear on the app icon, hamburger and Messages menu entry. A message
+becomes read when its details open or Mark Read is tapped on its notification.
+Viewing the list or dismissing a notification does not mark it read. Unread
+messages stay until read or manually deleted; read content expires one hour after
+its first read time. Reopening, retries and duplicates never extend that hour.
+Suspended apps purge expired content on their next execution, before display.
+Previously stored messages migrate as read, with one hour remaining.
+
+The phone notification extension shares only the message store with the app.
+Direct watch Mark Read actions durably queue a receipt until the phone acknowledges
+it; the phone badge updates when delivery completes. No watch inbox or extra alert
+destination is added. Existing alarm, command and music delivery remain separate.
+Open both updated apps once to initialize message state and notification actions;
+system badges require iOS notification badge permission.
+
+See [release and verification status](RELEASE.md).
+
 ## BeanKit Alarms — 0.16.0
 
-iOS/watchOS 26 minimum. Alarms is an additional phone tab and local watch tile,
+iOS/watchOS 26 minimum. Alarms is a phone section and local watch tile,
 with its own complication alongside Active Panel. See [alarm behavior, migration
 and retirement acceptance](ALARMS.md). No backend deployment is required.
 

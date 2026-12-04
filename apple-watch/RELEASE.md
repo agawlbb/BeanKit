@@ -1,3 +1,36 @@
+# Navigation and unread messages — 0.17.0 (57), December 4, 2026
+
+Source implementation is complete; simulator validation and the authorized signed
+TestFlight release are in progress. The server payload update is deployed and
+healthy. Do not treat the source change as installed on either device yet.
+
+Replaces phone tabs with a hamburger throughout nested screens and app-owned
+sheets, with Settings at the bottom and confirmation before discarding unsaved
+edits. App-icon/menu badges count unread messages. Opening message details or
+notification Mark Read records the first read time. Unread messages stay until
+read/deleted; read content expires one hour later, without extending on reopening
+or duplicate delivery. Legacy stored messages migrate as read with one hour left.
+
+An embedded phone notification service shares an atomic, locked inbox with the
+app; background receipt can update the icon without launching the phone UI. Direct
+watch Mark Read persists a receipt until the paired phone acknowledges it,
+including delayed delivery after the retention deadline. AlarmCore and physical
+command outboxes/delegates remain separate. Open both updated apps once.
+
+Server image `beankit:vm-ba56e3c` is deployed at01:29:17UTC, manifest
+`87bb6eb7c07831be0292940d0826f27719f9949538faee463d99b101623de756`.
+405 exact-image Python regressions passed with network disabled and unchanged
+192MiB/no swap/PIDs64. All411 initial development regressions and25 focused final
+message/API cases passed; PHP relay tests passed separately in development.
+Only BeanKit changed; HTTPS health/HA connection, zero restarts/OOM, and payload
+capability verified without sending a notification. Infrastructure pin `a6328d7`.
+
+Remaining paired-device checks: actual phone/forwarded-watch/direct-watch Mark Read,
+badge permission/background APNs receipt, offline watch receipt recovery and
+one-hour cleanup after suspension. Simulator/core checks cannot establish those
+OS/device outcomes. No production notification or physical command was used as a
+test. Existing alarm dismissal acceptance remains recorded in ALARMS.md.
+
 # Build56 paired-device acceptance — December 4, 2026
 
 Owner retested phone Stop with watch showing the system alarm notification.

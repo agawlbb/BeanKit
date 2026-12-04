@@ -1,5 +1,24 @@
 # BeanKit server
 
+## Message notification actions — December 4, 2026
+
+Deployed server source `ba56e3c` adds the `BEANKIT_MESSAGE` notification category
+to message alerts and `mutable-content: 1` only for phone destinations. The phone's
+notification service extension owns unread badge calculation; the server never
+guesses a badge count from APNs attempts. Command outcomes and snapshot pushes
+retain their existing destinations and payloads. Older apps remain compatible;
+the phone/watch update is required for Mark Read and the new navigation/badges.
+
+Image `beankit:vm-ba56e3c`, manifest
+`87bb6eb7c07831be0292940d0826f27719f9949538faee463d99b101623de756`,
+was deployed at `2026-12-04T01:29:17Z` with unchanged192MiB/no swap/PIDs64.
+Only BeanKit changed; HTTPS health and HA connectivity passed with zero restarts
+or OOM. No active commands/pending notifications existed before deployment.
+405 Python regressions passed in the exact network-isolated image at production
+limits; the separate PHP relay tests passed in development. No physical commands
+or synthetic notifications were sent to production. See the app release record
+for the coordinated delivery and remaining device checks.
+
 ## Watch-owned tile navigation — December 2, 2026
 
 The watch restores its own last selected tile across server configuration edits.

@@ -25,7 +25,12 @@ enum MessageNotifications {
     }
     #if os(iOS)
     static var store: MessageStore? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--preview-companion") {
+            return MessageStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("BeanKitPreviewMessages"))
+        }
+        #endif
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
             .map { MessageStore(root: $0.appendingPathComponent("Messages", isDirectory: true)) }
     }
     #endif

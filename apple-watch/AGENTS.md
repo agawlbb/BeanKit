@@ -1,5 +1,19 @@
 ## Product scope
 
+## Phone navigation and messages — December 4, 2026
+
+Use the shared hamburger menu on all app-owned phone screens and sheets, with
+Settings pinned at the bottom. Preserve unsaved-edit confirmation and system-owned
+dialogs. Read status is independent of navigation presentation history: opening
+message details or tapping notification Mark Read sets the earliest read time.
+Unread messages remain until read/deleted; read content expires one hour later.
+Duplicates and late watch receipts never restart retention or resurrect content.
+App-icon/menu badges use the phone shared inbox, never APNs attempt counts.
+Keep the message extension/store/read receipts separate from AlarmCore and durable
+physical commands. PhoneModel/WatchCompanion remain the only WCSession delegates.
+Release/device verification is recorded in RELEASE.md; do not infer physical or
+APNs receipt acceptance from automated checks.
+
 ## Device-local alarms — December 3, 2026
 
 The approved AlarmBeans merge adds Alarms on phone and watch plus a distinct
