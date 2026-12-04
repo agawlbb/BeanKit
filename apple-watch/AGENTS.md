@@ -18,7 +18,7 @@ device checks on December 3, with both old alarms stopped. Those checks are not
 claimed passed. Retirement is complete: the verified Samba archive is retained,
 local source is removed, and owner-side Apple/GitHub removals are independently
 verified. Preserve the archive. Dismissal delivery fixes are released in0.16.1(56);
-paired-device checks remain pending in ALARMS.md. Build55 predates those fixes.
+paired-device dismissal acceptance is recorded in ALARMS.md. Build55 predates those fixes.
 
 ## Current backend — December 1, 2026
 
@@ -259,7 +259,7 @@ runner and billing documentation before use. If a job cannot complete on a
 standard runner, report the limitation instead of switching to a paid runner.
 Build and release authorization requirements still apply.
 
-Phone-to-watch Stop remains unverified after the build56 device report; watch
-app state was unknown. Watch-to-phone Stop passed owner testing. The unreleased
-phone pending-status/retry correction requires an explicitly requested app build.
-See apple-watch/ALARMS.md (ALARMS.md from the Apple directory).
+Build56 dismissal retest accepted: watch-to-phone Stop works; phone-to-watch Stop
+from the watch system alarm screen completes when BeanKit is opened on watch,
+as required by watchOS scheduled-session invalidation rules. Owner reports no
+further issues. The unshipped pending-status UI change was withdrawn; no new build.

@@ -124,36 +124,28 @@ pending state where watchOS cannot invalidate a background scheduled session.
 OSLog category AlarmDelivery correlates queued/send/receive/ack/error events by
 occurrence UUID and numeric transport code, without tokens, URLs or message bodies.
 
-## Build56 paired-device result — December 4, 2026
+## Build56 paired-device acceptance — December 4, 2026
 
-Owner confirms watch Stop now cancels the phone correctly. Phone lock-screen Stop
-still left the watch alarming; unlocking/foregrounding the phone did not recover
-it. Owner is unsure whether BeanKit was active on watch or the system alarm alert
-was showing. Do not claim phone-to-watch acceptance passed or attribute this
-incident conclusively to transport or app state.
+Owner confirms watch Stop now cancels the phone correctly. On retest, phone Stop
+left the watch alarming while its system alarm notification was showing; opening
+BeanKit on watch immediately completed cancellation. Owner accepts this OS
+restriction and reports no further app issues. This closes the dismissal follow-up;
+it does not claim remote cancellation can invalidate an inactive scheduled session.
 
-Apple documents that sessions started with start(at:) may only be invalidated
-while the watch app is active:
+Apple requires the watch app to be active for invalidate() on sessions started
+with start(at:):
 https://developer.apple.com/documentation/watchkit/wkextendedruntimesession/invalidate()
-The system alert can also invalidate its session using its own Stop button.
-Foregrounding only the phone cannot lift this watchOS constraint. No supported
-background invalidation workaround is established; preserve native haptics and
-phone fallback rather than bypassing scheduling requirements.
+The watch system alert can stop its session using its own Stop button. Foregrounding
+only the phone cannot lift this watchOS constraint. Durable cancellation remains
+pending until the watch can finish; native haptics/fallback are preserved.
 
-Source a854884 fixes an independent misleading phone presentation: cancellationPending
-previously appeared Inactive, hid Stop and suppressed the issue. It now shows Stop
-pending, Retry stop and the actual cancellation error until completion. This UI
-fix is not yet built/released and does not establish remote background Stop.
-Next paired check: note watch screen state and phone error, then open BeanKit on
-watch while cancellation is pending; confirm local invalidation and acknowledgment.
-If watch was already active, collect AlarmDelivery receive/rejection events to
-separate transport failure from local scheduler failure. Never record both stopped
-until local cancellation and peer acknowledgment succeed.
+The unshipped phone pending-status UI change a854884 was withdrawn after this
+accepted retest; no new build/release is required. Released0.16.1(56) remains current.
 
 ## BeanKit dismissal follow-up
 
 These are the original build55 reports, accepted for retirement. The source fix
-above closes identified code gaps; hardware verification remains pending.
+above closes identified code gaps; the accepted build56 retest is recorded above.
 
 1. Watch system-alarm Stop immediately backgrounds the app. Phone cancellation
    does not finish while it is backgrounded; opening BeanKit on Watch immediately

@@ -1,14 +1,13 @@
-# Unreleased cancellation status correction — December 4, 2026
+# Build56 paired-device acceptance — December 4, 2026
 
-Owner confirms0.16.1(56) watch-to-phone Stop works. Phone lock-screen Stop left
-watch alarming even after foregrounding phone; watch app state is unknown.
-Phone-to-watch acceptance remains incomplete. See ALARMS.md for the documented
-watchOS active-app invalidation constraint and next device check.
+Owner retested phone Stop with watch showing the system alarm notification.
+Cancellation remained pending there and completed upon opening BeanKit on watch.
+This confirms the documented watchOS active-app restriction for invalidating
+sessions started with start(at:). Watch-to-phone Stop also passed. Owner accepted
+this OS behavior and reported no further app issues. No additional release needed.
 
-Source a854884 corrects phone cancellationPending presentation: show Stop pending,
-retain Retry stop and show the actual error instead of Inactive with no action.
-No transport or native scheduling change; no build, release or deployment requested
-for this follow-up. App delivery remains pending; build56 does not contain this UI fix.
+The unshipped phone pending-status UI change a854884 was withdrawn; app source
+remains equivalent to released0.16.1(56). No new app build or deployment. See ALARMS.md.
 
 # Paired-alarm dismissal fixes — 0.16.1 (56), December 4, 2026
 
