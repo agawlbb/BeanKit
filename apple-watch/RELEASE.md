@@ -1753,3 +1753,15 @@ Simulator captures are synthetic rendering checks; automated tests do not prove
 physical delivery, playback or vehicle behavior. iOS background work remains
 opportunistic, including when Background App Refresh is disabled or an app is
 force-quit. Wear OS development/build/test/lint remains paused and untouched.
+# Prepared Car Automations and direct-provider source — December 4, 2026
+
+Not an app release. Source `5aff34f` adds Car Automations status/settings and the
+1.5-second vehicle-entry delay on opening and Settings return. Corresponding
+server source and FlightSync `1dd97d7` must be deployed before releasing these apps.
+Exact-source core/AlarmCore tests and iPhone/watch/both-complication SDK checks
+passed on standard `xcode-27` in
+[run 47441883353](https://github.com/agawlbb/BeanKit/actions/runs/47441883353).
+No simulator app, signed archive, upload, deployment or physical command was run.
+Installed-device inline editing, colors, menu navigation, time-zone formatting,
+swipe/wrist-down wake suppression and user-authorized Tesla outcomes remain checks
+for a separately requested app build/release. Existing alarm acceptance is unchanged.

@@ -50,8 +50,11 @@ HA-outage delivery, duplicate acceptance, ambiguous horn recovery, wake persiste
 status boundaries/ETA and settings revision/validation checks. Python compilation
 passes without generated caches. FlightSync publisher/shared progress: 66 pass.
 Its optional MariaDB check stopped at the existing-table preservation guard; the
-occupied test table was left untouched. Apple SDK/core verification follows push;
-no simulator/signed app build, deployment or physical command is authorized here.
+occupied test table was left untouched. Exact source `5aff34f` passed Apple core,
+AlarmCore and phone/watch/both-complication SDK verification in
+[run 47441883353](https://github.com/agawlbb/BeanKit/actions/runs/47441883353)
+on standard `xcode-27`. No simulator/signed app build, deployment or physical
+command was performed. Task pytest8/9/10 scratch was removed; no artifact retained.
 
 ## Message notification actions — December 4, 2026
 
