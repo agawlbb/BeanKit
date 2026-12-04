@@ -258,3 +258,8 @@ standard examples include `ubuntu-latest`, `windows-latest`, `macos-15`, and
 runner and billing documentation before use. If a job cannot complete on a
 standard runner, report the limitation instead of switching to a paid runner.
 Build and release authorization requirements still apply.
+
+Phone-to-watch Stop remains unverified after the build56 device report; watch
+app state was unknown. Watch-to-phone Stop passed owner testing. The unreleased
+phone pending-status/retry correction requires an explicitly requested app build.
+See apple-watch/ALARMS.md (ALARMS.md from the Apple directory).
