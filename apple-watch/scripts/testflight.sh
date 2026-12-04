@@ -81,6 +81,12 @@ with tempfile.TemporaryDirectory() as temp:
             assert info['BeanKitAlarmAppGroup']=='group.dev.fancontrol.watch.alarms'
 PY
 if [[ "${UPLOAD:-false}" == true ]]; then
+  if [[ -n "${VALIDATION_RUN_ID:-}" ]]; then
+    [[ "$VALIDATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+    test "$(gh run view "$VALIDATION_RUN_ID" --json headSha --jq .headSha)" = "$GITHUB_SHA"
+    test "$(gh run view "$VALIDATION_RUN_ID" --json workflowName --jq .workflowName)" = 'Core tests'
+    gh run watch "$VALIDATION_RUN_ID" --exit-status --interval 15
+  fi
   python3 - <<'PY'
 import plistlib
 from pathlib import Path

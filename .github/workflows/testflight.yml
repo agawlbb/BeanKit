@@ -10,11 +10,16 @@ on:
         description: Upload signed build to TestFlight
         type: boolean
         default: false
+      validation_run:
+        description: Optional successful Core tests run for this exact source (waits before upload)
+        type: string
+        default: ''
 defaults:
   run:
     working-directory: apple-watch
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: testflight
   cancel-in-progress: false
@@ -53,6 +58,8 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       UPLOAD: ${{ inputs.upload }}
+      VALIDATION_RUN_ID: ${{ inputs.validation_run }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - name: Select and verify stable Xcode 27.2 and SDKs
