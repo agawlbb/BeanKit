@@ -13,7 +13,7 @@ Image `beankit:vm-ba56e3c`, manifest
 `87bb6eb7c07831be0292940d0826f27719f9949538faee463d99b101623de756`,
 was deployed at `2026-12-04T01:29:17Z` with unchanged192MiB/no swap/PIDs64.
 Only BeanKit changed; HTTPS health and HA connectivity passed with zero restarts
-or OOM. No active commands/pending notifications existed before deployment.
+or OOM. No active watch commands/pending notifications existed before deployment.
 405 Python regressions passed in the exact network-isolated image at production
 limits; the separate PHP relay tests passed in development. No physical commands
 or synthetic notifications were sent to production. See the app release record

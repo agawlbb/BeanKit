@@ -1,5 +1,8 @@
 ## Phone navigation and messages — 0.17.0
 
+Implemented in source; app release awaits the new notification extension's Apple
+App Group/provisioning setup. Current TestFlight remains0.16.1(56).
+
 The phone uses a hamburger menu throughout its sections, nested screens and
 app-owned sheets. Settings stays at the bottom. Leaving unsaved edits requires
 Discard Changes or Keep Editing. System file pickers and permission dialogs keep
@@ -37,7 +40,7 @@ behavior is retained. The watch can refresh flights directly without the phone.
 The custom HA integration is retired from deployable source. The server and native
 HA connection are deployed. Phone-led provisioning uses the configured phone to
 connect its OS-paired watch automatically, retaining panels and downloaded music.
-Released to the existing Internal TestFlight group: **0.15.1 (54)**. The watch restores the watch's last locally selected tile across
+Released to the existing Internal TestFlight group: **0.16.1 (56)**. The watch restores the watch's last locally selected tile across
 configuration changes. Playing podcasts override opening only; swipes remain
 available. Stop Exercise selects Driving Blue immediately on the watch while
 its durable command continues independently. Server tile-selection rules and
@@ -47,7 +50,7 @@ See [setup, APIs and cutover](../server/README.md).
 
 The release records below describe previously installed versions.
 
-**Current TestFlight release:** 0.15.1 (54), iOS 17+ and watchOS 10+.
+**Current TestFlight release:** 0.16.1 (56), iOS26+ and watchOS26+.
 Both apps use BeanKit exclusively. The configured phone automatically supplies
 the server to its OS-connected watch and links back after enrollment. Existing
 panels, preferences and downloaded music are retained. Open both updated apps;

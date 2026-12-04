@@ -1,8 +1,17 @@
 # Navigation and unread messages — 0.17.0 (57), December 4, 2026
 
-Source implementation is complete; simulator validation and the authorized signed
-TestFlight release are in progress. The server payload update is deployed and
-healthy. Do not treat the source change as installed on either device yet.
+Source implementation is complete and pushed. The server deployment is finished
+and verified. The authorized app release is blocked by provisioning for the new
+message notification extension; build57 has not been uploaded. Current TestFlight
+remains0.16.1(56). Do not treat the navigation/message changes as installed yet.
+
+Apple registered `dev.fancontrol.watch.messages` (bundle ID FG4UGD36RP) and enabled
+its App Groups capability. Release attempt47245515837 failed before archive/upload:
+Xcode reported authentication failure and no development provisioning profile for
+that extension. Assign the existing `group.dev.fancontrol.watch.alarms` group to
+BeanKit Message Service in Apple Developer, then retry the already-authorized
+release. Reuse the permanent signing identity; no new group/certificate is needed.
+The failed attempt retained zero artifacts and ran temporary signing cleanup.
 
 Replaces phone tabs with a hamburger throughout nested screens and app-owned
 sheets, with Settings at the bottom and confirmation before discarding unsaved
@@ -13,7 +22,8 @@ or duplicate delivery. Legacy stored messages migrate as read with one hour left
 
 An embedded phone notification service shares an atomic, locked inbox with the
 app; background receipt can update the icon without launching the phone UI. Direct
-watch Mark Read persists a receipt until the paired phone acknowledges it,
+watch Mark Read synchronously writes an atomic receipt journal before completing
+the action and retains it until the paired phone acknowledges it,
 including delayed delivery after the retention deadline. AlarmCore and physical
 command outboxes/delegates remain separate. Open both updated apps once.
 
@@ -24,6 +34,32 @@ Server image `beankit:vm-ba56e3c` is deployed at01:29:17UTC, manifest
 message/API cases passed; PHP relay tests passed separately in development.
 Only BeanKit changed; HTTPS health/HA connection, zero restarts/OOM, and payload
 capability verified without sending a notification. Infrastructure pin `a6328d7`.
+
+182 BeanKitCore tests,65 AlarmCore tests and iPhone/watch/message-extension/
+complication SDK typechecks pass on current application source28394f5 in47249114342
+and current workflow/source4833c07 in47251891174. No passing checks were repeated
+solely for the final documentation update.
+
+UI automation remains unverified.47242614201 built the simulator apps but failed
+XCTest accessibility startup before assertions;47245430742/47246936533 could not
+launch the absent Simulator GUI app. Headless47248265273 and optimized47252491864
+reached the unchanged25-minute standard-runner limit while compiling, before UI
+assertions started. The latter overlaps boot/compilation and builds only the host
+simulator architecture; no larger/paid runner or increased timeout was used.
+Both completed as cancelled; the earlier empty result artifact was deleted and
+the final run retained zero artifacts. Simulator fixtures are isolated from real
+pairing/alarms/credentials. Do not describe these UI or paired-device checks as
+passed. The first release attempt never uploaded build57.
+
+Cleanup verified after the interruption: VM build/messages-20261204, its4GiB
+build/.messages-20261204.ext4 backing, task-only build/.messages-block device node,
+both host/development mounts and underlying preparation files are absent; loop
+detached. Source/image exports, disposable test dependencies/cache, reviewed raw
+logs, local test image and superseded VPS image removed. Builder stopped and
+original shared cache preserved. VPS temporary Compose absent; no VPS image archive
+was created. VM94GiB free. No task artifact remains; permanent signing credentials
+and AlarmBeans archive A-033 are untouched. See shared deferred-work entry D-113
+for the Apple provisioning/app-release blocker.
 
 Remaining paired-device checks: actual phone/forwarded-watch/direct-watch Mark Read,
 badge permission/background APNs receipt, offline watch receipt recovery and
