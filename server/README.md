@@ -362,8 +362,9 @@ are bounded to 4096 and retained until 24 hours after expiry. A full queue retur
   twelve hours); compatible phone/watch clients honor this deadline while older
   snapshots retain their three-minute source-age check. This replaces a producer
   polling heartbeat; notifications and existing physical-command guards remain
-  unchanged. The new client compatibility is source-only until an authorized
-  app release, coordinated with FlightSync's calendar-push server rollout.
+  unchanged. The coordinated server/app rollout completed December7,2026 with
+  phone/watch0.18.1(59); the backend independently bounds availability by the
+  absolute source deadline, so delayed receipt cannot extend stale evidence.
 - `POST /v1/services/selection` is retired and returns 410. Existing selection
   capabilities no longer authorize any action. Tile navigation belongs to the watch.
 
@@ -470,3 +471,24 @@ Notification queue acceptance is not proof of phone receipt; no synthetic messag
 was sent during deployment. The earlier requested manual receipt alert is separate.
 
 BeanKit notification deployment — December 2, 2026: finished and verified. Source a603979 deployed as beankit:vm-a603979, manifest deec17299f5427e3fc58c5da22b1f210a29e95cf60e95a7b13cf8c7f29f42339; infrastructure b15b96f. Only BeanKit restarted, healthy/HA connected/zero restarts; 192MiB/no swap/PIDs64 unchanged. No active commands before restart. HTTPS health and deployed absence of persistent_notification verified; watch alerts retained. All 409 source tests/compilation passed. No physical commands or synthetic notifications sent. VM build/deploy-a603979 and build/.deploy-a603979.ext4 removed with image export/context/task builder cache; worker stopped/shared cache preserved. No VPS archive or staging created; superseded 42be797 image removed after no-container check. VM112GiB/VPS29GiB free. No deployment/app build pending or task artifacts retained.
+
+
+## FlightSync source freshness lease — deployed December 7, 2026
+
+Owner-requested coordinated rollout finished and verified: backendc065b05 as
+beankit:vm-c065b05, manifest001ff4cfeaec72322ca21ab6e4912db64deb128258d7c7999f6c47c73481792f,
+config577a44a218bedaa17ada06c8f710d590d1cdb439e3988d1381ea7eda02d2743f,
+archiveSHA256567e4813f8de909ffd70d791b56758a404652e1c871bd822d5c646a08bc5e532.
+Started17:24:25.236506711UTC, healthy/zero restarts/OOM; existing192MiB/no swap/
+PIDs64, shares1024, mounts/networks/pairing and all31 runtime dependency versions
+preserved. Exact-image101 API/delivery/rule/operation regressions passed offline.
+Source deadlines are validated and enforced independently of receipt TTL.
+No schema migration, physical command or synthetic notification was submitted.
+
+FlightSyncf2fc635 and app0.18.1(59) are deployed/released; live projections agree.
+The existing HA outage preceded the rollout (ha_connected=false); Tessie remains
+connected. No HA restart or restoration of the retired FlightSync consumer.
+Thirteen other container IDs remain unchanged. Exact task staging/exports/cache,
+local verification images, superseded VPS images and processing artifact were
+removed, shared builder cache restored/stopped. No deployment/app build pending.
+See ../apple-watch/RELEASE.md and FlightSync/docs/DEPLOYMENT.md for release/idle proof.

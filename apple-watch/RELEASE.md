@@ -1,14 +1,45 @@
-## FlightSync calendar push freshness — 0.18.1 (59), December 7, 2026 (release in progress)
+# FlightSync calendar push freshness — 0.18.1 (59), December 7, 2026
 
-FlightTrip accepts FlightSync's optional source_valid_until deadline and retains
-it through phone/watch offline caches. An unchanged push-backed calendar stays
-available until that deadline; the existing three-minute fallback remains for
-older payloads. Invalid, reversed or over-twelve-hour leases are rejected.
-This is a compatibility requirement for FlightSync's removal of minute polling.
-The owner explicitly requested the coordinated server deployment and app release.
-Build 59 is being prepared for the existing Internal TestFlight group; do not
-claim upload, Apple processing or device installation until verified. Compatibility
-source a839b4a passed 183 core tests and all SDK typechecks in Core tests47855957599.
+Finished and verified:0.18.1(59) is available in the existing Internal TestFlight
+group. Update both phone and watch and open each once. Apple build
+7b695271-b8c7-4623-9b58-216294f93db3 is VALID, not expired, IN_BETA_TESTING,
+autoNotifyEnabled=true and usesNonExemptEncryption=false. Existing group
+b10514ca-fe63-46a3-bb49-fa216e5252e3 membership was independently read back;
+tester audience is unchanged.
+
+Exact signed source1f69c4de33a86a804637a78218bfbb3540bf000f, tagv0.18.1-build59.
+[Release47874804880](https://github.com/agawlbb/BeanKit/actions/runs/47874804880)
+passed183 core tests, signed archive/export, deep signature and production APNs/
+App Group/version checks for phone/watch/message service and complications,
+upload, Apple processing/Internal access and temporary signing cleanup on standard
+xcode-27. Core tests47874588917 passed SDK typechecks. AlarmCore's host package
+reported zero tests; no prior65-test result is attributed to this release.
+No simulator UI/device receipt check is claimed. Processing artifact16087636616
+was removed; release run artifact count0. No IPA/archive was downloaded. Permanent
+signing identity/keys and existing provisioning access are preserved.
+
+FlightTrip accepts optional source_valid_until and retains it through phone/watch
+offline caches. Quiet push-backed calendars stay available until this deadline;
+older payloads retain the three-minute fallback. Invalid/reversed/over-twelve-hour
+leases are rejected. This changes freshness only, with no new UI or physical action.
+
+The coordinated deployment is complete: FlightSyncf2fc635 uses Google push and
+sleeps between changes/deadlines/real delivery retries; BeanKit backendc065b05
+also enforces the absolute source deadline, so late receipt cannot extend stale
+evidence. Its31 runtime dependency versions,192MiB/no-swap/PIDs64 and private
+state/pairing/credentials were preserved;101 exact-image regressions passed.
+FlightSync and BeanKit live projections agree. The live192-second quiet window
+opened zero background DB connections, with only three explicit final health
+reads. Thirteen unrelated container IDs and Caddy's container are unchanged.
+The retired HA FlightSync consumer was not restored; existing HA connectivity
+was down before/after while Tessie stayed connected. No HA restart, synthetic
+notification, calendar edit, physical command or live FlightAware validation call.
+
+All task VM/VPS staging, exports/recipes/cache and unused/superseded images were
+removed. Shared builder cache was restored and stopped. No deployment/app build
+remains pending; installation/receipt on the user's devices remains manual.
+
+---
 
 # Car Automations and direct Tesla providers — 0.18.0 (58), December 4, 2026
 
