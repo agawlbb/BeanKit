@@ -250,6 +250,30 @@ async def test_flight_publish_idempotency_scope_and_expiry(service):
 
 
 @pytest.mark.asyncio
+async def test_flight_source_lease_expires_even_when_a_delayed_delivery_has_ttl_remaining(service):
+    backend, client, _ = service
+    now = datetime.now(timezone.utc)
+    source = now - timedelta(minutes=30)
+    deadline = now + timedelta(minutes=35)
+    value = {"event_id": "flights:lease", "watch_id": "a"*32, "type": "flights", "version": 1,
+             "revision": 1, "ttl_seconds": 3900, "payload": {"version": 1, "available": True,
+             "flights": [], "source_last_success": source.isoformat(), "source_valid_until": deadline.isoformat()}}
+    headers = {"Authorization": "Bearer service-synthetic"}
+    assert (await client.post("/v1/services/data", json=value, headers=headers)).status_code == 202
+    assert backend.flight_snapshot("a"*32)["available"] is True
+    from unittest.mock import patch
+    with patch("server.beankit.app.time.time", return_value=deadline.timestamp()):
+        assert backend.state["data"]["a"*32]["flights"]["expires"] > deadline.timestamp()
+        assert backend.flight_snapshot("a"*32)["available"] is False
+    assert backend.state["data"]["a"*32]["flights"]["payload"]["available"] is True
+    for bad in ("invalid", source.isoformat(), (source+timedelta(hours=13)).isoformat()):
+        rejected = copy.deepcopy(value)
+        rejected["payload"]["source_valid_until"] = bad
+        rejected.update(event_id="flights:bad-"+str(uuid.uuid4()), revision=2)
+        assert (await client.post("/v1/services/data", json=rejected, headers=headers)).status_code == 400
+
+
+@pytest.mark.asyncio
 async def test_notification_saved_and_watch_route_is_separate(service):
     backend, client, _ = service
     value = {"event_id": "alert:1", "watch_id": "a"*32, "destination": "watch", "message": "Synthetic failure"}

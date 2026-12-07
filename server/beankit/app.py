@@ -27,7 +27,7 @@ from .domain.protocol import address, devices, seal_response, envelope
 from .domain import companion, vehicle_operations as operations
 from .domain.push import PushCoordinator, registration
 from .domain.notifications import notification_text
-from .rules import Rules, RULES
+from .rules import Rules, RULES, instant
 from .providers import Providers
 from .car_automations import CarAutomations
 
@@ -97,9 +97,13 @@ def flight_data(value):
                     raise ValueError("Invalid inbound field")
     if value.get("source_last_success") is not None and not isinstance(value["source_last_success"], str):
         raise ValueError("Invalid source timestamp")
+    if value.get('source_valid_until') is not None:
+        source = instant(value.get('source_last_success'))
+        deadline = instant(value['source_valid_until'])
+        if source is None or deadline is None or not 0 < deadline - source <= 43200:
+            raise ValueError('Invalid source freshness deadline')
     trip = value.get('trip_status')
     if trip is not None:
-        from .rules import instant
         if not isinstance(trip, dict) or trip.get('on_trip') is not None and type(trip['on_trip']) is not bool:
             raise ValueError('Invalid trip status')
         for key in ('next_trip_start', 'next_trip_end'):
@@ -294,7 +298,10 @@ class Backend:
         if record is None:
             return {"version": 1, "available": False, "flights": [], "beankit_configured": False}
         result = copy.deepcopy(record["payload"])
-        if time.time() > record["expires"]:
+        deadline = instant(result.get('source_valid_until'))
+        if (time.time() > record["expires"] or
+                result.get('source_valid_until') is not None and
+                (deadline is None or time.time() >= deadline)):
             result["available"] = False
         result["beankit_configured"] = True
         result["generation"] = record["generation"]
