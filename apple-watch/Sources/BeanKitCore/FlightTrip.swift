@@ -32,10 +32,18 @@ public struct FlightTrip: Codable, Sendable, Equatable {
     public let available: Bool
     public let flights: [TripFlight]
     public let source_last_success: String?
+    public let source_valid_until: String?
     public let focused_flight_index: Int?
     public func validated() throws -> FlightTrip {
         guard version == 1, flights.count <= 200,
               focused_flight_index.map({ $0 >= 0 && $0 < max(1, flights.count) }) ?? true else { throw ControlError.invalidResponse }
+        if let lease = source_valid_until {
+            guard let until = FlightPresentation.departure(lease),
+                  let source = FlightPresentation.departure(source_last_success),
+                  until > source, until.timeIntervalSince(source) <= 43200 else {
+                throw ControlError.invalidResponse
+            }
+        }
         for flight in flights {
             guard !flight.number.isEmpty, flight.number.count <= 160,
                   !flight.city_pair.isEmpty, flight.city_pair.count <= 160,
@@ -69,7 +77,12 @@ public struct FlightTrip: Codable, Sendable, Equatable {
     }
     public func state(now: Date = Date()) -> [String: Any] {
         let source = FlightPresentation.departure(source_last_success)
-        let fresh = available && source.map { (0...180).contains(now.timeIntervalSince($0)) } == true
+        let fresh: Bool
+        if let until = FlightPresentation.departure(source_valid_until) {
+            fresh = available && now < until && source.map { now >= $0 } == true
+        } else {
+            fresh = available && source.map { (0...180).contains(now.timeIntervalSince($0)) } == true
+        }
         var raw = (try? JSONEncoder().encode(flights)).flatMap {
             try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]]
         } ?? []

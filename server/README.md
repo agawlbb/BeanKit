@@ -357,6 +357,13 @@ are bounded to 4096 and retained until 24 hours after expiry. A full queue retur
   `revision`, and `payload` using the existing FlightSync snapshot format. Data
   and its acceptance record commit together. Superseded revisions return 409.
   Stored snapshots are readable by both apps; expired data is marked unavailable.
+  FlightSync push snapshots may include an absolute source_valid_until timestamp.
+  The producer bounds the delivery TTL to the remaining source lease (at most
+  twelve hours); compatible phone/watch clients honor this deadline while older
+  snapshots retain their three-minute source-age check. This replaces a producer
+  polling heartbeat; notifications and existing physical-command guards remain
+  unchanged. The new client compatibility is source-only until an authorized
+  app release, coordinated with FlightSync's calendar-push server rollout.
 - `POST /v1/services/selection` is retired and returns 410. Existing selection
   capabilities no longer authorize any action. Tile navigation belongs to the watch.
 

@@ -1,3 +1,14 @@
+## FlightSync calendar push freshness — December 7, 2026 (source only)
+
+FlightTrip accepts FlightSync's optional source_valid_until deadline and retains
+it through phone/watch offline caches. An unchanged push-backed calendar stays
+available until that deadline; the existing three-minute fallback remains for
+older payloads. Invalid, reversed or over-twelve-hour leases are rejected.
+This is a compatibility requirement for FlightSync's removal of minute polling.
+A new phone/watch app build/release is needed before the coordinated FlightSync
+push rollout; none was requested or performed. Core regression and SDK typecheck
+results are recorded by the source commit's standard Core tests workflow.
+
 # Car Automations and direct Tesla providers — 0.18.0 (58), December 4, 2026
 
 Finished and verified: BeanKit and FlightSync are deployed, and 0.18.0 (58) is

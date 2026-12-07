@@ -91,6 +91,22 @@ final class FlightTripTests: XCTestCase {
         XCTAssertNil(try trip().flights[0].crew) // Existing caches remain compatible.
     }
 
+    func testPushCalendarLeaseSurvivesOfflineRoundTripAndExpiresWithoutPolling() throws {
+        var raw = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(trip())) as? [String: Any])
+        raw["source_valid_until"] = "2026-11-24T12:05:00Z"
+        let value = try JSONDecoder().decode(FlightTrip.self, from: JSONSerialization.data(withJSONObject: raw)).validated()
+        let restored = try JSONDecoder().decode(FlightTrip.self, from: JSONEncoder().encode(value))
+        XCTAssertEqual(restored.source_valid_until, value.source_valid_until)
+        XCTAssertEqual(restored.state(now: try date("2026-11-24T11:30:00Z"))["available"] as? Bool, true)
+        XCTAssertEqual(restored.state(now: try date("2026-11-24T12:05:00Z"))["available"] as? Bool, false)
+        raw["source_valid_until"] = "invalid"
+        XCTAssertThrowsError(try JSONDecoder().decode(FlightTrip.self,
+            from: JSONSerialization.data(withJSONObject: raw)).validated())
+        raw["source_valid_until"] = "2026-11-24T10:00:00Z"
+        XCTAssertThrowsError(try JSONDecoder().decode(FlightTrip.self,
+            from: JSONSerialization.data(withJSONObject: raw)).validated())
+    }
+
     func testFullTripRetainsOrderAndFlightNumber() throws {
         let value = try trip()
         XCTAssertEqual(value.flights.map(\.number), ["AA123", "AA456"])
