@@ -63,7 +63,7 @@ async def test_home_minimum_and_forecast_failure(service):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('capacity,hours,temp,target', [(16,11,40,100),(16,11,50,95),(32,5,51,90),(16,9,40,100),(0,11,40,None),(20,11,50,95)])
+@pytest.mark.parametrize('capacity,hours,temp,target', [(16,11,40,100),(16,11,50,95),(32,5,51,90),(16,9,40,100),(0,11,40,100),(20,11,50,95)])
 async def test_work_charge_windows(service, capacity, hours, temp, target):
     b, r = await prepare(service)
     now = datetime.now(timezone.utc).timestamp()

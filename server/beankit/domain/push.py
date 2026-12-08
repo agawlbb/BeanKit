@@ -108,6 +108,13 @@ class PushCoordinator:
     def queue(self, watch_id, reason):
         if self.closed or not self.enabled:
             return
+        watch = self.runtime['manager'].watches.get(watch_id)
+        if watch and watch.get('push_registration', {}).get('destination') == 'phone':
+            if reason == 'active_panel_state':
+                return
+            topic = 'flights' if reason == 'flights' else 'configuration'
+            versions = watch.setdefault('refresh_versions', {})
+            versions[topic] = max(versions.get(topic, 0) + 1, int(time.time() * 1000))
         # Prefer selection/configuration over ordinary state bursts.
         if reason != "active_panel_state" or watch_id not in self.pending:
             self.pending[watch_id] = reason
@@ -259,7 +266,8 @@ class PushCoordinator:
                             and watch.get("owner_id") == owner_id and same_credential
                             and owner is not None and owner.is_active and owner.is_admin)
                 payload = {"aps": {"content-available": 1},
-                           "fancontrol": {"refresh": True, "update_id": attempt["update_id"], "watch_id": watch_id}}
+                           "fancontrol": {"refresh": True, "update_id": attempt["update_id"], "watch_id": watch_id,
+                                          "versions": dict(watch.get('refresh_versions', {}))}}
                 status = await self.send(target, payload, update_id=attempt["update_id"], push_type="background",
                                          collapse_id="fancontrol-refresh", current=current)
                 attempt.update(status="accepted_by_apns" if self.status(status) == 202 else "apns_failed", apns_result=status,

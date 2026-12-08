@@ -1,5 +1,18 @@
 # Unified BeanKit repository
 
+## Event-driven scheduling — December 8, 2026
+
+Use events and one-shot deadlines instead of idle rule/queue/provider scans.
+Home/work charge-limit preparation requires location, not a plug report; alert
+on wrong location or unresolved temporary failures. Verify the limit ten minutes
+after dispatch, read-only with no wake/reissue. Work capacity monitoring remains
+five-minute within its trip window while at work and plugged in, stopping on
+confirmed departure/unplugging. Phone screens load on entry and use scoped
+foreground events; APNs background fetches only changed flight/configuration data.
+No recurring phone background task or Tessie streaming dependency. See server/README.md
+and apple-watch/RELEASE.md for delivery and verification status. This supersedes
+older plug prerequisites and recurring phone/provider refresh requirements below.
+
 ## Direct Tesla providers and Car Automations — December 4, 2026
 
 Deployed source adds direct Tessie access, NWS weather, private BeanKit zones and

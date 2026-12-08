@@ -1,3 +1,48 @@
+# Event-driven scheduling and charging preparation — 0.19.0 (60)
+
+Source implementation; deployment and app-release verification are recorded below
+when completed. Rules wait for relevant HA/FlightSync/configuration events or the
+next actual deadline. Notification delivery waits for durable enqueue,
+registration changes, retry, expiry or retention deadlines. There is no general
+30-second provider loop or passive minute-by-minute Tessie polling.
+
+At home and Work Parking, due preparation sets the configured charge limit when
+the car is in the required location, regardless of cable/power reporting. A wrong
+location sends one BeanKit alert and stops preparation for that trip. Temporary
+eligibility/setting failures retry within the original three-minute deadline and
+alert if unresolved. A durable, read-only check ten minutes after limit dispatch
+verifies the configured limit, with up to three minutes for temporary read failures.
+Incorrect/unverifiable limits alert; verification never wakes or resends commands.
+Home preserves an already-higher limit. Neither rule explicitly starts charging.
+Missing work capacity uses the earlier configured preparation boundary and does
+not prevent setting the limit; current is adjusted only with known positive capacity.
+
+Work-capacity monitoring checks every five minutes during the final 24 hours
+before trip end while at work and plugged in. Confirmed departure/disconnection
+stops monitoring for that window; later arrival/reconnection is not scanned.
+Weather reads retain their existing 10/30-minute observation/forecast intervals
+only while an eligible preparation window needs them. Command, due-rule and
+visible reads retain target scoping, source freshness and bounded wake ownership.
+
+The phone loads values on screen entry and uses authenticated `/v1/events`
+WebSocket invalidations while foregrounded. Owner credentials use the Authorization
+header; companions send an encrypted `events_subscribe` first packet with the
+existing nonce rules. Subscriptions are bounded, scoped and revoked immediately
+on credential replacement/unlink. Events contain topic names, not private state.
+Visible reads use `visible: true` on the existing read APIs and never authorize wakes.
+Events received during refresh remain pending; reconnect always reconciles.
+
+The 15-second phone loop, 30-second Car Automations loop and recurring iOS
+background task are removed. Limited failed-read recovery and real connectivity
+restoration may retry; leaving cancels screen work. Background messages store their
+payload directly. Flight/configuration APNs hints fetch only their changed family;
+durable accumulated `versions` are cleared by scoped encrypted `refresh_ack` only
+after successful application. Ordinary status changes do not wake the background
+phone to fetch data. Older clients retain legacy hint/read compatibility. Alarms,
+command outcomes and local watch navigation remain separate.
+
+---
+
 # BeanKit server
 
 ## Direct providers and editable car automations — deployed December 4, 2026

@@ -25,6 +25,7 @@ import BeanKitCore
     private let session = WCSession.default
     private var snapshot: CompanionSnapshot?
     private var foregroundWork: Task<Void, Never>?
+    private var messageExpiry: Task<Void, Never>?
     private var publicationID = UUID()
     private var enrolling = Set<String>()
     private var linkingServerWatch = false
@@ -83,12 +84,16 @@ import BeanKitCore
             await loadDeliveredMessages()
             updateBadge()
             await registerPush()
-            while !Task.isCancelled {
-                expireMessages()
-                _ = await refresh()
-                _ = await refreshFlights()
-                do { try await Task.sleep(for: .seconds(15)) } catch { return }
-            }
+            guard !Task.isCancelled else { return }
+            PhoneRefresh.shared.start()
+        }
+    }
+    private func scheduleMessageExpiry() {
+        messageExpiry?.cancel()
+        guard let deadline = inbox.messages.compactMap({ inbox.readAt[$0.id].map { $0 + MessageInbox.lifetimeMS } }).min() else { return }
+        messageExpiry = Task {
+            do { try await Task.sleep(for: .milliseconds(max(0, deadline - messageTime))) } catch { return }
+            expireMessages()
         }
     }
     private var messageTime: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
@@ -114,7 +119,7 @@ import BeanKitCore
                 return state.inbox
             }
             defaults.removeObject(forKey: "phoneMessages"); defaults.removeObject(forKey: "phoneMessageDismissals")
-            updateBadge()
+            updateBadge(); scheduleMessageExpiry()
         } catch { self.error = "Messages unavailable" }
     }
     @discardableResult private func changeMessages(_ change: (inout MessageInbox) -> Void) -> Bool {
@@ -127,6 +132,7 @@ import BeanKitCore
                 return state.inbox
             }
             if updated != inbox { inbox = updated; updateBadge() }
+            scheduleMessageExpiry()
             if let selectedMessage, !messages.contains(where: { $0.id == selectedMessage.id }) { self.selectedMessage = nil }
             return true
         } catch { self.error = "Messages unavailable"; return false }
@@ -223,10 +229,9 @@ import BeanKitCore
     func background() {
         PodcastPlayer.shared.suspend()
         foregroundWork?.cancel(); foregroundWork = nil
-        let request = BGAppRefreshTaskRequest(identifier: PhoneDelegate.refreshID)
-        request.earliestBeginDate = Date().addingTimeInterval(15 * 60)
+        PhoneRefresh.shared.stop()
+        messageExpiry?.cancel(); messageExpiry = nil
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: PhoneDelegate.refreshID)
-        try? BGTaskScheduler.shared.submit(request)
     }
     func installServerGrant(_ grant: [String: Any]) throws {
         let data = try JSONSerialization.data(withJSONObject: grant)
@@ -268,12 +273,12 @@ import BeanKitCore
         do { _ = try await Integration(c).request(["action": "companion_push_register", "device_token": pushToken, "environment": environment == "development" ? "sandbox" : "production"]) }
         catch { if connection?.token == c.token, !Task.isCancelled { record("phone_failed"); self.error = "Push registration not confirmed" } }
     }
-    @discardableResult func refresh(updateID: String? = nil) async -> Bool {
+    @discardableResult func refresh(updateID: String? = nil, visible: Bool = false) async -> Bool {
         guard !awaitingServerWatch else { error = "Open BeanKit on your watch to finish connecting."; return false }
         guard let original = connection, !refreshing, !saving else { return false }
         refreshing = true; defer { refreshing = false }
         do {
-            let response = try await Integration(original).request(["action": "companion_snapshot"])
+            let response = try await Integration(original).request(["action": "companion_snapshot", "visible": visible])
             try Task.checkCancellation()
             guard connection?.token == original.token else { return false }
             let next = try CompanionSnapshot(response: response, connection: original, updateID: updateID)
@@ -288,6 +293,27 @@ import BeanKitCore
             await flushReceipts()
             return false
         }
+    }
+    func refreshHint(_ hint: [String: Any]) async -> Bool {
+        guard let original = connection, hint["watch_id"] as? String == original.watch_id else { return false }
+        let versions = hint["versions"] as? [String: Int64]
+        let topics = versions.map { Set($0.keys) } ?? ["configuration", "flights"]
+        var applied: [String: Int64] = [:]
+        var success = false
+        if topics.contains("configuration") {
+            let refreshed = await refresh(updateID: hint["update_id"] as? String)
+            success = refreshed || success
+            if refreshed, let version = versions?["configuration"] { applied["configuration"] = version }
+        }
+        if topics.contains("flights") {
+            let refreshed = await refreshFlights()
+            success = refreshed || success
+            if refreshed, let version = versions?["flights"] { applied["flights"] = version }
+        }
+        if !applied.isEmpty, connection?.token == original.token {
+            _ = try? await Integration(original).request(["action": "refresh_ack", "versions": applied])
+        }
+        return success
     }
     private func install(_ next: CompanionSnapshot, original: Connection) throws {
         if let old = snapshot, old.watchID == next.watchID, old.sequence >= next.sequence { return }
@@ -417,7 +443,7 @@ import BeanKitCore
                         if state.watchID != c.watch_id { state.watchID = c.watch_id; state.acceptAfterMS = messageTime }
                     }
                 } catch { self.error = "Message storage unavailable" }
-                Task { await registerPush(); _ = await refresh() }
+                Task { await registerPush(); _ = await refresh(); PhoneRefresh.shared.restartIfActive() }
             } catch { self.error = "Link failed" }
         }
         guard value["watch_id"] as? String == connection?.watch_id else { return }
@@ -564,7 +590,7 @@ import BeanKitCore
             replyHandler(self.payload()) // Return cache promptly; fetch HA separately.
             if message["action"] as? String == "latest" {
                 _ = await self.refreshFlights()
-                _ = await self.refresh()
+                _ = await self.refresh(visible: true)
             }
         }
     }

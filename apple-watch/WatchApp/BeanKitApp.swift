@@ -240,6 +240,7 @@ import BeanKitCore
     }
     private func panelBody(_ p: Panel, command: String? = nil) -> [String: Any] {
         var body: [String: Any] = ["action": command == nil ? "panel_state" : "panel_command", "panel_id": p.id]
+        if command == nil { body["visible"] = true }
         if p.type == "exercise" { body["music_mode"] = "local" }
         if let command { body["command"] = command; body["panel_config"] = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) }
         return body

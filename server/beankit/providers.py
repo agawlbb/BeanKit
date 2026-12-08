@@ -108,7 +108,7 @@ class Providers:
         identity, role = self.bindings[entity]
         return hashlib.sha256((self.vehicles[identity]['vin'] + ':' + role + ':' + self.token).encode()).hexdigest()
 
-    def sleeping_parked(self, location_entity, zone_entity):
+    def sleeping_parked(self, location_entity, zone_entity, require_cable=True):
         """Cached guards may authorize one due wake, never physical setting dispatch."""
         if location_entity not in self.bindings or zone_entity not in self.zones:
             return None
@@ -120,7 +120,7 @@ class Providers:
             return None
         from .rules import distance
         separation = distance(location, self.zones[zone_entity])
-        if separation is None or separation > self.zones[zone_entity]['radius'] or charge.get('conn_charge_cable') not in ('SAE', 'IEC', 'GB', 'Tesla'):
+        if separation is None or separation > self.zones[zone_entity]['radius'] or (require_cable and charge.get('conn_charge_cable') not in ('SAE', 'IEC', 'GB', 'Tesla')):
             return None
         return charge
 
@@ -212,7 +212,7 @@ class Providers:
     async def start(self):
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20))
         await self.ha.start()
-        self.tasks = [asyncio.create_task(self.run())]
+        # Observations are fetched by visible reads or actual scheduled work.
 
     async def close(self):
         for task in self.tasks:
@@ -264,11 +264,12 @@ class Providers:
                     car['raw'][block] = incoming
         async_dispatcher_send(self, 'updated')
 
-    async def refresh_active(self, deadline_ms):
+    async def refresh_active(self, deadline_ms, entities=None):
+        identities = set(self.vehicles) if entities is None else {self.bindings[e][0] for e in entities if e in self.bindings}
         try:
             async with asyncio.timeout(max(.01, min(5, deadline_ms / 1000 - time.time()))):
                 await asyncio.gather(self.ha.refresh_active(deadline_ms),
-                                     *(self.safe_refresh(identity, True) for identity in self.vehicles))
+                                     *(self.safe_refresh(identity, True) for identity in identities))
         except (TimeoutError, HomeAssistantError):
             pass
 
@@ -368,8 +369,11 @@ class Providers:
     async def refresh_weather(self):
         if not self.weather.get('enabled'):
             return
+        before = dict(self.weather_checked)
         await asyncio.gather(*(self.refresh_station(station) for station in ('KGVL', 'KCLT')), return_exceptions=True)
         await self.db.store('weather').async_save(self.weather_data)
+        if before != self.weather_checked:
+            async_dispatcher_send(self, 'updated')
 
     async def refresh_station(self, station):
         if station:
@@ -426,12 +430,3 @@ class Providers:
             return None
         value, source = min(choices)
         return {'temperature_f': value, 'source': source}
-
-    async def run(self):
-        while True:
-            await asyncio.gather(*(self.safe_refresh(identity) for identity in self.vehicles))
-            try:
-                await self.refresh_weather()
-            except Exception:
-                pass
-            await asyncio.sleep(30)

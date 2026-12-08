@@ -31,7 +31,11 @@ def now_ms():
 async def refresh(hass, op):
     method = getattr(hass, "refresh_active", None)
     if method is not None:
-        await method(op["issued"] + (DELIVERY_SECONDS + FINAL_SECONDS) * 1000)
+        deadline = op["issued"] + (DELIVERY_SECONDS + FINAL_SECONDS) * 1000
+        if hasattr(hass, 'bindings'):
+            await method(deadline, [v for k, v in op['panel'].items() if k == 'entity' or k.endswith('_entity')])
+        else:
+            await method(deadline)
 
 
 def snapshot(hass, op):

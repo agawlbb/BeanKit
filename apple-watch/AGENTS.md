@@ -1,5 +1,16 @@
 ## Product scope
 
+## Event-driven refresh — December 8, 2026
+
+Screens load current values on opening; bounded failed-read recovery and real
+connectivity restoration may retry while relevant. Foreground updates use scoped
+server events. No 15-second foreground loop, 30-second Car Automations loop or
+recurring BGAppRefresh task. APNs messages store their payload directly; background
+flight/configuration hints fetch only their changed families and acknowledge
+applied generations. Watch entry reads, command outcomes and local alarms remain
+separate. This supersedes older phone polling/background-refresh requirements.
+Delivery status is recorded in RELEASE.md.
+
 ## Car Automations and delayed entry — December 4, 2026
 
 Car Automations is an owner phone menu destination above Settings, with read-only

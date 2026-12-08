@@ -6,6 +6,7 @@ import math
 import json
 import time
 from zoneinfo import ZoneInfo
+from .events import Changes
 
 ZONE = ZoneInfo("America/New_York")
 PHONE = "device_tracker.josephs_iphone"
@@ -54,6 +55,9 @@ def distance(a, b):
 
 
 class Rules:
+    dependencies = {CAR, CABLE, LIMIT, AMPS, 'zone.home', 'zone.work_parking',
+                    'weather.kgvl', 'weather.nws_35_214_80_943_kclt',
+                    'climate.baby_blue_climate', 'switch.baby_blue_sentry_mode'}
     def __init__(self, backend):
         self.b = backend
         self.state = {}
@@ -64,6 +68,9 @@ class Rules:
         self.dispatch_lock = asyncio.Lock()
         self.saved = None
         self.previous_tick = None
+        self.changes = Changes()
+        self.tick_lock = asyncio.Lock()
+        self.alert_lock = asyncio.Lock()
 
     async def start(self):
         self.state = await self.b.db.store('rules').async_load() or {'seen': {}, 'jobs': {}}
@@ -78,6 +85,7 @@ class Rules:
                 if changed:
                     watch['revision'] += 1
                     await self.b.persist_acceptance()
+        self.state.setdefault('monitors', {})
         self.task = asyncio.create_task(self.run())
 
     async def close(self):
@@ -93,6 +101,32 @@ class Rules:
             self.saved = None  # a cancelled durable write may have committed
             await self.b.db.store('rules').async_save(self.state)
             self.saved = encoded
+
+    async def notify(self, identity, title, message):
+        alerts = self.state.setdefault('alerts', {})
+        if identity not in alerts:
+            watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
+            if not watch:
+                return
+            alerts[identity] = {'title': title, 'message': message, 'expires': time.time() + 300,
+                                'watch_hash': hashlib.sha256(watch['secret'].encode()).hexdigest()}
+            await self.save()
+        await self.flush_alert(identity)
+
+    async def flush_alert(self, identity):
+        async with self.alert_lock:
+            if identity in self.state.get('alerts', {}):
+                await self.deliver_alert(identity)
+
+    async def deliver_alert(self, identity):
+        alert = self.state['alerts'][identity]
+        watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
+        job = self.state['jobs'].get(identity.split(':')[0])
+        if (watch and hashlib.sha256(watch['secret'].encode()).hexdigest() == alert['watch_hash']
+                and time.time() < alert['expires'] and (not job or self.context(job) is not False)):
+            await self.b.rule_notification(identity, alert['title'], alert['message'])
+        self.state['alerts'].pop(identity, None)
+        await self.save()
 
     def state_of(self, entity):
         s = self.b.ha.states.get(entity)
@@ -129,12 +163,16 @@ class Rules:
         return True
 
     async def schedule(self, key, actions, guard, title, success=None):
-        if key.startswith('home:'):
+        if key.startswith(('home:', 'work:')):
             key = ':'.join(key.split(':')[:2])
         identity = hashlib.sha256(key.encode()).hexdigest()
         existing = self.state['jobs'].get(identity)
-        if existing and key.startswith('home:') and actions[0]['value'] > existing['actions'][0]['value']:
-            key += ':' + str(actions[0]['value'])
+        if existing and existing['status'] in ('skipped', 'cancelled', 'unconfirmed'):
+            return
+        desired = next((a['value'] for a in actions if a['entity'] == LIMIT), None)
+        previous = next((a['value'] for a in existing['actions'] if a['entity'] == LIMIT), None) if existing else None
+        if existing and key.startswith(('home:', 'work:')) and desired is not None and previous is not None and desired > previous:
+            key += ':' + str(desired)
             identity = hashlib.sha256(key.encode()).hexdigest()
         if identity in self.state['jobs'] or len(self.state['jobs']) >= 256:
             return
@@ -147,16 +185,91 @@ class Rules:
         self.state['jobs'][identity].update(trip_field=field, trip_value=trip.get(field))
         self.state['jobs'][identity]['at_least'] = key.startswith(('home:', 'amps:'))
         job = self.state['jobs'][identity]
+        job['preparation'] = key.startswith(('home:', 'work:'))
+        job['key'] = key
+        if job['preparation']:
+            for old in self.state['jobs'].values():
+                if old is not job and old.get('trip_field') == field and old.get('trip_value') == trip.get(field):
+                    old['verification'] = 'superseded'
         job['settings_revision'] = self.b.car_automations.record['revision']
         if hasattr(self.b.ha, 'binding'):
-            job['provider_bindings'] = {e: self.b.ha.binding(e) for e in {CAR, CABLE, guard, *(a['entity'] for a in actions)}}
+            entities = {CAR, guard, *(a['entity'] for a in actions)}
+            if not job['preparation']:
+                entities.add(CABLE)
+            job['provider_bindings'] = {e: self.b.ha.binding(e) for e in entities}
         await self.save()  # durable before dispatch; retries only absolute desired states
         if self.task is not None:
             self.jobs[identity] = asyncio.create_task(self.execute(identity))
 
+    def context(self, job):
+        watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
+        if not watch or hashlib.sha256(watch['secret'].encode()).hexdigest() != job['watch_hash']:
+            return False
+        if hasattr(self.b.ha, 'binding') and any(self.b.ha.binding(e) != v for e, v in job.get('provider_bindings', {}).items()):
+            return False
+        if job.get('settings_revision') != self.b.car_automations.record['revision']:
+            return False
+        snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
+        if not snapshot.get('available') or not self.b.ha.ready:
+            return None
+        return snapshot.get('trip_status', {}).get(job['trip_field']) == job['trip_value']
+
+    def location(self, zone, require_cable=False):
+        if self.state_of(CAR) is not None and self.state_of(zone) is not None:
+            if require_cable and self.value(CABLE) is None:
+                return None
+            return self.parked(zone) if require_cable else self.inside(CAR, zone)
+        if hasattr(self.b.ha, 'sleeping_parked'):
+            cached = self.b.ha.sleeping_parked(CAR, zone, require_cable=require_cable)
+            if cached is not None:
+                return True
+        return None
+
+    async def refresh(self, deadline):
+        if hasattr(self.b.ha, 'refresh_active'):
+            if hasattr(self.b.ha, 'bindings'):
+                await self.b.ha.refresh_active(int(deadline * 1000), [CAR, CABLE, LIMIT, AMPS])
+            else:
+                await self.b.ha.refresh_active(int(deadline * 1000))
+
+    async def verify(self, identity):
+        job = self.state['jobs'][identity]
+        if job.get('verification') != 'pending' or time.time() < job['verify_at']:
+            return
+        deadline = job['verify_at'] + 180
+        try:
+            while True:
+                revision = self.changes.revision
+                context = self.context(job)
+                if context is False or job.get('verification') == 'superseded':
+                    job['verification'] = 'cancelled'; return
+                await self.refresh(deadline)
+                value = self.state_of(LIMIT) if self.context(job) is True else None
+                if value is not None:
+                    desired = next(a['value'] for a in job['actions'] if a['entity'] == LIMIT)
+                    actual = number(value.state)
+                    correct = actual is not None and (actual >= desired if job.get('at_least') else actual == desired)
+                    job['verification'] = 'confirmed' if correct else 'incorrect'
+                    if not correct:
+                        await self.notify(identity + ':verification', job['title'], 'The charge limit does not match the requested setting. Please check Blue Car.')
+                    return
+                if time.time() >= deadline:
+                    job['verification'] = 'unavailable'
+                    await self.notify(identity + ':verification', job['title'], 'BeanKit could not verify the charge limit ten minutes after setting it. Please check Blue Car.')
+                    return
+                await self.changes.wait(revision, min(deadline, time.time() + 15))
+        finally:
+            await self.save()
+            self.changes.notify()
+
     async def execute(self, identity):
         job = self.state['jobs'][identity]
+        if job['status'] != 'pending':
+            return
         def valid():
+            if job.get('preparation'):
+                context = self.context(job)
+                return self.location(job['guard']) if context is True else context
             snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
             watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
             if not watch or hashlib.sha256(watch['secret'].encode()).hexdigest() != job['watch_hash']:
@@ -171,10 +284,63 @@ class Rules:
                 return None
             return self.parked(job['guard'])
         try:
+            if job.get('preparation'):
+                await self.refresh(job['deadline'])
             if valid() is False:
-                job['status'] = 'cancelled'; return
+                job['status'] = 'cancelled'
+                if job.get('preparation') and self.context(job) is True:
+                    job['status'] = 'skipped'
+                    await self.notify(identity, job['title'], 'Blue Car is not at the required charging location. Charging preparation stopped.')
+                return
             if time.time() > job['deadline'] + 300:
                 job['status'] = 'expired'; return
+            # Acquire eligibility before authorizing a wake. Unknown location retries.
+            while job.get('preparation') and valid() is None and time.time() < job['deadline']:
+                revision = self.changes.revision
+                await self.refresh(job['deadline'])
+                if valid() is None:
+                    await self.changes.wait(revision, min(job['deadline'], time.time() + 15))
+            if job.get('preparation') and valid() is not True:
+                job['status'] = 'skipped' if valid() is False else 'unconfirmed'
+                if self.context(job) is not False:
+                    await self.notify(identity, job['title'], 'BeanKit could not verify Blue Car at the required charging location. Charging preparation stopped.')
+                return
+            if job.get('preparation') and job.get('key', '').startswith('work:'):
+                while time.time() < job['deadline']:
+                    revision = self.changes.revision
+                    if self.context(job) is False:
+                        job['status'] = 'cancelled'; return
+                    amps = self.state_of(AMPS)
+                    maximum = number(amps.attributes.get('max')) if amps else None
+                    if maximum is None and hasattr(self.b.ha, 'sleeping_parked'):
+                        cached = self.b.ha.sleeping_parked(CAR, job['guard'], require_cable=False)
+                        if cached:
+                            values = [number(cached.get(k)) for k in ('charger_pilot_current', 'charge_current_request_max')]
+                            maximum = min(values) if all(v is not None for v in values) else None
+                    if maximum is None or maximum >= 0:
+                        projection = self.b.car_automations.prepare('trip_end', instant(job['trip_value']), maximum or 0)
+                        planned = instant(projection['planned_at'])
+                        if planned is None:
+                            planned = instant(job['trip_value']) - self.b.car_automations.record['settings']['trip_end']['low_amps_hours_before'] * 3600
+                        if planned > time.time():
+                            job['not_before'] = planned
+                            job['deadline'] = planned + 180
+                            return  # no dispatch or wake; only the actual due time authorizes work
+                        if projection['temperature'] is not None:
+                            if not maximum:
+                                job['actions'] = [a for a in job['actions'] if a['entity'] != AMPS]
+                            for action in job['actions']:
+                                if not action.get('sent'):
+                                    action['value'] = projection['target_percent'] if action['entity'] == LIMIT else maximum
+                            break
+                    if hasattr(self.b.ha, 'refresh_weather'):
+                        await self.b.ha.refresh_weather()
+                    await self.changes.wait(revision, min(job['deadline'], time.time() + 15))
+                    await self.refresh(job['deadline'])
+                else:
+                    job['status'] = 'unconfirmed'
+                    await self.notify(identity, job['title'], 'BeanKit could not obtain the charging capacity or weather needed to prepare charging. Please check Blue Car.')
+                    return
             if hasattr(self.b.ha, 'request_wake') and not job.get('wake_requested') and time.time() < job['deadline']:
                 # Only an already-due durable rule can request readiness, never passive ticks.
                 if job.get('provider_bindings') is None:
@@ -193,13 +359,16 @@ class Rules:
                 except Exception:
                     pass
             while time.time() < job['deadline'] + 15:
-                if hasattr(self.b.ha, 'refresh_active'):
-                    await self.b.ha.refresh_active(int((job['deadline'] + 15) * 1000))
+                revision = self.changes.revision
+                await self.refresh(job['deadline'] + 15)
                 permitted = valid()
                 if permitted is False:
-                    job['status'] = 'cancelled'; return
+                    job['status'] = 'cancelled'
+                    if job.get('preparation') and self.context(job) is True:
+                        await self.notify(identity, job['title'], 'Blue Car is not at the required charging location. Charging preparation stopped.')
+                    return
                 if permitted is None:
-                    await asyncio.sleep(1)
+                    await self.changes.wait(revision, min(job['deadline'] + 15, time.time() + 5))
                     continue
                 complete = True
                 for action in job['actions']:
@@ -217,6 +386,9 @@ class Rules:
                     complete = False
                     if self.b.ha.ready and time.time() < job['deadline'] and time.time() >= action.get('retry', 0):
                         action['sent'] = time.time(); action['retry'] = time.time() + 15
+                        if job.get('preparation') and entity == LIMIT:
+                            job.setdefault('verify_at', action['sent'] + 600)
+                            job.setdefault('verification', 'pending')
                         await self.save()
                         try:
                             fields = {} if action['domain'] == 'switch' else {action['field']: desired}
@@ -226,18 +398,22 @@ class Rules:
                             pass
                 if complete:
                     break
-                await asyncio.sleep(1)
+                await self.changes.wait(revision, min(job['deadline'] + 15, time.time() + 5))
             else:
                 if valid() is False:
                     job['status'] = 'cancelled'; return
                 job['status'] = 'unconfirmed'
-                await self.b.rule_notification(identity, job['title'], 'BeanKit could not confirm the requested setting. Please check Blue Car in Tessie or the Tesla app.')
+                await self.notify(identity, job['title'], 'BeanKit could not confirm the requested setting. Please check Blue Car in Tessie or the Tesla app.')
                 return
             job['status'] = 'completed'
+            if job.get('preparation'):
+                job.setdefault('verify_at', time.time() + 600)
+                job.setdefault('verification', 'pending')
             if job.get('success'):
-                await self.b.rule_notification(identity, job['title'], job['success'])
+                await self.notify(identity, job['title'], job['success'])
         finally:
             await self.save()
+            self.changes.notify()
 
     def action(self, entity, value, domain='number', service='set_value', field='value'):
         return dict(entity=entity, value=value, domain=domain, service=service, field=field)
@@ -248,7 +424,12 @@ class Rules:
         return t if t is not None and -100 < t < 150 else None
 
     async def tick(self, now=None):
+        async with self.tick_lock:
+            await self.evaluate(now)
+
+    async def evaluate(self, now=None):
         now = now or time.time()
+        self.state['monitors'] = {key: value for key, value in self.state.get('monitors', {}).items() if float(key) > now}
         local = datetime.fromtimestamp(now, ZONE)
         if not self.b.ha.ready:
             self.connected = False
@@ -274,11 +455,11 @@ class Rules:
         cached_home = self.b.ha.sleeping_parked(CAR, 'zone.home') if hasattr(self.b.ha, 'sleeping_parked') else None
         cached_work = self.b.ha.sleeping_parked(CAR, 'zone.work_parking') if hasattr(self.b.ha, 'sleeping_parked') else None
         home = self.b.car_automations.record['settings']['pre_trip']
-        if on is False and start and 0 < start-now <= home['hours_before'] * 3600 and (self.parked('zone.home') or cached_home):
+        if on is False and start and 0 < start-now <= home['hours_before'] * 3600:
             current = number(self.value(LIMIT)) if not cached_home else number(cached_home.get('charge_limit_soc'))
             projection = self.b.car_automations.prepare('pre_trip', start)
             target = projection['target_percent']
-            if current is not None and current < target:
+            if current is None or current < target or not any(j.get('trip_field') == 'next_trip_start' and j.get('trip_value') == trip.get('next_trip_start') for j in self.state['jobs'].values()):
                 await self.schedule(f'home:{start}:{target}', [self.action(LIMIT, target)], 'zone.home', 'Baby Blue home charging')
             # Optional forecast cannot delay the weather-independent 95% job.
             if not hasattr(self.b.ha, 'temperature_window') and current is not None and current < home['cold_percent'] and (not self.forecast or now-self.forecast[0] >= 1800 or self.forecast[1] != start):
@@ -300,31 +481,97 @@ class Rules:
             capacity = [number(cached_work.get(k)) for k in ('charger_pilot_current', 'charge_current_request_max')]
             maximum = min(capacity) if all(v is not None for v in capacity) else None
             current = number(cached_work.get('charge_current_request'))
-        if on is True and end and 0 < end-now <= 86400 and (self.parked('zone.work_parking') or cached_work) and maximum and maximum > 0:
-            if current is not None and maximum > current:
-                await self.schedule(f'amps:{end}:{maximum}', [self.action(AMPS, maximum)], 'zone.work_parking', 'Baby Blue charging current')
+        if on is True and end and 0 < end-now <= 86400:
+            monitor = self.state.setdefault('monitors', {}).setdefault(str(end), {'next': now, 'stopped': False})
+            if not monitor['stopped'] and now >= monitor['next']:
+                monitor['next'] = now + 300
+                if self.task is not None:
+                    await self.refresh(now + 5)
+                parked = self.location('zone.work_parking', require_cable=True)
+                if parked is False:
+                    monitor['stopped'] = True
+                if parked is True:
+                    amps = self.state_of(AMPS)
+                    maximum = number(amps.attributes.get('max')) if amps else maximum
+                    current = number(amps.state) if amps else current
+                    if maximum and current is not None and maximum > current:
+                        await self.schedule(f'amps:{end}:{maximum}', [self.action(AMPS, maximum)], 'zone.work_parking', 'Baby Blue charging current')
             projection = self.b.car_automations.prepare('trip_end', end, maximum)
             planned = instant(projection['planned_at'])
+            if planned is None:
+                planned = end - self.b.car_automations.record['settings']['trip_end']['low_amps_hours_before'] * 3600
             # Durable identities allow recovery after the scheduled minute without replay.
             if planned is not None and planned <= now:
-                if projection['temperature'] is not None:
+                if maximum is None or maximum >= 0:
                     target = projection['target_percent']
                     await self.schedule(f'work:{end}:{target}', [{**self.action(AMPS, maximum), 'best_effort': True}, self.action(LIMIT, target)],
                                         'zone.work_parking', 'Baby Blue charging limit needs attention')
 
+    def deadlines(self):
+        now = time.time()
+        trip = self.b.flight_snapshot(self.b.config['rules']['watch_id']).get('trip_status', {})
+        start, end = instant(trip.get('next_trip_start')), instant(trip.get('next_trip_end'))
+        settings = self.b.car_automations.record['settings']
+        dates = []
+        if start and trip.get('on_trip') is False:
+            dates += [start - settings['pre_trip']['hours_before'] * 3600, start]
+        if end and trip.get('on_trip') is True:
+            dates += [end - hours * 3600 for hours in (24, settings['trip_end']['hours_before'], settings['trip_end']['low_amps_hours_before'])]
+            dates.append(end)
+            monitor = self.state.get('monitors', {}).get(str(end))
+            if monitor and not monitor['stopped'] and end > now:
+                dates.append(monitor['next'])
+        for job in self.state['jobs'].values():
+            dates.append(job['created'] + 172800)
+            if job.get('status') == 'pending' and job.get('not_before'):
+                dates.append(job['not_before'])
+            if job.get('verification') == 'pending':
+                dates.append(job['verify_at'])
+        if self.weather_needed():
+            checked = self.b.ha.weather_checked
+            for station in ('KGVL', 'KCLT'):
+                dates += [checked.get(station, 0) + 600, checked.get(station + ':forecast', 0) + 1800]
+        return [date for date in dates if date > now]
+
+    def weather_needed(self):
+        if not hasattr(self.b.ha, 'weather_checked') or not self.b.ha.weather.get('enabled'):
+            return False
+        trip = self.b.flight_snapshot(self.b.config['rules']['watch_id']).get('trip_status', {})
+        for job in self.state['jobs'].values():
+            if job.get('preparation') and job['status'] in ('pending', 'completed') and self.context(job) is True:
+                end = instant(trip.get(job['trip_field']))
+                if end and time.time() < end:
+                    return True
+        return False
+
     async def run(self):
         while True:
+            revision = self.changes.revision
+            retry = None
             try:
+                for task in self.jobs.values():
+                    if task.done() and not task.cancelled():
+                        task.exception()
+                self.jobs = {k: t for k, t in self.jobs.items() if not t.done()}
                 await self.tick()
+                if self.weather_needed():
+                    await self.b.ha.refresh_weather()
                 for key, job in list(self.state['jobs'].items()):
-                    if job['status'] == 'pending' and key not in self.jobs:
+                    if job['status'] == 'pending' and key not in self.jobs and time.time() >= job.get('not_before', 0):
                         self.jobs[key] = asyncio.create_task(self.execute(key))
+                    verify_key = key + ':verify'
+                    if job.get('verification') == 'pending' and time.time() >= job['verify_at'] and verify_key not in self.jobs:
+                        self.jobs[verify_key] = asyncio.create_task(self.verify(key))
                     if job['status'] != 'pending' and time.time()-job['created'] > 172800:
                         self.state['jobs'].pop(key, None)
-                self.jobs = {k: t for k, t in self.jobs.items() if not t.done()}
                 await self.save()
+                for identity in list(self.state.get('alerts', {})):
+                    await self.flush_alert(identity)
             except asyncio.CancelledError:
                 raise
             except Exception:
-                pass  # no HA bodies, location data or credentials in logs
-            await asyncio.sleep(1)
+                retry = time.time() + 15  # recovery of failed work, not an idle scan
+            dates = self.deadlines()
+            if retry:
+                dates.append(retry)
+            await self.changes.wait(revision, min(dates) if dates else None)

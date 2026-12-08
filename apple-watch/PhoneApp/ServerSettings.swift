@@ -63,7 +63,7 @@ struct ServerWatch: Identifiable, Decodable {
             let next = ServerOwner(url: address, token: token)
             try next.save(); owner = next; error = ""
         } catch { self.error = "Server setup failed. Check the address and setup credential." }
-        if owner != nil { PhoneModel.shared.publish(); await reload() }
+        if owner != nil { PhoneModel.shared.publish(); PhoneRefresh.shared.restartIfActive(); await reload() }
     }
     func reload() async {
         PhoneModel.shared.publish()

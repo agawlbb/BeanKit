@@ -117,12 +117,14 @@ struct CarAutomationsView: View {
         .task(id: active ? server.owner?.url : nil) {
             guard active, server.owner != nil else { return }
             if saved == nil { await load() }
-            while !Task.isCancelled && active {
-                await refreshStatus()
-                do { try await Task.sleep(for: .seconds(30)) } catch { return }
-            }
+            _ = await RefreshRecovery.run { await refreshStatus(visible: true) }
         }
-        .refreshable { if dirty { discardForReload = true } else { await load() }; await refreshStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: PhoneRefresh.carChanged)) { event in
+            guard active else { return }
+            let visible = event.userInfo?["visible"] as? Bool ?? false
+            Task { _ = await RefreshRecovery.run { await refreshStatus(visible: visible) } }
+        }
+        .refreshable { if dirty { discardForReload = true } else { await load() }; _ = await refreshStatus(visible: true) }
     }
 
     private var parsedInput: Double? {
@@ -160,7 +162,7 @@ struct CarAutomationsView: View {
                 if let temperature = value.temperature {
                     Text("\(temperature.temperature_f.formatted(.number.precision(.fractionLength(0...1))))°F — \(temperature.source == "forecast" ? "forecast" : "current")")
                 } else { Text("Temperature unavailable").foregroundStyle(.secondary) }
-                if value.at_location == true && value.plugged_in == true {
+                if value.at_location == true {
                     if let planned = date(value.planned_at), planned > Date() {
                         Text("Charging preparation scheduled for \(time(planned))")
                     } else if let charging = value.charging {
@@ -210,12 +212,15 @@ struct CarAutomationsView: View {
             saved = value; draft = value.settings; error = ""
         } catch { self.error = "Could not load car automations." }
     }
-    @MainActor private func refreshStatus() async {
+    @MainActor @discardableResult private func refreshStatus(visible: Bool = false) async -> Bool {
+        guard active else { return false }
         do {
-            let response = try await server.request("car_automations_status")
+            let response = try await server.request("car_automations_status", ["visible": visible])
+            guard active, !Task.isCancelled else { return false }
             status = try JSONDecoder().decode(ChargingStatus.self, from: JSONSerialization.data(withJSONObject: response))
             statusError = false
-        } catch { statusError = true }
+            return true
+        } catch { if active && !Task.isCancelled { statusError = true }; return false }
     }
     @MainActor private func save() async {
         guard let saved, !saving else { return }

@@ -1,3 +1,25 @@
+# Event-driven refresh and charging preparation — 0.19.0 (60)
+
+Implementation in progress; this entry does not claim deployment or TestFlight
+availability until delivery is verified. The user authorized server deployment
+and an app release for this change on December 8, 2026.
+
+Phone screens load on opening and receive foreground change events. Recurring
+15-second refresh, 30-second charging status refresh and scheduled background
+refresh are removed. Opening-read failures have bounded recovery; reconnect
+reconciles data. Background APNs fetches only flight/configuration data identified
+by the hint; message payloads are stored directly. Watch entry reads remain
+bounded, and source timestamps/freshness are preserved. No Tessie stream is added.
+
+At home and work, scheduled preparation requires the correct location, not a
+plug report. Wrong location and unresolved temporary failures alert. Both locations
+verify their charge limit ten minutes after setting it, without waking/reissuing.
+Work capacity checks remain five-minute, window-limited and stop on confirmed
+departure/unplugging. Alarms, command delivery, pairing and existing music remain
+independent. Device receipt and physical vehicle outcomes are not automated checks.
+
+---
+
 # FlightSync calendar push freshness — 0.18.1 (59), December 7, 2026
 
 Finished and verified:0.18.1(59) is available in the existing Internal TestFlight

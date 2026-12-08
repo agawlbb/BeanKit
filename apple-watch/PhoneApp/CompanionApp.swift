@@ -24,20 +24,7 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
         _ = PhoneAlarmRuntime.shared
         _ = PhoneModel.shared
         _ = PodcastPlayer.shared
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshID, using: .main) { task in
-            Task { @MainActor in
-                let work = Task {
-                    await PodcastPlayer.shared.refresh()
-                    let flights = await PhoneModel.shared.refreshFlights()
-                    let home = await PhoneModel.shared.refresh()
-                    return flights || home
-                }
-                task.expirationHandler = { work.cancel() }
-                let success = await work.value
-                PhoneModel.shared.background()
-                task.setTaskCompleted(success: success)
-            }
-        }
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshID)
         application.registerForRemoteNotifications()
         return true
     }
@@ -103,9 +90,8 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
         let update = (hint["update_id"] as? String).flatMap { UUID(uuidString: $0)?.uuidString.lowercased() }
         Task {
             PhoneModel.shared.record("phone_received", updateID: update)
-            let success = await PhoneModel.shared.refresh(updateID: update)
-            let flights = await PhoneModel.shared.refreshFlights()
-            completionHandler(success || flights ? .newData : .failed)
+            let success = await PhoneModel.shared.refreshHint(hint)
+            completionHandler(success ? .newData : .failed)
         }
     }
 }

@@ -14,7 +14,7 @@ import socket
 import time
 import uuid
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 
 from .ha import HA, HomeAssistantError, async_dispatcher_send
@@ -30,6 +30,8 @@ from .domain.notifications import notification_text
 from .rules import Rules, RULES, instant
 from .providers import Providers
 from .car_automations import CarAutomations
+from .events import Changes
+from .updates import Updates
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -135,6 +137,13 @@ class Backend:
         self.worker = None
         self.rules = None
         self.car_automations = CarAutomations(self)
+        self.delivery_changes = Changes()
+        self.updates = Updates(self)
+
+    def changed(self, entity=None, topics=('observations', 'car_automations'), watch_id=None):
+        if self.rules and (entity is None or entity in self.rules.dependencies):
+            self.rules.changes.notify()
+        self.updates.publish(topics, watch_id, entity)
 
     async def start(self):
         await self.car_automations.start()
@@ -154,6 +163,7 @@ class Backend:
                         "store": store, "lock": asyncio.Lock(), "operation_store": self.db.store("operations"),
                         "push_settings": self.config.get("apns", {})}
         self.ha.data[DOMAIN] = self.runtime
+        self.runtime['changed'] = self.changed
         self.runtime["push"] = PushCoordinator(self.ha, self.runtime)
         await operations.restore(self.ha, self.runtime, await self.runtime["operation_store"].async_load())
         # An interrupted notification dispatch is ambiguous and must not be replayed.
@@ -170,6 +180,7 @@ class Backend:
             await self.rules.start()
 
     async def close(self):
+        await self.updates.close()
         if self.rules:
             await self.rules.close()
         self.runtime["unloading"] = True
@@ -188,6 +199,7 @@ class Backend:
 
     async def persist_deliveries(self):
         await self.db.store("deliveries").async_save(self.deliveries)
+        self.delivery_changes.notify()
 
     async def rule_notification(self, identity, title, message):
         watch_id = self.config['rules']['watch_id']
@@ -197,6 +209,7 @@ class Backend:
         key = 'rules:' + identity
         async with self.delivery_lock:
             if key in self.deliveries:
+                await self.persist_deliveries()
                 return
             now = time.time()
             self.deliveries[key] = {'id': str(uuid.uuid4()), 'service': 'rules',
@@ -211,6 +224,7 @@ class Backend:
                                 "devices": {"watches": self.runtime["manager"].watches,
                                             "nonces": self.runtime["manager"].nonces,
                                             "push_settings": self.runtime.get("push_settings", {})}})
+        self.delivery_changes.notify()
 
     async def operation(self, watch_id, watch, value, received):
         result = operations.handle(self.ha, self.runtime, watch_id, watch, value, received_ms=received)
@@ -257,10 +271,33 @@ class Backend:
             secret = watch["companion"]["secret"] if packet.get("credential") == "companion" else watch["secret"]
             await save(runtime)
             action = value.get("action")
+        if value.get('visible') is True and action in ('companion_snapshot', 'panel_state', 'state'):
+            entities = [d['entity'] for d in watch.get('devices', [])]
+            if action == 'panel_state':
+                panel = find_panel(watch, value.get('panel_id'))
+                entities = [v for k, v in panel.items() if k == 'entity' or k.endswith('_entity')]
+            elif action == 'state':
+                if value.get('entity') not in entities:
+                    raise ValueError('Device not approved')
+                entities = [value['entity']]
+            else:
+                entities += [v for p in watch.get('panels', []) for k, v in p.items() if k.endswith('_entity')]
+            if isinstance(self.ha, Providers):
+                await self.ha.refresh_active(int(time.time() * 1000) + 5000, entities)
+            else:
+                await self.ha.refresh_active(int(time.time() * 1000) + 5000)
+        async with runtime['lock']:
+            current = runtime['manager'].watches.get(packet['watch_id'])
+            current_secret = current.get('companion', {}).get('secret') if current and packet.get('credential') == 'companion' else current.get('secret') if current else None
+            if current is not watch or current_secret != secret:
+                raise ValueError('Credential revoked')
             if action in ("companion_grant", "companion_revoke", "companion_snapshot", "companion_settings", "companion_push_register", "companion_unlink"):
                 result = companion.handle(self.ha, watch, value)
                 await save(runtime)
-                async_dispatcher_send(self.ha, "updated")
+                if action not in ('companion_snapshot',):
+                    async_dispatcher_send(self.ha, "updated")
+                    self.changed(topics=('configuration',), watch_id=packet['watch_id'])
+                    self.delivery_changes.notify()
             elif action == "config":
                 result = configuration(watch)
             elif action in ("operation_submit", "operation_status", "operation_cancel"):
@@ -272,6 +309,7 @@ class Backend:
                 if field != "push_registration" or watch.get(field, {}).get("destination") != "phone":
                     watch[field] = registration(value)
                 await save(runtime)
+                self.delivery_changes.notify()
                 for op in runtime.get("vehicle_operations", {}).values():
                     if op["watch_id"] == packet["watch_id"]:
                         operations.queue_outcome(self.ha, runtime, op)
@@ -280,6 +318,16 @@ class Backend:
                 from .domain.push_trace import record_events
                 result = record_events(watch, packet["watch_id"], value.get("events"))
                 await save(runtime)
+            elif action == 'refresh_ack':
+                versions = value.get('versions')
+                if not isinstance(versions, dict) or len(versions) > 4:
+                    raise ValueError('Invalid refresh acknowledgment')
+                pending = watch.get('refresh_versions', {})
+                for topic, version in versions.items():
+                    if topic in pending and type(version) is int and version == pending[topic]:
+                        del pending[topic]
+                await save(runtime)
+                result = {'status': 'acknowledged'}
             elif action == "panel_state":
                 result = operations.observed(self.ha, find_panel(watch, value.get("panel_id")))
             elif action == "state":
@@ -309,11 +357,12 @@ class Backend:
 
     async def deliver(self):
         while True:
+            revision = self.delivery_changes.revision
             try:
                 for key in list(self.deliveries):
                     async with self.delivery_lock:
                         job = self.deliveries.get(key)
-                        if not job:
+                        if not job or 'expires' not in job:
                             continue
                         if time.time() > job["expires"] + 86400:
                             del self.deliveries[key]
@@ -368,7 +417,17 @@ class Backend:
             except Exception:
                 # A job saved at the dispatch boundary is never blindly replayed.
                 pass
-            await asyncio.sleep(1)
+            deadlines = []
+            now = time.time()
+            for job in self.deliveries.values():
+                if 'expires' not in job:
+                    continue
+                deadlines.append(job['expires'] + 86400 + .01)
+                if job.get('status') == 'pending':
+                    deadlines.append(job['expires'])
+                    if job.get('retry_at', 0) > now:
+                        deadlines.append(min(job['retry_at'], job['expires']))
+            await self.delivery_changes.wait(revision, min(deadlines) if deadlines else None)
 
 
 def internal_app(backend):
@@ -493,6 +552,51 @@ def create_app(config, ha=None):
         return {"status": "running", "ha_connected": provider.ha.ready if isinstance(provider, Providers) else provider.ready,
                 "tessie_connected": any(time.time() - c['status_at'] < 120 for c in provider.vehicles.values()) if isinstance(provider, Providers) else False}
 
+    @app.websocket('/v1/events')
+    async def events(socket: WebSocket):
+        backend = socket.app.state.backend
+        queue = None
+        try:
+            await socket.accept()
+            async with asyncio.timeout(10):
+                raw = await socket.receive_text()
+                if len(raw) > 24576:
+                    raise ValueError('Oversized subscription')
+                value = json.loads(raw)
+                if socket.headers.get('authorization'):
+                    backend.authorize_owner(socket)
+                    queue = backend.updates.subscribe(owner_hash=backend.state['credential_hash'])
+                else:
+                    async with backend.runtime['lock']:
+                        watch, request = backend.runtime['manager'].authenticate(value)
+                        if value.get('credential') != 'companion' or request.get('action') != 'events_subscribe':
+                            raise ValueError('Read-only subscription required')
+                        await save(backend.runtime)
+                        queue = backend.updates.subscribe(value['watch_id'], watch['companion']['secret'])
+            while True:
+                change = asyncio.create_task(queue.get())
+                closed = asyncio.create_task(socket.receive_text())
+                try:
+                    done, _ = await asyncio.wait((change, closed), return_when=asyncio.FIRST_COMPLETED)
+                    if closed in done:
+                        break
+                    topics = change.result()
+                    if not backend.updates.current(queue) or 'revoked' in topics:
+                        break
+                    await socket.send_json({'version': 1, 'topics': sorted(topics)})
+                finally:
+                    change.cancel(); closed.cancel()
+                    await asyncio.gather(change, closed, return_exceptions=True)
+        except (ValueError, KeyError, TypeError, HTTPException, WebSocketDisconnect, TimeoutError):
+            pass
+        finally:
+            if queue is not None:
+                backend.updates.subscribers.pop(queue, None)
+            try:
+                await socket.close(code=1008)
+            except RuntimeError:
+                pass
+
     @app.post("/v1/owner/setup")
     async def setup(request: Request):
         backend = request.app.state.backend
@@ -545,6 +649,12 @@ def create_app(config, ha=None):
         value = await body(request)
         runtime = backend.runtime
         if action in ('car_automations', 'car_automations_update', 'car_automations_status'):
+            if action == 'car_automations_status' and value.get('visible') is True:
+                if isinstance(backend.ha, Providers):
+                    from .rules import CAR, CABLE, LIMIT, AMPS
+                    await backend.ha.refresh_active(int(time.time() * 1000) + 5000, [CAR, CABLE, LIMIT, AMPS])
+                else:
+                    await backend.ha.refresh_active(int(time.time() * 1000) + 5000)
             async with backend.admin_lock:
                 if action == 'car_automations_update':
                     return await backend.car_automations.update(value)
@@ -693,10 +803,12 @@ def create_app(config, ha=None):
                     watch.update(previous)
                     raise
                 async_dispatcher_send(backend.ha, "updated")
+                backend.changed(topics=('configuration',), watch_id=watch_id)
                 return {"revision": watch["revision"]}
             if action == "link":
                 result = companion.handle(backend.ha, watch, {"action": "companion_grant"})
                 await save(runtime)
+                backend.delivery_changes.notify()
                 return {**result, "watch_id": watch_id}
             if action == "revoke":
                 del manager.watches[watch_id]
@@ -705,6 +817,8 @@ def create_app(config, ha=None):
                 except Exception:
                     manager.watches[watch_id] = watch
                     raise
+                backend.changed(topics=('configuration',), watch_id=watch_id)
+                backend.delivery_changes.notify()
                 return {"status": "revoked"}
             raise ValueError("Unsupported owner action")
 
@@ -761,12 +875,17 @@ def create_app(config, ha=None):
                     data["flights"] = {"payload": payload, "expires": job["expires"], "revision": revision,
                                        "generation": max(current_data.get("generation", 0) + 1, job["accepted_ms"])}
                 job["status"] = "stored"
+                # The dirty flight category commits with the producer data so
+                # a crash before APNs dispatch cannot lose this invalidation.
+                watch.setdefault('refresh_versions', {})['flights'] = max(
+                    watch.get('refresh_versions', {}).get('flights', 0) + 1, int(time.time() * 1000))
             else:
                 raise ValueError("Unsupported delivery type")
             backend.deliveries[key] = job
             await backend.persist_acceptance()
         if job["status"] == "stored":
-            backend.runtime["push"].queue(watch_id, "configuration")
+            backend.runtime["push"].queue(watch_id, "flights")
+            backend.changed(topics=('flights', 'car_automations'), watch_id=watch_id)
         return JSONResponse({"id": job["id"], "status": job["status"]}, status_code=202)
 
     return app

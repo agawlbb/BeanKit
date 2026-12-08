@@ -347,4 +347,4 @@ async def test_rule_cancelled_before_wake_remains_recoverable(service, tmp_path,
     assert r.state['jobs'][identity]['wake_requested'] is False
     saved = await original('rules').async_load()
     assert saved['jobs'][identity]['wake_requested'] is False
-    p.json.assert_not_awaited()
+    assert all(call.args[0] == 'GET' for call in p.json.await_args_list)

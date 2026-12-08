@@ -38,6 +38,9 @@ class State:
 
 
 def async_dispatcher_send(hass, signal):
+    changed = hass.data.get("fan_control", {}).get("changed")
+    if changed:
+        changed()
     push = hass.data.get("fan_control", {}).get("push")
     if push:
         push.updated()
@@ -141,6 +144,9 @@ class HA:
             self._states[entity] = State.parse(raw)
         else:
             self._states.pop(entity, None)
+        changed = self.data.get("fan_control", {}).get("changed")
+        if changed and self.ready:
+            changed(entity=entity)
         push = self.data.get("fan_control", {}).get("push")
         if push and self.ready:
             push.state_changed(SimpleNamespace(data=data))
@@ -210,6 +216,7 @@ class HA:
                 pass  # Never log HA URLs, access tokens, or incoming state bodies.
             finally:
                 self.ready, self.ws, self._states = False, None, {}
+                async_dispatcher_send(self, "updated")
                 self.entity_events.clear()
                 if reader:
                     reader.cancel()

@@ -76,6 +76,9 @@ class CarAutomations:
         record = {'revision': self.record['revision'] + 1, 'settings': value}
         await self.b.db.store('car_automations').async_save(record)
         self.record = record
+        if self.b.rules:
+            self.b.rules.changes.notify()
+        self.b.changed(topics=('car_automations',))
         return self.read()
 
     def state(self, entity):
@@ -180,4 +183,7 @@ class CarAutomations:
         home, work = self.record['settings']['pre_trip'], self.record['settings']['trip_end']
         rules[0]['description'] = (f"Prepare charging {home['hours_before']:g} hours before a trip starts. Charge to {home['base_percent']}% unless current or forecast temperature is at or below {home['cold_temperature_f']:g}°F, then {home['cold_percent']}%. Never lower a higher limit or explicitly start charging.")
         rules[1]['description'] = (f"Prepare charging {work['hours_before']:g} hours before trip end, or {work['low_amps_hours_before']:g} hours at {work['low_amps_threshold']:g} A or below. Charge to {work['base_percent']}%, {work['cool_percent']}% at {work['cool_temperature_f']:g}°F or below, or {work['cold_percent']}% at {work['cold_temperature_f']:g}°F or below. Current and forecast temperatures through trip end apply. Never explicitly start charging.")
+        for rule, location in zip(rules[:2], ('home', 'Work Parking')):
+            rule['description'] += (f" Set the limit only at {location}; a plug connection is not required. Alert and stop if elsewhere. Retry temporary failures for up to three minutes and alert if unresolved. Verify the limit ten minutes after setting it and alert if incorrect or unverifiable.")
+        rules[2]['description'] = ('During the final 24 hours before trip end, check available current every five minutes while Blue Car is at Work Parking and plugged in. Raise current when capacity increases. Stop monitoring if the car leaves or is unplugged; never explicitly start charging.')
         return rules
