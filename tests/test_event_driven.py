@@ -268,3 +268,52 @@ async def test_real_websocket_transport_supports_owner_and_changes(tmp_path):
         server.should_exit = True
         await asyncio.wait_for(task, 5)
         listener.close()
+
+
+@pytest.mark.asyncio
+async def test_failed_alert_enqueue_is_durable_and_recovered_once(service):
+    b, r = await prepare(service)
+    b.rule_notification = AsyncMock(side_effect=OSError('synthetic queue write failure'))
+    with pytest.raises(OSError):
+        await r.notify('synthetic-alert', 'Charging', 'Synthetic verification failure')
+    saved = await b.db.store('rules').async_load()
+    assert 'synthetic-alert' in saved['alerts']
+    recovered = asyncio.Event()
+    async def notification(*args):
+        recovered.set()
+    b.rule_notification = AsyncMock(side_effect=notification)
+    b.ha.call_service = AsyncMock()
+    restored = Rules(b)
+    await restored.start()
+    try:
+        await asyncio.wait_for(recovered.wait(), 1)
+        restored.changes.notify()
+        await asyncio.sleep(.02)
+        assert not restored.state['alerts']
+        b.rule_notification.assert_awaited_once()
+        b.ha.call_service.assert_not_awaited()
+    finally:
+        await restored.close()
+
+
+@pytest.mark.asyncio
+async def test_restart_preserves_future_preparation_deadline_without_early_reads(service):
+    b, r = await prepare(service)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': 'trip'}}
+    await r.schedule('home:trip:95', [r.action(LIMIT, 95)], 'zone.home', 'Charging')
+    identity = next(iter(r.state['jobs']))
+    due = time.time() + 3600
+    r.state['jobs'][identity].update(not_before=due, deadline=due+180)
+    await r.save()
+    b.ha.refresh_active = AsyncMock()
+    b.ha.call_service = AsyncMock()
+    restored = Rules(b)
+    await restored.start()
+    try:
+        await asyncio.sleep(.02)
+        assert due in restored.deadlines()
+        assert restored.state['jobs'][identity]['deadline'] == due+180
+        b.ha.refresh_active.assert_not_awaited()
+        b.ha.call_service.assert_not_awaited()
+    finally:
+        await restored.close()

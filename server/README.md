@@ -1,7 +1,19 @@
 # Event-driven scheduling and charging preparation — 0.19.0 (60)
 
-Source implementation; deployment and app-release verification are recorded below
-when completed. Rules wait for relevant HA/FlightSync/configuration events or the
+Server deployment is finished and verified from source `b7c0ece` as
+`beankit:vm-b7c0ece`, manifest
+`f65abe65c5a56f38141f536dcd70897fb7c3548a304728e8168b0ff4a4fd4689`.
+450 source regressions, 441 exact-image server/legacy tests, two additional
+exact-image alert/restart recovery cases and Python compilation passed. The image
+preserves the 31 installed runtime versions and adds websockets 16.1.1. Live
+authenticated HTTPS/WebSocket and bounded visible-state reads passed; HA connected,
+Tessie observations verified, healthy/zero restarts, unchanged 192 MiB/no swap/
+PIDs64/shares1024. All fourteen unrelated container IDs are unchanged. No physical
+command or synthetic alert was sent for verification. VM scratch/backing/export/
+test dependencies, local image and superseded VPS image were removed; shared
+builder state was restored/stopped. App delivery is tracked in RELEASE.md.
+
+Rules wait for relevant HA/FlightSync/configuration events or the
 next actual deadline. Notification delivery waits for durable enqueue,
 registration changes, retry, expiry or retention deadlines. There is no general
 30-second provider loop or passive minute-by-minute Tessie polling.
