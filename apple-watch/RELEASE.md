@@ -16,9 +16,15 @@ older transfers. Existing initial podcast priority and command/audio continuity
 remain. Neither receipt nor opening-panel lookup authorizes a vehicle wake.
 Phone Watch Tiles displays exact panel IDs beneath names only in Edit mode.
 
-All 477 Python regressions and compilation of all 26 server modules pass, after
-90 focused webhook/server/APNs/event-driven checks. Apple core tests and SDK
-typechecks are pending. No app build, release, server
+Source implementation finished and verified at `1184ae8`. All 477 Python
+regressions and compilation of all 26 server modules pass, after 90 focused
+webhook/server/APNs/event-driven checks. [Core validation 48091107997](https://github.com/agawlbb/BeanKit/actions/runs/48091107997)
+passed all 193 BeanKit core tests and phone/watch/message-extension/both-complication
+SDK typechecks and all 65 AlarmCore tests on standard `xcode-27`.
+The simulator/app-build steps were skipped, and the run retains zero artifacts.
+The redundant manual validation `48091172820` was canceled before starting when
+the automatic push run appeared. Task pytest scratch was removed; no task artifact
+is retained. No app build, release, server
 deployment, HA configuration change, synthetic production push or physical command
 was authorized or performed. The released app remains 0.19.0 (60).
 
