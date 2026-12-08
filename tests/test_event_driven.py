@@ -317,3 +317,21 @@ async def test_restart_preserves_future_preparation_deadline_without_early_reads
         b.ha.call_service.assert_not_awaited()
     finally:
         await restored.close()
+
+
+@pytest.mark.asyncio
+async def test_supersession_during_verification_read_suppresses_stale_alert(service):
+    b, r = await prepare(service)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': 'trip'}}
+    await r.schedule('home:trip:95', [r.action(LIMIT, 95)], 'zone.home', 'Charging')
+    identity = next(iter(r.state['jobs']))
+    job = r.state['jobs'][identity]
+    job.update(status='completed', verify_at=time.time()-1, verification='pending')
+    observation(b, LIMIT, '80')
+    async def replaced_during_read(_):
+        job['verification'] = 'superseded'
+    r.refresh = AsyncMock(side_effect=replaced_during_read)
+    b.rule_notification = AsyncMock()
+    await r.verify(identity)
+    assert job['verification'] == 'cancelled'
+    b.rule_notification.assert_not_awaited()

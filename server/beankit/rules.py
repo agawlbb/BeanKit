@@ -123,7 +123,8 @@ class Rules:
         watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
         job = self.state['jobs'].get(identity.split(':')[0])
         if (watch and hashlib.sha256(watch['secret'].encode()).hexdigest() == alert['watch_hash']
-                and time.time() < alert['expires'] and (not job or self.context(job) is not False)):
+                and time.time() < alert['expires'] and (not job or self.context(job) is not False)
+                and not (identity.endswith(':verification') and job and job.get('verification') == 'superseded')):
             await self.b.rule_notification(identity, alert['title'], alert['message'])
         self.state['alerts'].pop(identity, None)
         await self.save()
@@ -244,6 +245,9 @@ class Rules:
                 if context is False or job.get('verification') == 'superseded':
                     job['verification'] = 'cancelled'; return
                 await self.refresh(deadline)
+                if job.get('verification') != 'pending' or self.context(job) is False:
+                    job['verification'] = 'cancelled'
+                    return
                 value = self.state_of(LIMIT) if self.context(job) is True else None
                 if value is not None:
                     desired = next(a['value'] for a in job['actions'] if a['entity'] == LIMIT)
