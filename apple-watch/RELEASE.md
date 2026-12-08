@@ -5,6 +5,23 @@ release on December 8. Release preparation uses 0.20.0 (61), with the existing
 Internal group and signing identity. Delivery is not yet verified; the prior
 released build remains 0.19.0 (60) until Apple processing/group checks complete.
 
+Server deployment is finished and verified: source `66cf5a8`, image
+`beankit:vm-66cf5a8`, manifest
+`b8d4b6224aaa524d2a988c5eb5eb07a1977a88ee51227d80ed9961801c1ea67f`.
+469 exact-image Python checks and 26-module compilation passed at production
+limits; the eight PHP fixtures passed separately under PHP 8.4.27. Live HTTPS,
+authenticated snapshot/visible reads and WebSocket subscription passed; invalid
+webhook POST400/GET405 verified without sending a selection or physical command.
+HA/Tessie connected, healthy/zero restarts/OOM, pairing/configuration/resources
+and all 15 unrelated container IDs preserved. All 33 runtime package versions
+are unchanged. Infrastructure image pin: `c449740`. See server/README.md.
+
+Signed release [48098485698](https://github.com/agawlbb/BeanKit/actions/runs/48098485698)
+uses exact source `66cf5a8cec16ca31d0490964909c5268dddf0bce`, gated on
+[core checks 48098120327](https://github.com/agawlbb/BeanKit/actions/runs/48098120327).
+Apple confirmed build61 unused before dispatch. Both standard `xcode-27` jobs are
+currently queued; no runner upgrade or new signing identity is used.
+
 Adds the owner-requested `POST /v1/webhooks/SetPanel?<panel_id>` flow. A silent
 APNs payload carries the panel to the phone, which remembers it and forwards it
 through WatchConnectivity. No desired panel is saved on the server. The watch
@@ -29,9 +46,9 @@ SDK typechecks and all 65 AlarmCore tests on standard `xcode-27`.
 The simulator/app-build steps were skipped, and the run retains zero artifacts.
 The redundant manual validation `48091172820` was canceled before starting when
 the automatic push run appeared. Task pytest scratch was removed; no task artifact
-is retained. No app build, release, server
-deployment, HA configuration change, synthetic production push or physical command
-was authorized or performed. The released app remains 0.19.0 (60).
+is retained. The earlier implementation phase did not deploy, build, release,
+change HA configuration or send production pushes/physical commands. The owner's
+subsequent deployment/release request and current delivery status are above.
 
 Paired-device checks still required after authorized delivery: silent phone
 receipt and suspended watch transfer; missed watch transfer recovered by a live

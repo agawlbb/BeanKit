@@ -1,6 +1,6 @@
 # Unified BeanKit repository
 
-## SetPanel webhook — December 8, 2026 (source; delivery pending)
+## SetPanel webhook — December 8, 2026 (server deployed; app release pending)
 
 The owner approved `POST /v1/webhooks/SetPanel?<panel_id>` for any approved panel
 on the existing `rules.watch_id`. It has no authentication or body. Forward one

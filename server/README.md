@@ -1,4 +1,22 @@
-# SetPanel webhook — source only, deployment/app release pending
+# SetPanel webhook — server deployed, app release pending
+
+Server source `66cf5a8` is deployed as `beankit:vm-66cf5a8`, manifest
+`b8d4b6224aaa524d2a988c5eb5eb07a1977a88ee51227d80ed9961801c1ea67f`,
+started December 8 at 15:56:16 UTC. All 33 installed Python package versions,
+Python 3.13.18, the existing resource policy, private configuration and pairing
+are preserved. The exact offline image passed 469 Python server/legacy checks
+and compilation of all 26 modules under 192 MiB/no swap/PIDs64/shares1024.
+Eight PHP relay fixtures passed separately with development PHP 8.4.27; PHP is
+intentionally absent from the production image.
+
+Live public HTTPS, authenticated snapshot/visible reads and WebSocket subscription
+passed. The webhook returns 400 for an invalid panel and 405 for GET. HA and Tessie
+are connected; healthy, zero restarts/OOM. All 15 other container IDs (including
+stopped containers) are unchanged. All 32 server files match the prepared source.
+No valid selection, synthetic alert or physical command was sent for verification.
+Infrastructure `c449740` changes only the image pin. Superseded image `vm-fa5d878`
+and atomic Compose staging are removed. Phone/watch 0.20.0 (61) release is in
+progress; see [the release record](../apple-watch/RELEASE.md).
 
 `POST /v1/webhooks/SetPanel?<panel_id>` forwards any panel approved for the
 existing `rules.watch_id`, even when scheduled rules are disabled. Use the exact
@@ -36,7 +54,8 @@ and the retired `/v1/services/selection` endpoint are unchanged.
 
 Source verification and pending paired-device checks are recorded in
 [the app release record](../apple-watch/RELEASE.md). No production webhook, HA
-automation or app build was installed by the implementation task.
+automation or app build was installed by the earlier implementation task. The
+subsequently requested server deployment is recorded above.
 
 # Event-driven scheduling and charging preparation — 0.19.0 (60)
 

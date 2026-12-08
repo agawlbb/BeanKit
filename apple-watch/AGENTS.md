@@ -1,6 +1,6 @@
 ## Product scope
 
-## SetPanel webhook — December 8, 2026 (source; delivery pending)
+## SetPanel webhook — December 8, 2026 (server deployed; app release pending)
 
 The owner approved HA selecting an opening panel via the standalone server's
 unauthenticated `POST /v1/webhooks/SetPanel?<panel_id>`. The phone stores the panel
