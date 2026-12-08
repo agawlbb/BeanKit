@@ -1,10 +1,10 @@
 # Event-driven scheduling and charging preparation — 0.19.0 (60)
 
-Server deployment is finished and verified from source `b7c0ece` as
-`beankit:vm-b7c0ece`, manifest
-`f65abe65c5a56f38141f536dcd70897fb7c3548a304728e8168b0ff4a4fd4689`.
-450 source regressions, 441 exact-image server/legacy tests, two additional
-exact-image alert/restart recovery cases and Python compilation passed. The image
+Server deployment is finished and verified from source `b4cdb3b` as
+`beankit:vm-b4cdb3b`, manifest
+`c28ff4648c4e7ae33af0059fe04fbcf12d8787f57638fa8821d543cd7776872b`.
+454 full source regressions, targeted limit/current supersession cases, 446 final
+exact-image server/legacy tests and Python compilation passed. The image
 preserves the 31 installed runtime versions and adds websockets 16.1.1. Live
 authenticated HTTPS/WebSocket and bounded visible-state reads passed; HA connected,
 Tessie observations verified, healthy/zero restarts, unchanged 192 MiB/no swap/
@@ -12,6 +12,9 @@ PIDs64/shares1024. All fourteen unrelated container IDs are unchanged. No physic
 command or synthetic alert was sent for verification. VM scratch/backing/export/
 test dependencies, local image and superseded VPS image were removed; shared
 builder state was restored/stopped. App delivery is tracked in RELEASE.md.
+Final concurrency coverage prevents old limit/current targets dispatching after
+a newer target while waiting for the dispatch lock, rechecks fresh minimums and
+deadlines at dispatch, and suppresses superseded ten-minute verification alerts.
 
 Rules wait for relevant HA/FlightSync/configuration events or the
 next actual deadline. Notification delivery waits for durable enqueue,
