@@ -1,5 +1,16 @@
 # Event-driven scheduling and charging preparation — 0.19.0 (60)
 
+WebSocket security correction (December 8): require websockets 17.4 or newer
+within the tested 17.x series. Its receive path limits excessive fragmentation.
+The launcher explicitly selects Uvicorn's `websockets` transport: Uvicorn 0.55's
+automatic Sans-I/O path assembles its own frames and bypasses this receive limit.
+The selected transport currently uses the library's patched legacy receiver;
+the real-socket security regression must pass before any future backend change.
+Normal fragmented messages remain supported; messages exceeding 4,096 fragments
+are rejected without disrupting later legitimate connections. The transport's
+existing byte, queue and keepalive bounds remain in place. Deployment evidence
+for this correction will be recorded after final image verification.
+
 Server deployment is finished and verified from source `b4cdb3b` as
 `beankit:vm-b4cdb3b`, manifest
 `c28ff4648c4e7ae33af0059fe04fbcf12d8787f57638fa8821d543cd7776872b`.
