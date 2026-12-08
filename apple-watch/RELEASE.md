@@ -1,8 +1,41 @@
 # Event-driven refresh and charging preparation — 0.19.0 (60)
 
-Implementation in progress; this entry does not claim deployment or TestFlight
-availability until delivery is verified. The user authorized server deployment
-and an app release for this change on December 8, 2026.
+Finished and verified: 0.19.0 (60) is available in the existing Internal TestFlight
+group. Update both phone and watch and open each once. Apple build
+`418d3461-027c-4cc9-b94d-6bec1710aaca` is VALID, not expired, IN_BETA_TESTING,
+autoNotifyEnabled=true and usesNonExemptEncryption=false. Membership in existing
+group `b10514ca-fe63-46a3-bb49-fa216e5252e3` was independently read back; tester
+audience is unchanged.
+
+Exact signed source `53fe088809c09d3b63d29f52a300f86a99a7289e`, tag
+`v0.19.0-build60`. [Release 47976934296](https://github.com/agawlbb/BeanKit/actions/runs/47976934296)
+passed signed archive/export, deep signatures, production APNs, versions and App
+Groups, upload, Apple processing/Internal access and signing cleanup on standard
+`xcode-27`. [Core 47976815472](https://github.com/agawlbb/BeanKit/actions/runs/47976815472)
+passed 187 core tests, 65 AlarmCore tests and phone/watch/extension/complication
+SDK typechecks. No simulator UI, real notification receipt or physical vehicle
+check is claimed. Processing artifact `16130284269` was removed after readback;
+no IPA/archive was downloaded and permanent signing credentials were preserved.
+
+Initial release attempt `47975038374` was canceled before upload to fix a rapid
+foreground/background cancellation race. Signing cleanup succeeded and Apple
+confirmed build60 absent before retry. Old-session tasks cannot consume/requeue
+new-session changes, clear newer task handles or apply results after owner changes.
+The canceled run retains zero artifacts.
+
+Final server source `b4cdb3b` is deployed as `beankit:vm-b4cdb3b`, manifest
+`c28ff4648c4e7ae33af0059fe04fbcf12d8787f57638fa8821d543cd7776872b`.
+454 full source Python tests, targeted dispatch supersession cases, 446 final
+exact-image server/legacy tests and compilation passed. Live authenticated HTTPS/
+events and bounded visible reads passed; HA connected and Tessie observations
+verified. Existing 192 MiB/no swap/PIDs64/shares1024 and fourteen unrelated
+container IDs are unchanged. Final guards prevent older limit/current targets
+dispatching after supersession and suppress stale ten-minute verification alerts.
+
+All VM build/test/export/cache/backing and local verification images were removed;
+shared builder state restored/stopped. Superseded VPS images and atomic Compose
+staging were removed; no VPS archive or private-state export was created. No
+deployment or app build remains pending. Installation/device receipt remains manual.
 
 Phone screens load on opening and receive foreground change events. Recurring
 15-second refresh, 30-second charging status refresh and scheduled background

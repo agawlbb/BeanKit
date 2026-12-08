@@ -11,7 +11,8 @@ Tessie observations verified, healthy/zero restarts, unchanged 192 MiB/no swap/
 PIDs64/shares1024. All fourteen unrelated container IDs are unchanged. No physical
 command or synthetic alert was sent for verification. VM scratch/backing/export/
 test dependencies, local image and superseded VPS image were removed; shared
-builder state was restored/stopped. App delivery is tracked in RELEASE.md.
+builder state was restored/stopped. App 0.19.0 (60) is verified available in the
+existing Internal TestFlight group; see [the release record](../apple-watch/RELEASE.md).
 Final concurrency coverage prevents old limit/current targets dispatching after
 a newer target while waiting for the dispatch lock, rechecks fresh minimums and
 deadlines at dispatch, and suppresses superseded ten-minute verification alerts.
