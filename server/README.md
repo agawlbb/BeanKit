@@ -8,10 +8,26 @@ The selected transport currently uses the library's patched legacy receiver;
 the real-socket security regression must pass before any future backend change.
 Normal fragmented messages remain supported; messages exceeding 4,096 fragments
 are rejected without disrupting later legitimate connections. The transport's
-existing byte, queue and keepalive bounds remain in place. Deployment evidence
-for this correction will be recorded after final image verification.
+existing byte, queue and keepalive bounds remain in place. See the
+[17.4 security fix](https://websockets.readthedocs.io/en/stable/project/changelog.html).
 
-Server deployment is finished and verified from source `b4cdb3b` as
+Correction deployed and verified from source `fa5d878` as `beankit:vm-fa5d878`,
+manifest `614f6682bd2e0b278293bf4fc1f4ade63a8699051c486ae9c78f0ef1fda43d3c`.
+The image uses Python 3.13.18, websockets 17.4 and Uvicorn 0.55.0; every other
+installed package version is preserved. 457 full source tests, Python compilation
+and 448 exact-image server/legacy tests passed under the production memory/PID
+limits. The regression reproduces excessive-fragment acceptance with the previous
+transport and verifies rejection plus subsequent legitimate connections with the
+fix. Live authenticated public WebSocket, HTTPS snapshot and bounded visible
+reads passed; HA connected and Tessie observations verified. Healthy, zero restarts,
+unchanged resource limits and fourteen unrelated container IDs. No physical command
+or synthetic alert was sent. App 0.19.0 (60) remains the released version; this
+server correction requires no app build. Task build/export/test/cache files,
+bounded backing filesystem, local verification image and superseded VPS image
+were removed; the shared builder is restored and stopped. No VPS archive or
+private-state export was created; atomic Compose staging is absent.
+
+The original event-driven deployment was verified from source `b4cdb3b` as
 `beankit:vm-b4cdb3b`, manifest
 `c28ff4648c4e7ae33af0059fe04fbcf12d8787f57638fa8821d543cd7776872b`.
 454 full source regressions, targeted limit/current supersession cases, 446 final
