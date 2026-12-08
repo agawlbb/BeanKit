@@ -1,4 +1,9 @@
-# SetPanel webhook and panel IDs — source only, app release pending
+# SetPanel webhook and panel IDs — 0.20.0 (61), release in progress
+
+The owner requested server deployment and the coordinated phone/watch TestFlight
+release on December 8. Release preparation uses 0.20.0 (61), with the existing
+Internal group and signing identity. Delivery is not yet verified; the prior
+released build remains 0.19.0 (60) until Apple processing/group checks complete.
 
 Adds the owner-requested `POST /v1/webhooks/SetPanel?<panel_id>` flow. A silent
 APNs payload carries the panel to the phone, which remembers it and forwards it
