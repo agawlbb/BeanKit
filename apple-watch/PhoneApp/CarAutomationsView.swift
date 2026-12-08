@@ -52,6 +52,7 @@ struct CarAutomationsView: View {
     @State private var input = ""
     @State private var error = ""
     @State private var statusError = false
+    @State private var statusWork: Task<Void, Never>?
     @State private var saving = false
     @State private var discardForReload = false
     private var dirty: Bool { saved != nil && draft != saved?.settings }
@@ -113,8 +114,10 @@ struct CarAutomationsView: View {
                     }
             }.phoneSheet().interactiveDismissDisabled(editorDirty)
         }
-        .onChange(of: server.owner?.url) { _, _ in saved = nil; draft = [:]; status = nil }
-        .task(id: active ? server.owner?.url : nil) {
+        .onChange(of: server.owner?.url) { _, _ in statusWork?.cancel(); saved = nil; draft = [:]; status = nil }
+        .onChange(of: active) { _, visible in if !visible { statusWork?.cancel() } }
+        .onDisappear { statusWork?.cancel() }
+        .task(id: active ? server.owner?.token : nil) {
             guard active, server.owner != nil else { return }
             if saved == nil { await load() }
             _ = await RefreshRecovery.run { await refreshStatus(visible: true) }
@@ -122,7 +125,8 @@ struct CarAutomationsView: View {
         .onReceive(NotificationCenter.default.publisher(for: PhoneRefresh.carChanged)) { event in
             guard active else { return }
             let visible = event.userInfo?["visible"] as? Bool ?? false
-            Task { _ = await RefreshRecovery.run { await refreshStatus(visible: visible) } }
+            statusWork?.cancel()
+            statusWork = Task { _ = await RefreshRecovery.run { await refreshStatus(visible: visible) } }
         }
         .refreshable { if dirty { discardForReload = true } else { await load() }; _ = await refreshStatus(visible: true) }
     }
@@ -220,7 +224,10 @@ struct CarAutomationsView: View {
             status = try JSONDecoder().decode(ChargingStatus.self, from: JSONSerialization.data(withJSONObject: response))
             statusError = false
             return true
-        } catch { if active && !Task.isCancelled { statusError = true }; return false }
+        } catch {
+            if active && !Task.isCancelled && server.owner?.url == original.url && server.owner?.token == original.token { statusError = true }
+            return false
+        }
     }
     @MainActor private func save() async {
         guard let saved, !saving else { return }
