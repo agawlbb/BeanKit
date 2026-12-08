@@ -18,6 +18,11 @@ Infrastructure `c449740` changes only the image pin. Superseded image `vm-fa5d87
 and atomic Compose staging are removed. Phone/watch 0.20.0 (61) release is in
 progress; see [the release record](../apple-watch/RELEASE.md).
 
+The exact VM task workspace/backing/block node, both mounts, loop device,
+image export/context/test dependencies/builder scratch and local verification
+image are removed. Shared builder state is restored and the worker is stopped;
+no VPS archive or private-state export was created. VM disk has 91 GiB free.
+
 `POST /v1/webhooks/SetPanel?<panel_id>` forwards any panel approved for the
 existing `rules.watch_id`, even when scheduled rules are disabled. Use the exact
 ID shown beneath a panel name in the phone's Watch Tiles **Edit** mode, without
