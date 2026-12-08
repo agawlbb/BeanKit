@@ -16,11 +16,19 @@ HA/Tessie connected, healthy/zero restarts/OOM, pairing/configuration/resources
 and all 15 unrelated container IDs preserved. All 33 runtime package versions
 are unchanged. Infrastructure image pin: `c449740`. See server/README.md.
 
-Signed release [48098485698](https://github.com/agawlbb/BeanKit/actions/runs/48098485698)
-uses exact source `66cf5a8cec16ca31d0490964909c5268dddf0bce`, gated on
-[core checks 48098120327](https://github.com/agawlbb/BeanKit/actions/runs/48098120327).
-Apple confirmed build61 unused before dispatch. Both standard `xcode-27` jobs are
-currently queued; no runner upgrade or new signing identity is used.
+Signed release retry [48103371908](https://github.com/agawlbb/BeanKit/actions/runs/48103371908)
+uses source `d5c28eda293d0d9edb1b7d9a16a2966b5a0cc18e`. All app source/scripts
+are byte-identical to validated `1184ae8`; later changes are release metadata/docs.
+The existing release workflow runs its mandatory tests, native builds, signature
+verification and Apple processing/group checks without an additional optional wait.
+No runner upgrade or new signing identity is used.
+
+Initial release48098485698 archived successfully but was canceled before upload
+while the additional core gate could not acquire a hosted runner. Its temporary
+signing cleanup ran and it retains zero artifacts. Core48098120327 was canceled
+after a hosted-runner acquisition failure and a queued retry. Apple independently
+confirmed build61 absent before the release retry; the number was not reused
+after an upload.
 
 Adds the owner-requested `POST /v1/webhooks/SetPanel?<panel_id>` flow. A silent
 APNs payload carries the panel to the phone, which remembers it and forwards it
