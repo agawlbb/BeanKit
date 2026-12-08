@@ -11,6 +11,18 @@ final class RefreshRecoveryTests: XCTestCase {
         XCTAssertTrue(changes.claim().isEmpty)
     }
 
+    func testOldSessionCannotConsumeOrRequeueNewSessionUpdates() {
+        var changes = RefreshInvalidations()
+        changes.insert(["configuration"])
+        let previous = changes.session
+        let failedWork = changes.claim(session: previous)
+        changes.reset()
+        changes.insert(["flights"])
+        XCTAssertTrue(changes.claim(session: previous).isEmpty)
+        changes.insert(failedWork, session: previous)
+        XCTAssertEqual(changes.claim(session: changes.session), ["flights"])
+    }
+
     @MainActor func testFailedOpeningReadRecoversWithoutAnotherEvent() async {
         var attempts = 0
         let success = await RefreshRecovery.run {

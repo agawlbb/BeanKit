@@ -17,7 +17,7 @@ private final class EventRedirects: NSObject, URLSessionTaskDelegate, @unchecked
     private var changes = RefreshInvalidations()
     private let monitor = NWPathMonitor()
     private var online = false
-    private var lifecycle = UUID()
+    private var lifecycle: UUID { changes.session }
     private var visibleRequested = false
     private let session = URLSession(configuration: .ephemeral, delegate: EventRedirects(), delegateQueue: nil)
 
@@ -44,7 +44,7 @@ private final class EventRedirects: NSObject, URLSessionTaskDelegate, @unchecked
     func restartIfActive() { if active { start() } }
 
     func stop() {
-        lifecycle = UUID()
+        changes.reset()
         active = false
         connectionTask?.cancel(); connectionTask = nil
         drainTask?.cancel(); drainTask = nil
@@ -56,11 +56,11 @@ private final class EventRedirects: NSObject, URLSessionTaskDelegate, @unchecked
         changes.insert(topics)
         visibleRequested = visibleRequested || visible
         guard drainTask == nil else { return }
+        let generation = lifecycle
         drainTask = Task {
-            let generation = lifecycle
             defer { if generation == lifecycle { drainTask = nil } }
-            while active && !Task.isCancelled {
-                let claimed = changes.claim()
+            while active && generation == lifecycle && !Task.isCancelled {
+                let claimed = changes.claim(session: generation)
                 let visible = visibleRequested
                 visibleRequested = false
                 if claimed.isEmpty { return }
@@ -77,8 +77,9 @@ private final class EventRedirects: NSObject, URLSessionTaskDelegate, @unchecked
                     }
                     return success
                 }
+                guard generation == lifecycle && !Task.isCancelled else { return }
                 if !success {
-                    changes.insert(claimed)
+                    changes.insert(claimed, session: generation)
                     return // a new invalidation/connectivity event can retry; no idle timer
                 }
             }

@@ -3,9 +3,15 @@ import Foundation
 /// Work claimed for one read cannot consume invalidations received during it.
 public struct RefreshInvalidations: Sendable {
     public private(set) var pending = Set<String>()
+    public private(set) var session = UUID()
     public init() {}
-    public mutating func insert(_ topics: Set<String>) { pending.formUnion(topics) }
-    public mutating func claim() -> Set<String> {
+    public mutating func reset() { session = UUID(); pending.removeAll() }
+    public mutating func insert(_ topics: Set<String>, session token: UUID? = nil) {
+        guard token == nil || token == session else { return }
+        pending.formUnion(topics)
+    }
+    public mutating func claim(session token: UUID? = nil) -> Set<String> {
+        guard token == nil || token == session else { return [] }
         let claimed = pending
         pending.removeAll()
         return claimed

@@ -213,10 +213,10 @@ struct CarAutomationsView: View {
         } catch { self.error = "Could not load car automations." }
     }
     @MainActor @discardableResult private func refreshStatus(visible: Bool = false) async -> Bool {
-        guard active else { return false }
+        guard active, let original = server.owner, !Task.isCancelled else { return false }
         do {
             let response = try await server.request("car_automations_status", ["visible": visible])
-            guard active, !Task.isCancelled else { return false }
+            guard active, !Task.isCancelled, server.owner?.url == original.url, server.owner?.token == original.token else { return false }
             status = try JSONDecoder().decode(ChargingStatus.self, from: JSONSerialization.data(withJSONObject: response))
             statusError = false
             return true
