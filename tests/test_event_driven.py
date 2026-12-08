@@ -335,3 +335,29 @@ async def test_supersession_during_verification_read_suppresses_stale_alert(serv
     await r.verify(identity)
     assert job['verification'] == 'cancelled'
     b.rule_notification.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_higher_target_supersedes_old_dispatch_waiting_for_lock(service):
+    b, r = await prepare(service)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': 'trip'}}
+    observation(b, CAR, 'home', latitude=34, longitude=-83)
+    observation(b, 'zone.home', '0', latitude=34, longitude=-83, radius=100)
+    observation(b, LIMIT, '80')
+    b.ha.call_service = AsyncMock()
+    b.rule_notification = AsyncMock()
+    await r.schedule('home:trip:95', [r.action(LIMIT, 95)], 'zone.home', 'Charging')
+    previous = next(iter(r.state['jobs']))
+    await r.dispatch_lock.acquire()
+    task = asyncio.create_task(r.execute(previous))
+    try:
+        async with asyncio.timeout(1):
+            while not r.state['jobs'][previous]['actions'][0].get('sent'):
+                await asyncio.sleep(.001)
+        await r.schedule('home:trip:100', [r.action(LIMIT, 100)], 'zone.home', 'Charging')
+    finally:
+        r.dispatch_lock.release()
+    await asyncio.wait_for(task, 1)
+    assert r.state['jobs'][previous]['status'] == 'cancelled'
+    b.ha.call_service.assert_not_awaited()
+    b.rule_notification.assert_not_awaited()

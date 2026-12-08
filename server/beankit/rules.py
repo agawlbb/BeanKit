@@ -190,8 +190,9 @@ class Rules:
         job['key'] = key
         if job['preparation']:
             for old in self.state['jobs'].values():
-                if old is not job and old.get('trip_field') == field and old.get('trip_value') == trip.get(field):
+                if old is not job and old.get('preparation') and old.get('trip_field') == field and old.get('trip_value') == trip.get(field):
                     old['verification'] = 'superseded'
+                    old['superseded'] = True
         job['settings_revision'] = self.b.car_automations.record['revision']
         if hasattr(self.b.ha, 'binding'):
             entities = {CAR, guard, *(a['entity'] for a in actions)}
@@ -203,6 +204,8 @@ class Rules:
             self.jobs[identity] = asyncio.create_task(self.execute(identity))
 
     def context(self, job):
+        if job.get('superseded'):
+            return False
         watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
         if not watch or hashlib.sha256(watch['secret'].encode()).hexdigest() != job['watch_hash']:
             return False
@@ -397,6 +400,14 @@ class Rules:
                         try:
                             fields = {} if action['domain'] == 'switch' else {action['field']: desired}
                             async with self.dispatch_lock:
+                                permitted = valid()
+                                if permitted is False:
+                                    job['status'] = 'cancelled'
+                                    if job.get('preparation') and self.context(job) is True:
+                                        await self.notify(identity, job['title'], 'Blue Car is not at the required charging location. Charging preparation stopped.')
+                                    return
+                                if permitted is not True or time.time() >= job['deadline']:
+                                    continue
                                 await self.b.ha.call_service(action['domain'], action['service'], {'entity_id': entity, **fields})
                         except Exception:
                             pass
