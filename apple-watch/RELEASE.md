@@ -1,9 +1,19 @@
-# SetPanel webhook and panel IDs — 0.20.0 (61), release in progress
+# SetPanel webhook and panel IDs — 0.20.0 (61), release blocked by hosted capacity
 
 The owner requested server deployment and the coordinated phone/watch TestFlight
-release on December 8. Release preparation uses 0.20.0 (61), with the existing
-Internal group and signing identity. Delivery is not yet verified; the prior
-released build remains 0.19.0 (60) until Apple processing/group checks complete.
+release on December 8. The server is deployed and verified. The coordinated app
+release is incomplete: GitHub could not acquire its standard `xcode-27` runner.
+Prepared version is 0.20.0 (61); Apple independently confirms build61 absent and
+the existing one-tester Internal audience unchanged. The released app remains
+0.19.0 (60). No paid/larger runner or new signing identity was selected.
+
+Release retry48103371908 failed acquisition after fifteen minutes queued, with
+annotation: "The job was not acquired by Runner of type hosted even after multiple
+attempts". Its preflight passed; the Mac job never started and zero artifacts
+remain. Recovery when standard hosted capacity is available: rerun that failed
+release job, preserving its fixed source/build number and mandatory checks. Its
+build-number check runs again before signing/upload. Do not claim app delivery
+until upload, Apple processing and existing-group membership are verified.
 
 Server deployment is finished and verified: source `66cf5a8`, image
 `beankit:vm-66cf5a8`, manifest
@@ -21,7 +31,8 @@ uses source `d5c28eda293d0d9edb1b7d9a16a2966b5a0cc18e`. All app source/scripts
 are byte-identical to validated `1184ae8`; later changes are release metadata/docs.
 The existing release workflow runs its mandatory tests, native builds, signature
 verification and Apple processing/group checks without an additional optional wait.
-No runner upgrade or new signing identity is used.
+No runner upgrade or new signing identity is used. This attempt did not acquire
+a runner and did not build or upload the app.
 
 Initial release48098485698 archived successfully but was canceled before upload
 while the additional core gate could not acquire a hosted runner. Its temporary
