@@ -1,3 +1,43 @@
+# SetPanel webhook — source only, deployment/app release pending
+
+`POST /v1/webhooks/SetPanel?<panel_id>` forwards any panel approved for the
+existing `rules.watch_id`, even when scheduled rules are disabled. Use the exact
+ID shown beneath a panel name in the phone's Watch Tiles **Edit** mode, without
+`panel.`. The URL is public and requires no body or credentials.
+
+```yaml
+rest_command:
+  beankit_set_panel:
+    url: "https://YOUR_BEANKIT_HOST/v1/webhooks/SetPanel?{{ panel_id }}"
+    method: POST
+```
+
+An automation calls `rest_command.beankit_set_panel` with `panel_id` as its action
+data. Missing/malformed/unapproved IDs return 400. A successful single APNs send
+returns 204; missing routing/phone registration or failed/unknown APNs delivery
+returns 503, with no retry. APNs acceptance is not phone/watch receipt.
+
+The notification contains the panel itself, its existing update ID and send time.
+The phone stores it locally and forwards it through WatchConnectivity; the server
+does not store desired selection or create a delivery/rule job. If the phone misses
+the notification entirely, that selection is lost. There is no new polling,
+scheduled refresh, queue, expiry mechanism or settings screen. The transport's
+existing APNs expiration/collapse behavior remains.
+
+On visible opening the watch asks the reachable phone once for its saved panel,
+without a server fetch in that request. It waits at most 500 ms (immediate fallback
+on known failure). A late/new selection changes an automatically opened screen
+until manual navigation; afterward it changes only the future default. Later manual
+navigation wins and repeat transfers of the same notification do not reapply it.
+Initial podcast priority, explicit Alarms, Stop Exercise and command/audio delivery
+remain. Receipt and the local phone lookup never authorize vehicle commands/wakes;
+normal visible-entry rules remain separate. Existing configuration synchronization
+and the retired `/v1/services/selection` endpoint are unchanged.
+
+Source verification and pending paired-device checks are recorded in
+[the app release record](../apple-watch/RELEASE.md). No production webhook, HA
+automation or app build was installed by the implementation task.
+
 # Event-driven scheduling and charging preparation — 0.19.0 (60)
 
 WebSocket security correction (December 8): require websockets 17.4 or newer

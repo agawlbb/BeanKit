@@ -15,7 +15,7 @@ import time
 import uuid
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from .ha import HA, HomeAssistantError, async_dispatcher_send
 from .storage import Database
@@ -551,6 +551,51 @@ def create_app(config, ha=None):
         provider = request.app.state.backend.ha
         return {"status": "running", "ha_connected": provider.ha.ready if isinstance(provider, Providers) else provider.ready,
                 "tessie_connected": any(time.time() - c['status_at'] < 120 for c in provider.vehicles.values()) if isinstance(provider, Providers) else False}
+
+    @app.post('/v1/webhooks/SetPanel')
+    async def set_panel(request: Request):
+        backend = request.app.state.backend
+        panel_id = request.url.query
+        if not re.fullmatch(r'[a-z][a-z0-9_]{0,39}', panel_id):
+            raise HTTPException(400, 'Panel ID required')
+        # Reuse the existing single-watch routing configuration. This webhook
+        # forwards an event; it never stores selection or creates a rule job.
+        watch_id = backend.config.get('rules', {}).get('watch_id')
+        async with backend.runtime['lock']:
+            watch = backend.runtime['manager'].watches.get(watch_id)
+            if watch is None or watch.get('platform') != 'watch_os':
+                raise HTTPException(503, 'Watch unavailable')
+            if not any(panel.get('id') == panel_id for panel in watch.get('panels', [])):
+                raise HTTPException(400, 'Panel not approved')
+            target = dict(watch.get('push_registration', {}))
+            companion_key = watch.get('companion', {}).get('secret')
+            owner_id = watch.get('owner_id')
+            push = backend.runtime['push']
+            if not companion_key or target.get('destination') != 'phone' or not push.enabled:
+                raise HTTPException(503, 'Phone notification unavailable')
+        owner = await backend.ha.auth.async_get_user(owner_id)
+
+        def current():
+            return (not push.closed and not backend.runtime.get('unloading')
+                    and backend.config.get('rules', {}).get('watch_id') == watch_id
+                    and backend.runtime['manager'].watches.get(watch_id) is watch
+                    and watch.get('owner_id') == owner_id
+                    and watch.get('companion', {}).get('secret') == companion_key
+                    and watch.get('push_registration') == target
+                    and any(panel.get('id') == panel_id for panel in watch.get('panels', []))
+                    and owner is not None and owner.is_active and owner.is_admin)
+
+        if not current():
+            raise HTTPException(503, 'Phone notification unavailable')
+        update_id = str(uuid.uuid4())
+        payload = {'aps': {'content-available': 1}, 'fancontrol': {
+            'panel_id': panel_id, 'watch_id': watch_id, 'update_id': update_id,
+            'sent_at_ms': int(time.time() * 1000)}}
+        result = await push.send(target, payload, update_id=update_id,
+                                 push_type='background', collapse_id='beankit-set-panel', current=current)
+        if push.status(result) != 202:
+            raise HTTPException(503, 'Phone notification not accepted')
+        return Response(status_code=204)
 
     @app.websocket('/v1/events')
     async def events(socket: WebSocket):

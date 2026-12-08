@@ -1,3 +1,33 @@
+# SetPanel webhook and panel IDs — source only, app release pending
+
+Adds the owner-requested `POST /v1/webhooks/SetPanel?<panel_id>` flow. A silent
+APNs payload carries the panel to the phone, which remembers it and forwards it
+through WatchConnectivity. No desired panel is saved on the server. The watch
+also asks the reachable phone for its saved panel on opening, with one 500 ms
+maximum initial wait and immediate fallback on known failure. That lookup makes
+no server request. No polling, repeated background work, new queue or retries.
+
+Late/new selections can change the current tile while it remains automatically
+chosen by opening. Swipes, Settings, explicit Alarms and local Stop Exercise
+navigation protect the screen afterward; received changes then affect a future
+default. Later manual navigation wins. Notification identity prevents duplicate
+transfers from resetting a manual choice; the existing send timestamp rejects
+older transfers. Existing initial podcast priority and command/audio continuity
+remain. Neither receipt nor opening-panel lookup authorizes a vehicle wake.
+Phone Watch Tiles displays exact panel IDs beneath names only in Edit mode.
+
+All 477 Python regressions and compilation of all 26 server modules pass, after
+90 focused webhook/server/APNs/event-driven checks. Apple core tests and SDK
+typechecks are pending. No app build, release, server
+deployment, HA configuration change, synthetic production push or physical command
+was authorized or performed. The released app remains 0.19.0 (60).
+
+Paired-device checks still required after authorized delivery: silent phone
+receipt and suspended watch transfer; missed watch transfer recovered by a live
+opening lookup; actual 500 ms opening budget; late selection before/after manual
+navigation; Alarms/Stop/podcast behavior; in-flight command/audio continuity;
+Edit-mode IDs and reordering. Automated checks do not establish device receipt.
+
 # Event-driven refresh and charging preparation — 0.19.0 (60)
 
 Finished and verified: 0.19.0 (60) is available in the existing Internal TestFlight

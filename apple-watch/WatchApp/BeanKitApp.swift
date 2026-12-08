@@ -45,6 +45,8 @@ import BeanKitCore
     private var generation = UUID()
     private var visible = false
     private let defaultTile = DefaultWatchTile()
+    private var panelOpening = PanelOpening()
+    private var receivedPanelThisOpening = false
     private var explicitAlarmOpening = false
     private var wakeAfter: ContinuousClock.Instant?
     @Published private var sessionTarget: String?
@@ -71,7 +73,23 @@ import BeanKitCore
         if feedback?.phase == .pending { feedback?.phase = .unconfirmed }
         stateFresh = false
     }
-    func enter(resetSelection: Bool = true, allowEntryWake: Bool = true) {
+    func prepareOpening() async {
+        panelOpening.begin(explicitNavigation: explicitAlarmOpening)
+        receivedPanelThisOpening = false
+        await PanelOpeningCheck().wait { WatchCompanion.shared.requestOpeningPanel(completion: $0) }
+    }
+    func manualNavigation() { panelOpening.navigate() }
+    func receivePanelSelection(_ selection: PanelSelection) {
+        guard visible, panelOpening.canChangeScreen, let c = Vault.load(), selection.matches(c) else { return }
+        receivedPanelThisOpening = true
+        guard sessionTarget != selection.entity else { return }
+        leave(resetReceipts: false); observed = [:]; feedback = nil
+        connection = c; showingSettings = false; sessionTarget = selection.entity
+        // A received selection is not authorization for a vehicle-entry wake.
+        wakeAfter = nil
+        enter(resetSelection: false, allowEntryWake: false, refreshCompanion: false)
+    }
+    func enter(resetSelection: Bool = true, allowEntryWake: Bool = true, refreshCompanion: Bool = true) {
         // A refresh launch can instantiate the view without user-visible entry.
         guard WKExtension.shared().applicationState == .active else { return }
         let openingVehicleControls = !visible
@@ -101,8 +119,9 @@ import BeanKitCore
         let openingTicket = generation
         let openingPodcastInteraction = WatchPodcast.shared.interactionID
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
-        WatchCompanion.shared.requestLatest(completion: resetSelection ? { playing in
+        if refreshCompanion { WatchCompanion.shared.requestLatest(completion: resetSelection ? { playing in
             guard self.visible, self.generation == openingTicket, ContinuousClock.now <= openingDeadline,
+                  self.panelOpening.canChangeScreen, !self.receivedPanelThisOpening,
                   WatchPodcast.shared.interactionID == openingPodcastInteraction,
                   self.feedback == nil, self.speedDraft == nil, !self.showingSettings,
                   let current = self.connection, Vault.load()?.token == current.token else { return }
@@ -110,7 +129,7 @@ import BeanKitCore
             guard target != self.sessionTarget else { return }
             self.leave(resetReceipts: false); self.observed = [:]; self.sessionTarget = target
             self.enter(resetSelection: false, allowEntryWake: false)
-        } : nil)
+        } : nil) }
         if showingAlarms { observed = [:]; return }
         if showingPodcast { WatchPodcast.shared.enter(); return }
         // Settings is local navigation, with no device reads, entry wake or controls.
@@ -199,6 +218,7 @@ import BeanKitCore
     }
 
     func swipe(_ direction: Int) {
+        manualNavigation()
         explicitAlarmOpening = false
         let current: WatchPage = showingSettings ? .settings : showingAlarms ? .alarms : showingPodcast ? .podcast : .device(sessionTarget ?? connection?.entity ?? AlarmTile.connectionPage)
         let index = UserDefaults.standard.object(forKey: "podcastIndex") as? Int
@@ -224,15 +244,17 @@ import BeanKitCore
         enter(resetSelection: false)
     }
     func openAlarms() {
+        manualNavigation()
         leave(resetReceipts: false); observed = [:]; feedback = nil
         connection = Vault.load(); showingSettings = false; sessionTarget = AlarmTile.id
         explicitAlarmOpening = true
         defaultTile.saveAlarm()
         enter(resetSelection: false, allowEntryWake: false)
     }
-    func endOpening() { explicitAlarmOpening = false }
+    func endOpening() { explicitAlarmOpening = false; manualNavigation() }
     func openPodcast() {
         guard visible, !busy, let c = connection else { return }
+        manualNavigation()
         leave(resetReceipts: false); observed = [:]; feedback = nil
         showingSettings = false; sessionTarget = PodcastTile.id; visible = true
         defaultTile.save(PodcastTile.id, connection: c)
@@ -261,6 +283,7 @@ import BeanKitCore
         guard (!busy || replacing), visible, let c = connection, let d = device else { return }
         defer {
             if action == "stop_exercise", let target = DefaultWatchTile.afterStop(c) {
+                manualNavigation()
                 leave(resetReceipts: false); observed = [:]; feedback = nil
                 showingSettings = false; sessionTarget = target
                 defaultTile.save(target, connection: c)
@@ -407,7 +430,7 @@ import BeanKitCore
         if WKExtension.shared().applicationState == .active { enter(allowEntryWake: false) }
     }
     func paired(_ value: Connection) { if connection?.watch_id != value.watch_id || connection?.token != value.token { CommandDelivery.shared.clear(); WatchPodcast.shared.clear(); WatchFlightSync.clear() }; connection = value; WatchCompanion.shared.provision(); enter() }
-    func forget() { WatchFlightSync.clear(); WatchPodcast.shared.clear(); CommandDelivery.shared.clear(); defaultTile.clear(); leave(); showingSettings = false; sessionTarget = nil; ExercisePlayer.shared.forget(); ObservationCache.shared.clear(); PushDiagnostics.shared.clear(); Vault.clear(); connection = nil; observed = [:]; feedback = nil }
+    func forget() { WatchFlightSync.clear(); WatchPodcast.shared.clear(); CommandDelivery.shared.clear(); defaultTile.clear(); PanelSelectionStore(key: "watchPanelSelection").clear(); leave(); showingSettings = false; sessionTarget = nil; ExercisePlayer.shared.forget(); ObservationCache.shared.clear(); PushDiagnostics.shared.clear(); Vault.clear(); connection = nil; observed = [:]; feedback = nil }
 }
 
 

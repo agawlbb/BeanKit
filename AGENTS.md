@@ -1,5 +1,22 @@
 # Unified BeanKit repository
 
+## SetPanel webhook — December 8, 2026 (source; delivery pending)
+
+The owner approved `POST /v1/webhooks/SetPanel?<panel_id>` for any approved panel
+on the existing `rules.watch_id`. It has no authentication or body. Forward one
+silent APNs payload to the phone; never persist the requested panel on the server
+or add retries, queues, polling or recurring background work. The phone remembers
+and forwards the received selection. The watch also reads that saved phone value
+once on opening, with a 500 ms maximum initial wait and immediate failure fallback.
+Late/new selections may change a screen chosen automatically at opening until
+manual navigation occurs; afterward they affect only a future default. Manual
+navigation later wins, and duplicate deliveries never reapply a selection.
+Preserve local Stop/Alarms navigation and initial podcast priority. Selection
+receipt and opening-panel lookups never authorize vehicle wakes or commands.
+Show exact panel IDs on the phone Watch Tiles page only in Edit mode. This is the
+narrow exception to the December 2 navigation prohibition below. Deployment and
+app release remain separately authorized; see server/README.md and apple-watch/RELEASE.md.
+
 ## Event-driven scheduling — December 8, 2026
 
 Use events and one-shot deadlines instead of idle rule/queue/provider scans.

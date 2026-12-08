@@ -67,6 +67,13 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
         Task { await PhoneModel.shared.registerPush() }
     }
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        if let hint = userInfo["fancontrol"] as? [String: Any], hint["panel_id"] != nil {
+            Task { @MainActor in
+                let saved = PhoneModel.shared.receivePanelSelection(hint)
+                completionHandler(saved ? .newData : .noData)
+            }
+            return
+        }
         if userInfo["flightsync"] as? Bool == true {
             Task { @MainActor in
                 let success = await PhoneModel.shared.refreshFlights()

@@ -27,6 +27,7 @@ import BeanKitCore
     private var foregroundWork: Task<Void, Never>?
     private var messageExpiry: Task<Void, Never>?
     private var publicationID = UUID()
+    private let panelSelections = PanelSelectionStore(key: "phonePanelSelection")
     private var enrolling = Set<String>()
     private var linkingServerWatch = false
     private var awaitingServerWatch: Bool {
@@ -242,6 +243,7 @@ import BeanKitCore
     }
     func serverRevoked(_ watchID: String) {
         guard connection?.watch_id == watchID else { return }
+        panelSelections.clear()
         foregroundWork?.cancel(); connection = nil; snapshot = nil; Vault.clear()
         PhoneFlightSync.shared.forget(); flightSyncPaired = false
         clearMessages(); publish()
@@ -256,6 +258,7 @@ import BeanKitCore
             do {
                 _ = try await Integration(c).request(["action": "companion_unlink"])
                 guard connection?.token == c.token else { return }
+                panelSelections.clear()
                 foregroundWork?.cancel(); connection = nil; flightSyncPaired = false; snapshot = nil; outbox = []; events = []; watchSequence = 0; refreshedAt = nil
                 PhoneFlightSync.shared.forget(); clearMessages(); PhoneLibrary.shared.targetChanged(); PodcastPlayer.shared.pairingChanged()
                 Vault.clear()
@@ -377,6 +380,9 @@ import BeanKitCore
         if let manifest = PhoneLibrary.shared.manifest, manifest.watchID == connection?.watch_id,
            let raw = try? JSONEncoder().encode(manifest) { value["playlist"] = raw }
         if let c = connection {
+            if let selection = panelSelections.load(c) {
+                value["opening_panel"] = try? JSONEncoder().encode(selection)
+            }
             value["flight_trip"] = PhoneFlightSync.shared.snapshot(watchID: c.watch_id)
             value["flight_watch_id"] = c.watch_id
             value["podcast"] = try? JSONEncoder().encode(PodcastPlayer.shared.snapshot())
@@ -405,6 +411,14 @@ import BeanKitCore
                 }
             })
         }
+    }
+
+    @discardableResult func receivePanelSelection(_ hint: [String: Any]) -> Bool {
+        guard !awaitingServerWatch, let c = connection,
+              let selection = PanelSelection(hint: hint, connection: c),
+              panelSelections.save(selection, connection: c) else { return false }
+        publish()
+        return true
     }
     func record(_ phase: String, updateID: String? = nil) {
         guard let c = connection else { return }
@@ -523,6 +537,7 @@ import BeanKitCore
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) { }
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
         Task { @MainActor in
+            self.panelSelections.clear()
             Vault.clear(); self.connection = nil; self.snapshot = nil; self.outbox = []; self.settings = CompanionSettings()
             self.events = []; self.watchSequence = 0; self.refreshedAt = nil; PhoneLibrary.shared.targetChanged(); PodcastPlayer.shared.pairingChanged()
             PhoneFlightSync.shared.forget(); self.flightSyncPaired = false
@@ -544,6 +559,13 @@ import BeanKitCore
     }
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         Task { @MainActor in
+            if message["action"] as? String == "opening_panel" {
+                guard !self.awaitingServerWatch, let c = self.connection,
+                      message["watch_id"] as? String == c.watch_id else { replyHandler([:]); return }
+                let value = self.panelSelections.load(c).flatMap { try? JSONEncoder().encode($0) }
+                replyHandler(value.map { ["opening_panel": $0] } ?? [:])
+                return // Local lookup only: no configuration, flight or provider fetch.
+            }
             if let data = message["message_read"] as? Data {
                 replyHandler(receiveMessageRead(data) ? ["message_read_ack": data] : [:]); return
             }

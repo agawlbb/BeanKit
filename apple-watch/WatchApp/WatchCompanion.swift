@@ -5,6 +5,7 @@ import BeanKitCore
 
 extension Notification.Name { static let companionSnapshotSaved = Notification.Name("companionSnapshotSaved") }
 extension Notification.Name { static let serverConnectionSaved = Notification.Name("serverConnectionSaved") }
+extension Notification.Name { static let panelSelectionSaved = Notification.Name("panelSelectionSaved") }
 
 @MainActor final class WatchCompanion: NSObject, WCSessionDelegate {
     static let shared = WatchCompanion()
@@ -59,6 +60,7 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
     func protectIntent(_ entity: String) { protectedEntities.insert(entity) }
     func beginEntry() { protectedEntities.removeAll() }
     private let session = WCSession.default
+    private let panelSelections = PanelSelectionStore(key: "watchPanelSelection")
     nonisolated private let deliveries = ConnectivityDrain()
     nonisolated private let musicInbox = BackgroundMusicInbox(root: BackgroundMusicInbox.applicationRoot)
     private var backgroundTasks: [WKWatchConnectivityRefreshBackgroundTask] = []
@@ -110,6 +112,18 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
             }
         }, errorHandler: { _ in })
     }
+    func requestOpeningPanel(completion: @escaping () -> Void) {
+        guard let c = Vault.load(), session.activationState == .activated, session.isReachable else {
+            completion(); return
+        }
+        session.sendMessage(["action": "opening_panel", "watch_id": c.watch_id], replyHandler: { message in
+            Task { @MainActor in
+                if let current = Vault.load(), current.watch_id == c.watch_id,
+                   current.url == c.url, current.token == c.token { self.receive(message, live: true) }
+                completion()
+            }
+        }, errorHandler: { _ in Task { @MainActor in completion() } })
+    }
     func provision() {
         guard !granting, session.activationState == .activated, let c = Vault.load() else { return }
         // A credential is transferred only once per pairing. A relink request
@@ -142,6 +156,12 @@ extension Notification.Name { static let serverConnectionSaved = Notification.Na
             UserDefaults.standard.removeObject(forKey: "companionGranted." + c.watch_id); provision()
         }
         if let data = message["snapshot"] as? Data { applySnapshot(data) }
+        if let raw = message["opening_panel"] as? Data, let c = Vault.load(),
+           let selection = try? JSONDecoder().decode(PanelSelection.self, from: raw),
+           panelSelections.save(selection, connection: c) {
+            DefaultWatchTile().save(selection.entity, connection: c)
+            NotificationCenter.default.post(name: .panelSelectionSaved, object: selection)
+        }
         if let raw = message["playlist"] as? Data,
            let manifest = try? JSONDecoder().decode(OfflinePlaylist.self, from: raw) {
             ExercisePlayer.shared.receive(manifest)

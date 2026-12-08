@@ -1,5 +1,21 @@
 ## Product scope
 
+## SetPanel webhook — December 8, 2026 (source; delivery pending)
+
+The owner approved HA selecting an opening panel via the standalone server's
+unauthenticated `POST /v1/webhooks/SetPanel?<panel_id>`. The phone stores the panel
+from the silent APNs payload directly and forwards it with its existing update ID;
+the watch applies a received selection once. No server selection storage, queues,
+retries, polling or recurring background tasks. On opening, perform one local
+phone lookup, wait at most 500 ms, and fall back immediately on known failure.
+A late/new selection may replace an automatically opened screen until manual
+navigation, after which it affects only a future default. Swipes, Settings,
+explicit Alarms and Stop Exercise's local navigation protect the current screen.
+Preserve command/audio continuity, initial podcast priority and ordinary visible
+entry rules; receipt never authorizes a vehicle wake. Show exact panel IDs beneath
+phone Watch Tiles names only in Edit mode. This is the narrow exception to the
+December 2 navigation prohibition below. See RELEASE.md for pending app delivery.
+
 ## Event-driven refresh — December 8, 2026
 
 Screens load current values on opening; bounded failed-read recovery and real

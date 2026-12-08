@@ -68,9 +68,12 @@ struct ControlsView: View {
             model.receiveCompanion(note.object as? CompanionSnapshot)
         }
         .onReceive(NotificationCenter.default.publisher(for: .serverConnectionSaved)) { _ in model.serverMigrated() }
+        .onReceive(NotificationCenter.default.publisher(for: .panelSelectionSaved)) { note in
+            if let selection = note.object as? PanelSelection { model.receivePanelSelection(selection) }
+        }
         .onLongPressGesture { if !model.showingAlarms { setup = true } }
         .onOpenURL { url in
-            if url.scheme == "fancontrol", url.host == "active" { entryTask?.cancel(); model.endOpening(); model.enter() }
+            if url.scheme == "fancontrol", url.host == "active" { entryTask?.cancel(); model.endOpening(); scheduleEntry() }
             if url.scheme == "fancontrol", url.host == "alarms" {
                 entryTask?.cancel(); setup = false; alarmNavigationID = UUID(); model.openAlarms()
                 entryReady = scenePhase == .active
@@ -84,13 +87,16 @@ struct ControlsView: View {
             if phase == .active && !setup { scheduleEntry() }
             else { entryTask?.cancel(); entryReady = false; model.endOpening(); model.leave() }
         }
-        .onChange(of: setup) { _, value in if value { model.leave() } }
+        .onChange(of: setup) { _, value in if value { model.manualNavigation(); model.leave() } }
     }
     private func scheduleEntry() {
         entryTask?.cancel()
+        entryReady = false
         entryTask = Task { @MainActor in
             // Let an incoming complication URL select its destination before entry work.
             await Task.yield()
+            guard !Task.isCancelled, scenePhase == .active, !setup else { return }
+            await model.prepareOpening()
             guard !Task.isCancelled, scenePhase == .active, !setup else { return }
             model.enter(); entryReady = true
         }

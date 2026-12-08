@@ -162,11 +162,17 @@ struct CompanionView: View {
 
 private struct WatchTilesView: View {
     @ObservedObject private var model = PhoneModel.shared
+    @State private var editMode = EditMode.inactive
     var body: some View {
         List {
             ForEach(model.orderedTiles, id: \.self) { id in
                 HStack {
-                    Text(id == PodcastTile.id ? "Podcast" : model.connection?.devices.first { $0.entity == id }?.title ?? id)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(id == PodcastTile.id ? "Podcast" : model.connection?.devices.first { $0.entity == id }?.title ?? id)
+                        if editMode.isEditing, let panel = model.connection?.devices.first(where: { $0.entity == id })?.panel {
+                            Text(panel.id).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
+                    }
                     Spacer()
                     if id == model.connection?.entity { Image(systemName: "checkmark").foregroundStyle(.mint).accessibilityLabel("Active panel") }
                 }
@@ -175,6 +181,7 @@ private struct WatchTilesView: View {
             if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
         }
         .toolbar { ToolbarItem(placement: .topBarLeading) { EditButton() } }
+        .environment(\.editMode, $editMode)
         .refreshable { _ = await model.refresh() }
     }
 }
