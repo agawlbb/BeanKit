@@ -338,15 +338,20 @@ async def test_supersession_during_verification_read_suppresses_stale_alert(serv
 
 
 @pytest.mark.asyncio
-async def test_higher_target_supersedes_old_dispatch_waiting_for_lock(service):
+@pytest.mark.parametrize('kind', ['home', 'amps'])
+async def test_higher_target_supersedes_old_dispatch_waiting_for_lock(service, kind):
     b, r = await prepare(service)
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': 'trip'}}
+    field = 'next_trip_start' if kind == 'home' else 'next_trip_end'
+    entity, original, replacement = (LIMIT, 95, 100) if kind == 'home' else (AMPS, 16, 32)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {field: 'trip'}}
     observation(b, CAR, 'home', latitude=34, longitude=-83)
     observation(b, 'zone.home', '0', latitude=34, longitude=-83, radius=100)
     observation(b, LIMIT, '80')
+    observation(b, AMPS, '8', max=32)
+    observation(b, CABLE, 'on')
     b.ha.call_service = AsyncMock()
     b.rule_notification = AsyncMock()
-    await r.schedule('home:trip:95', [r.action(LIMIT, 95)], 'zone.home', 'Charging')
+    await r.schedule(f'{kind}:trip:{original}', [r.action(entity, original)], 'zone.home', 'Charging')
     previous = next(iter(r.state['jobs']))
     await r.dispatch_lock.acquire()
     task = asyncio.create_task(r.execute(previous))
@@ -354,7 +359,7 @@ async def test_higher_target_supersedes_old_dispatch_waiting_for_lock(service):
         async with asyncio.timeout(1):
             while not r.state['jobs'][previous]['actions'][0].get('sent'):
                 await asyncio.sleep(.001)
-        await r.schedule('home:trip:100', [r.action(LIMIT, 100)], 'zone.home', 'Charging')
+        await r.schedule(f'{kind}:trip:{replacement}', [r.action(entity, replacement)], 'zone.home', 'Charging')
     finally:
         r.dispatch_lock.release()
     await asyncio.wait_for(task, 1)

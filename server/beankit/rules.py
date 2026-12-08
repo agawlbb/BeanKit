@@ -193,6 +193,11 @@ class Rules:
                 if old is not job and old.get('preparation') and old.get('trip_field') == field and old.get('trip_value') == trip.get(field):
                     old['verification'] = 'superseded'
                     old['superseded'] = True
+        elif key.startswith('amps:'):
+            for old in self.state['jobs'].values():
+                if (old is not job and old.get('key', '').startswith('amps:')
+                        and old.get('trip_field') == field and old.get('trip_value') == trip.get(field)):
+                    old['superseded'] = True
         job['settings_revision'] = self.b.car_automations.record['revision']
         if hasattr(self.b.ha, 'binding'):
             entities = {CAR, guard, *(a['entity'] for a in actions)}
@@ -274,6 +279,8 @@ class Rules:
         if job['status'] != 'pending':
             return
         def valid():
+            if job.get('superseded'):
+                return False
             if job.get('preparation'):
                 context = self.context(job)
                 return self.location(job['guard']) if context is True else context
@@ -407,6 +414,10 @@ class Rules:
                                         await self.notify(identity, job['title'], 'Blue Car is not at the required charging location. Charging preparation stopped.')
                                     return
                                 if permitted is not True or time.time() >= job['deadline']:
+                                    continue
+                                latest = self.state_of(entity)
+                                if (job.get('at_least') and latest and number(latest.state) is not None
+                                        and number(latest.state) >= number(desired)):
                                     continue
                                 await self.b.ha.call_service(action['domain'], action['service'], {'entity_id': entity, **fields})
                         except Exception:
