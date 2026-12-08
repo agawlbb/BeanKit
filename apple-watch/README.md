@@ -1,3 +1,14 @@
+## SetPanel webhook and panel IDs — 0.20.0 (61)
+
+Finished and verified: 0.20.0 (61) is available in the existing Internal TestFlight
+group, and the server webhook is deployed. Update both phone and watch and open
+each once. On the phone's Watch Tiles page, Edit shows the exact panel IDs used by
+`POST /v1/webhooks/SetPanel?<panel_id>`. The phone remembers received selections;
+the watch also checks the phone on opening. Late selections can change an
+automatically opened screen until manual navigation. There is no server-stored
+default, polling or recurring background task. Device receipt/rendering checks
+remain manual. See [release verification](RELEASE.md).
+
 ## Phone navigation and messages — 0.17.0
 
 Released to the existing Internal TestFlight group as 0.17.0 (57); server update
@@ -40,7 +51,7 @@ behavior is retained. The watch can refresh flights directly without the phone.
 The custom HA integration is retired from deployable source. The server and native
 HA connection are deployed. Phone-led provisioning uses the configured phone to
 connect its OS-paired watch automatically, retaining panels and downloaded music.
-Released to the existing Internal TestFlight group: **0.17.0 (57)**. The watch restores the watch's last locally selected tile across
+Released to the existing Internal TestFlight group: **0.20.0 (61)**. The watch restores the watch's last locally selected tile across
 configuration changes. Playing podcasts override opening only; swipes remain
 available. Stop Exercise selects Driving Blue immediately on the watch while
 its durable command continues independently. Server tile-selection rules and
@@ -50,7 +61,7 @@ See [setup, APIs and cutover](../server/README.md).
 
 The release records below describe previously installed versions.
 
-**Current TestFlight release:** 0.17.0 (57), iOS26+ and watchOS26+.
+**Current TestFlight release:** 0.20.0 (61), iOS26+ and watchOS26+.
 Both apps use BeanKit exclusively. The configured phone automatically supplies
 the server to its OS-connected watch and links back after enrollment. Existing
 panels, preferences and downloaded music are retained. Open both updated apps;

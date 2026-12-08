@@ -1,4 +1,4 @@
-# SetPanel webhook — server deployed, app release pending
+# SetPanel webhook — deployed, phone/watch 0.20.0 (61) released
 
 Server source `66cf5a8` is deployed as `beankit:vm-66cf5a8`, manifest
 `b8d4b6224aaa524d2a988c5eb5eb07a1977a88ee51227d80ed9961801c1ea67f`,
@@ -15,10 +15,12 @@ are connected; healthy, zero restarts/OOM. All 15 other container IDs (including
 stopped containers) are unchanged. All 32 server files match the prepared source.
 No valid selection, synthetic alert or physical command was sent for verification.
 Infrastructure `c449740` changes only the image pin. Superseded image `vm-fa5d878`
-and atomic Compose staging are removed. Phone/watch 0.20.0 (61) release is blocked
-by standard GitHub-hosted Apple runner acquisition: retry48103371908 could not
-acquire a runner. Apple confirms build61 absent; the released app remains
-0.19.0 (60). See [the release record](../apple-watch/RELEASE.md).
+and atomic Compose staging are removed. Phone/watch 0.20.0 (61) is verified
+available in the existing Internal TestFlight group. Release48103371908 attempt2
+passed on standard `xcode-27`; Apple build `2fc82da1-c6b8-4c48-8f07-870b9e266247`
+is VALID, unexpired and IN_BETA_TESTING, with the one-tester audience unchanged.
+This app-only retry did not redeploy the server. See
+[the release record](../apple-watch/RELEASE.md).
 
 The exact VM task workspace/backing/block node, both mounts, loop device,
 image export/context/test dependencies/builder scratch and local verification

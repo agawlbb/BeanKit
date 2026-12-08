@@ -1,19 +1,34 @@
-# SetPanel webhook and panel IDs — 0.20.0 (61), release blocked by hosted capacity
+# SetPanel webhook and panel IDs — 0.20.0 (61)
 
-The owner requested server deployment and the coordinated phone/watch TestFlight
-release on December 8. The server is deployed and verified. The coordinated app
-release is incomplete: GitHub could not acquire its standard `xcode-27` runner.
-Prepared version is 0.20.0 (61); Apple independently confirms build61 absent and
-the existing one-tester Internal audience unchanged. The released app remains
-0.19.0 (60). No paid/larger runner or new signing identity was selected.
+Finished and verified: 0.20.0 (61) is available in the existing Internal TestFlight
+group. Update both phone and watch and open each once. Apple build
+`2fc82da1-c6b8-4c48-8f07-870b9e266247` is VALID, not expired and IN_BETA_TESTING,
+with autoNotifyEnabled=true and usesNonExemptEncryption=false. Existing Internal
+group `b10514ca-fe63-46a3-bb49-fa216e5252e3` membership was independently read back,
+and the existing one-tester audience is unchanged.
 
-Release retry48103371908 failed acquisition after fifteen minutes queued, with
-annotation: "The job was not acquired by Runner of type hosted even after multiple
-attempts". Its preflight passed; the Mac job never started and zero artifacts
-remain. Recovery when standard hosted capacity is available: rerun that failed
-release job, preserving its fixed source/build number and mandatory checks. Its
-build-number check runs again before signing/upload. Do not claim app delivery
-until upload, Apple processing and existing-group membership are verified.
+Exact signed source `d5c28eda293d0d9edb1b7d9a16a2966b5a0cc18e`, tag
+`v0.20.0-build61`. [Release 48103371908, attempt 2](https://github.com/agawlbb/BeanKit/actions/runs/48103371908/attempts/2)
+passed the existing Swift/AlarmCore tests, native phone/watch archive/export,
+deep signatures, production APNs and App Group checks, upload, Apple
+processing/group verification and temporary signing cleanup on standard
+`xcode-27`. All app code/scripts are byte-identical to validated `1184ae8`;
+later source changes are release metadata/docs. No larger/paid runner or new
+signing identity was used.
+
+The owner explicitly requested retrying the app release after the first attempt
+could not acquire a hosted runner. The retry succeeded without changing build
+number61; Apple had confirmed that number absent before retry. Initial
+release48098485698 archived but was canceled before upload while a redundant
+optional validation gate waited for hosted capacity; that gate was removed.
+Those unsuccessful attempts retain zero artifacts.
+
+Processing artifact16192783406 was removed after independent Apple/group readback;
+the successful run now retains zero artifacts. No IPA/archive or raw log was
+downloaded, no local staging was created, and permanent signing credentials were
+preserved. The app-only retry did not redeploy the server. No deployment or app
+build remains pending; installed-device receipt/rendering checks below remain
+manual and are not claimed passed.
 
 Server deployment is finished and verified: source `66cf5a8`, image
 `beankit:vm-66cf5a8`, manifest
@@ -25,21 +40,6 @@ webhook POST400/GET405 verified without sending a selection or physical command.
 HA/Tessie connected, healthy/zero restarts/OOM, pairing/configuration/resources
 and all 15 unrelated container IDs preserved. All 33 runtime package versions
 are unchanged. Infrastructure image pin: `c449740`. See server/README.md.
-
-Signed release retry [48103371908](https://github.com/agawlbb/BeanKit/actions/runs/48103371908)
-uses source `d5c28eda293d0d9edb1b7d9a16a2966b5a0cc18e`. All app source/scripts
-are byte-identical to validated `1184ae8`; later changes are release metadata/docs.
-The existing release workflow runs its mandatory tests, native builds, signature
-verification and Apple processing/group checks without an additional optional wait.
-No runner upgrade or new signing identity is used. This attempt did not acquire
-a runner and did not build or upload the app.
-
-Initial release48098485698 archived successfully but was canceled before upload
-while the additional core gate could not acquire a hosted runner. Its temporary
-signing cleanup ran and it retains zero artifacts. Core48098120327 was canceled
-after a hosted-runner acquisition failure and a queued retry. Apple independently
-confirmed build61 absent before the release retry; the number was not reused
-after an upload.
 
 Adds the owner-requested `POST /v1/webhooks/SetPanel?<panel_id>` flow. A silent
 APNs payload carries the panel to the phone, which remembers it and forwards it

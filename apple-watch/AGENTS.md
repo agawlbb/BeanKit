@@ -1,6 +1,6 @@
 ## Product scope
 
-## SetPanel webhook — December 8, 2026 (server deployed; app release pending)
+## SetPanel webhook — December 8, 2026 (deployed/released 0.20.0 (61))
 
 The owner approved HA selecting an opening panel via the standalone server's
 unauthenticated `POST /v1/webhooks/SetPanel?<panel_id>`. The phone stores the panel
@@ -14,7 +14,8 @@ explicit Alarms and Stop Exercise's local navigation protect the current screen.
 Preserve command/audio continuity, initial podcast priority and ordinary visible
 entry rules; receipt never authorizes a vehicle wake. Show exact panel IDs beneath
 phone Watch Tiles names only in Edit mode. This is the narrow exception to the
-December 2 navigation prohibition below. See RELEASE.md for pending app delivery.
+December 2 navigation prohibition below. Delivery is verified in RELEASE.md;
+future builds/releases require a new explicit request.
 
 ## Event-driven refresh — December 8, 2026
 
