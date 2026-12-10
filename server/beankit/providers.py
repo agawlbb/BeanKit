@@ -275,9 +275,11 @@ class Providers:
                 raise ServiceValidationError('Provider rejected request')
             if response.status != 200:
                 raise HomeAssistantError('Provider temporarily unavailable')
-            raw = await response.content.read(1024 * 1024 + 1)
-            if len(raw) > 1024 * 1024:
-                raise HomeAssistantError('Provider response too large')
+            raw = bytearray()
+            async for chunk in response.content.iter_chunked(65536):
+                raw.extend(chunk)
+                if len(raw) > 1024 * 1024:
+                    raise HomeAssistantError('Provider response too large')
             import json
             return json.loads(raw)
 

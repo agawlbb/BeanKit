@@ -2,6 +2,7 @@
 from datetime import datetime
 import time
 from unittest.mock import AsyncMock
+from types import SimpleNamespace
 
 import pytest
 
@@ -221,3 +222,33 @@ async def test_configured_work_start_is_not_limited_to_24_hour_monitor_window(se
     assert len(r.state['jobs']) == 1
     assert next(iter(r.state['jobs'].values()))['actions'][0]['value'] == 90
     p.json.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('oversized', [False, True])
+async def test_provider_reads_all_chunks_but_keeps_the_response_size_bound(service, tmp_path, oversized):
+    b, _, _ = service
+    p, _ = await direct(b, tmp_path)
+    del p.json
+    class Response:
+        status = 200
+        headers = {}
+        content = None
+        async def __aenter__(self):
+            self.content = self
+            return self
+        async def __aexit__(self, *args):
+            pass
+        async def iter_chunked(self, size):
+            if oversized:
+                for _ in range(17):
+                    yield b'x' * 65536
+            else:
+                for chunk in (b'{"res', b'ult":', b'true}'):
+                    yield chunk
+    p.session = SimpleNamespace(request=lambda *args, **kwargs: Response(), close=AsyncMock())
+    if oversized:
+        with pytest.raises(HomeAssistantError, match='too large'):
+            await p.json('GET', 'https://provider.test/state')
+    else:
+        assert await p.json('GET', 'https://provider.test/state') == {'result': True}
