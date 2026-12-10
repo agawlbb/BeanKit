@@ -240,6 +240,96 @@ async def test_forecast_window_and_exact_amp_threshold_share_rule_calculation(se
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('kind,station,target', [('pre_trip', 'KGVL', 100), ('trip_end', 'KCLT', 95)])
+async def test_recent_forecast_generation_drives_display_and_due_rule_limit(service, tmp_path, monkeypatch, kind, station, target):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    now = time.time()
+    monkeypatch.setattr('server.beankit.providers.time.time', lambda: now)
+    end = now + 3600
+    generated = iso(now - 1800)
+    forecast = {'properties': {'updateTime': iso(now - 3 * 3600), 'generatedAt': generated, 'periods': [
+        {'startTime': iso(now + 600), 'temperature': 45, 'temperatureUnit': 'F'},
+        {'startTime': iso(end - 60), 'temperature': 60, 'temperatureUnit': 'F'},
+        {'startTime': iso(end + 3600), 'temperature': 10, 'temperatureUnit': 'F'}]}}
+    p.weather_data[station] = {'geometry': {'coordinates': [-83, 34]}, 'properties': {
+        'timestamp': iso(now), 'temperature': {'value': 65, 'unitCode': 'wmoUnit:degF'}}}
+    p.weather_checked[station] = now
+    p.json = AsyncMock(side_effect=[{'properties': {'forecastHourly': 'https://api.weather.gov/gridpoints/test/hourly'}}, forecast])
+    await p.refresh_station(station)
+    assert all(period['_source_time'] == generated for period in p.weather_data[station + ':forecast']['properties']['periods'])
+    trip = {'on_trip': kind == 'trip_end', 'on_duty': False,
+            'next_trip_start': iso(end), 'next_trip_end': iso(end)}
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': trip}
+    car['raw']['charge_state']['charger_pilot_current'] = 32
+    if kind == 'trip_end':
+        car['raw']['drive_state'].update(latitude=35, longitude=-80)
+    status = b.car_automations.status()
+    assert status['temperature'] == {'temperature_f': 45, 'source': 'forecast'}
+    assert status['target_percent'] == target
+    hours = 11 if kind == 'pre_trip' else 5
+    assert datetime.fromisoformat(status['planned_at']).timestamp() == pytest.approx(end - hours * 3600)
+    r = Rules(b)
+    r.state = {'seen': {}, 'jobs': {}, 'on_trip': trip['on_trip']}
+    await r.tick()
+    limits = [a['value'] for job in r.state['jobs'].values() for a in job['actions'] if a['entity'] == LIMIT]
+    assert limits == [target]
+    assert all(call.args[0] == 'GET' for call in p.json.await_args_list)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('refresh', ['failed', 'empty', 'invalid', 'stale'])
+async def test_unusable_forecast_refresh_preserves_cache_and_original_age(service, tmp_path, monkeypatch, refresh):
+    b, _, _ = service
+    p, _ = await direct(b, tmp_path)
+    now = time.time()
+    monkeypatch.setattr('server.beankit.providers.time.time', lambda: now)
+    source = iso(now - 3600)
+    cached = {'properties': {'generatedAt': source, 'updateTime': iso(now - 4 * 3600), 'periods': [
+        {'startTime': iso(now + 3600), 'temperature': 35, 'temperatureUnit': 'F', '_source_time': source}]}}
+    p.weather_data = {'KGVL': {'geometry': {'coordinates': [-83, 34]}}, 'KGVL:forecast': copy.deepcopy(cached)}
+    p.weather_checked['KGVL'] = now
+    incoming = {'properties': {'generatedAt': iso(now), 'periods': []}}
+    if refresh == 'invalid':
+        incoming['properties']['periods'] = [{'startTime': iso(now + 3600), 'temperature': 999, 'temperatureUnit': 'F'}]
+    if refresh == 'stale':
+        incoming = {'properties': {'generatedAt': iso(now - 3 * 3600), 'periods': cached['properties']['periods']}}
+    p.json = AsyncMock(side_effect=[{'properties': {'forecastHourly': 'https://api.weather.gov/gridpoints/test/hourly'}},
+                                   HomeAssistantError('Synthetic read failure') if refresh == 'failed' else incoming])
+    if refresh == 'failed':
+        with pytest.raises(HomeAssistantError):
+            await p.refresh_station('KGVL')
+    else:
+        await p.refresh_station('KGVL')
+    assert p.weather_data['KGVL:forecast'] == cached
+    assert p.temperature_window('KGVL', now, now + 7200) == {'temperature_f': 35, 'source': 'forecast'}
+    now += 3601
+    assert p.temperature_window('KGVL', now - 3601, now + 3600) is None
+
+
+@pytest.mark.asyncio
+async def test_partial_forecast_refresh_does_not_renew_retained_period_age(service, tmp_path, monkeypatch):
+    b, _, _ = service
+    p, _ = await direct(b, tmp_path)
+    now = float(int(time.time()))
+    monkeypatch.setattr('server.beankit.providers.time.time', lambda: now)
+    source = iso(now - 3600)
+    end = now + 7200
+    p.weather_data = {'KGVL': {'geometry': {'coordinates': [-83, 34]}},
+        'KGVL:forecast': {'properties': {'generatedAt': source, 'periods': [
+            {'startTime': iso(now + 600), 'temperature': 35, 'temperatureUnit': 'F', '_source_time': source}]}}}
+    p.weather_checked['KGVL'] = now
+    p.json = AsyncMock(side_effect=[{'properties': {'forecastHourly': 'https://api.weather.gov/gridpoints/test/hourly'}},
+        {'properties': {'generatedAt': iso(now), 'updateTime': iso(now - 3 * 3600), 'periods': [
+            {'startTime': iso(end), 'temperature': 13, 'temperatureUnit': 'C'}]}}])
+    await p.refresh_station('KGVL')
+    assert p.weather_data['KGVL:forecast']['properties']['periods'][0]['_source_time'] == source
+    assert p.temperature_window('KGVL', now, end)['temperature_f'] == 35
+    now += 3601
+    assert p.temperature_window('KGVL', now - 3601, end)['temperature_f'] == pytest.approx(55.4)
+
+
+@pytest.mark.asyncio
 async def test_shared_wake_is_durable_across_lost_response_and_restart(service, tmp_path):
     b, _, _ = service
     p, car = await direct(b, tmp_path)

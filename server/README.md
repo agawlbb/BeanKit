@@ -1,3 +1,19 @@
+# Forecast and charging-start correction — source only
+
+NWS hourly forecasts use `generatedAt` before the older forecast `updateTime` for
+their existing two-hour freshness check. The cache and temperature calculation
+share period validation; empty, invalid, stale or failed refreshes preserve the
+previous usable forecast without renewing its source age. Partial refreshes keep
+each retained period's own age. The lowest current/forecast temperature across
+the whole charging window drives both the displayed temperature and rule limit.
+
+The phone always shows `Charging starts` with the saved scheduled date/time when
+available, including past times and away/unknown locations; actual charging status
+is independent of that row. Charging settings use `Start charging` wording.
+Existing API fields, weather intervals, last-known vehicle reads and physical
+command requirements are unchanged. Server deployment and an app build/release
+remain pending; the current release below does not include these corrections.
+
 # Charging status corrections — deployed December 10, 2026
 
 Source `2bcd7c7` is deployed as `beankit:vm-2bcd7c7`, manifest

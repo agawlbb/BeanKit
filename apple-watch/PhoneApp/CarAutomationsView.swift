@@ -70,10 +70,10 @@ struct CarAutomationsView: View {
                 if let saved {
                     if !saved.enabled { Text("Car automations are not enabled.").foregroundStyle(.secondary) }
                     Section("Pre-trip charging") {
-                        sentence("Prepare charging {hours_before} hours before a trip starts. Charge to {base_percent}% unless the temperature is or is forecast to be at or below {cold_temperature_f}°F, in which case charge to {cold_percent}%.", section: "pre_trip")
+                        sentence("Start charging {hours_before} hours before a trip starts. Charge to {base_percent}% unless the temperature is or is forecast to be at or below {cold_temperature_f}°F, in which case charge to {cold_percent}%.", section: "pre_trip")
                     }
                     Section("Trip-end charging") {
-                        sentence("Prepare charging {hours_before} hours before a trip ends unless available amps are at or below {low_amps_threshold} A, in which case prepare charging {low_amps_hours_before} hours before trip end.", section: "trip_end")
+                        sentence("Start charging {hours_before} hours before a trip ends unless available amps are at or below {low_amps_threshold} A, in which case start charging {low_amps_hours_before} hours before trip end.", section: "trip_end")
                         sentence("Charge to {base_percent}%, or {cool_percent}% if the temperature is or is forecast to be at or below {cool_temperature_f}°F, or {cold_percent}% if it is or is forecast to be at or below {cold_temperature_f}°F.", section: "trip_end")
                     }
                 }
@@ -168,10 +168,11 @@ struct CarAutomationsView: View {
                     Text("\(temperature.temperature_f.formatted(.number.precision(.fractionLength(0...1))))°F — \(temperature.source == "forecast" ? "forecast" : "current")")
                 } else { Text("Temperature unavailable").foregroundStyle(.secondary) }
                 Text("Planned charge limit: \(percent(value.target_percent))")
+                if let planned = date(value.planned_at) {
+                    Text("Charging starts: \(time(planned))")
+                } else { Text("Charging start time unavailable").foregroundStyle(.secondary) }
                 if value.at_location == true {
-                    if let planned = date(value.planned_at), planned > Date() {
-                        Text("Charging preparation scheduled for \(time(planned))")
-                    } else if let charging = value.charging {
+                    if let charging = value.charging {
                         if charging.state == "Charging" {
                             Text("Charging: \(percent(charging.battery_percent)) · limit \(percent(charging.limit_percent))")
                             if let completion = date(charging.completion_at), let zone = value.car_timezone.flatMap(TimeZone.init(identifier:)) {

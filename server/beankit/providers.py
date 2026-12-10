@@ -51,6 +51,28 @@ def recent(stamp, age=120):
     return stamp is not None and -5 <= time.time() - stamp <= age
 
 
+def forecast_periods(properties):
+    # NWS can generate a current response from an older forecast issuance.
+    source = properties.get('generatedAt') or properties.get('updateTime')
+    if not recent(timestamp(source), 7200):
+        return []
+    result = []
+    for item in properties.get('periods') or []:
+        if not isinstance(item, dict):
+            continue
+        period = dict(item)
+        period.setdefault('_source_time', source)
+        stamp = timestamp(period.get('startTime'))
+        value = numeric(period.get('temperature'))
+        unit = period.get('temperatureUnit')
+        if stamp is None or stamp < time.time() - 3600 or value is None or unit not in ('C', 'F'):
+            continue
+        fahrenheit = value * 9 / 5 + 32 if unit == 'C' else value
+        if -100 < fahrenheit < 150 and recent(timestamp(period['_source_time']), 7200):
+            result.append(period)
+    return result
+
+
 class Providers:
     """HA-shaped compatibility boundary; availability is scoped to each target."""
     def __init__(self, ha, configuration, database):
@@ -409,17 +431,11 @@ class Providers:
                 forecast = await self.json('GET', url)
                 old = self.weather_data.get(station + ':forecast', {}).get('properties', {})
                 fresh = forecast.get('properties', {})
-                periods = {}
-                for properties in (old, fresh):
-                    source = properties.get('updateTime') or properties.get('generatedAt')
-                    for period in properties.get('periods', []):
-                        period = dict(period)
-                        period.setdefault('_source_time', source)
-                        stamp = timestamp(period.get('startTime'))
-                        if stamp is not None and stamp >= time.time() - 3600 and recent(timestamp(period['_source_time']), 7200):
-                            periods[period['startTime']] = period
-                fresh['periods'] = [periods[key] for key in sorted(periods)][:192]
-                self.weather_data[station + ':forecast'] = forecast
+                incoming = forecast_periods(fresh)
+                if incoming:
+                    periods = {period['startTime']: period for period in [*forecast_periods(old), *incoming]}
+                    fresh['periods'] = [periods[key] for key in sorted(periods)][:192]
+                    self.weather_data[station + ':forecast'] = forecast
                 self.weather_checked[station + ':forecast'] = time.time()
 
     def temperature_window(self, station, start, end):
@@ -431,14 +447,11 @@ class Providers:
             if unit in ('wmoUnit:degC', 'wmoUnit:degF'):
                 choices.append((value * 9 / 5 + 32 if unit.endswith('degC') else value, 'current'))
         forecast = self.weather_data.get(station + ':forecast', {}).get('properties', {})
-        if recent(timestamp(forecast.get('updateTime') or forecast.get('generatedAt')), 7200):
-            for period in forecast.get('periods', []):
-                if period.get('_source_time') and not recent(timestamp(period['_source_time']), 7200):
-                    continue
-                stamp = timestamp(period.get('startTime'))
-                value = numeric(period.get('temperature'))
-                if stamp is not None and start <= stamp <= end and value is not None and period.get('temperatureUnit') in ('C', 'F'):
-                    choices.append((value * 9 / 5 + 32 if period['temperatureUnit'] == 'C' else value, 'forecast'))
+        for period in forecast_periods(forecast):
+            stamp = timestamp(period['startTime'])
+            value = numeric(period['temperature'])
+            if start <= stamp <= end:
+                choices.append((value * 9 / 5 + 32 if period['temperatureUnit'] == 'C' else value, 'forecast'))
         if not choices:
             return None
         choices = [(value, source) for value, source in choices if -100 < value < 150]

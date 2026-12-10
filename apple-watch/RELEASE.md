@@ -1,3 +1,14 @@
+# Pending forecast and charging-start correction
+
+The charging screen always shows `Charging starts` with its scheduled date/time,
+including past times and away/unknown locations. Actual charging status is shown
+separately, and charging settings use `Start charging` wording. The server fixes
+NWS generation/update timestamp handling so a usable forecast determines the
+displayed minimum temperature and planned limit across the whole charging window.
+Failed/empty refreshes retain usable cache entries with their original age.
+These source changes need server deployment and a new phone/watch app release.
+Current delivery remains 0.20.1 (62); device rendering checks remain pending.
+
 # Charging status correction — 0.20.1 (62), released
 
 The owner explicitly requested deployment and release. Source `2bcd7c7` is
