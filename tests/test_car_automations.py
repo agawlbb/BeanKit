@@ -10,7 +10,7 @@ import pytest
 
 from server.beankit.car_automations import CarAutomations, DEFAULTS, iso, validate
 from server.beankit.ha import HomeAssistantError, State
-from server.beankit.providers import Providers
+from server.beankit.providers import Providers, available_current
 from server.beankit.domain import vehicle_operations as operations
 from server.beankit.domain.panels import validate_panel
 from server.beankit.rules import CAR, CABLE, AMPS, LIMIT, Rules
@@ -97,6 +97,61 @@ async def test_status_boundary_completion_time_and_no_wake(service, tmp_path, mo
     assert b.car_automations.status()['kind'] == 'trip_end'
     trip['last_completed_trip'] = {'end': iso(now-3601)}
     assert b.car_automations.status()['visible'] is False
+    p.json.assert_not_awaited()
+
+
+@pytest.mark.parametrize('pilot,maximum,expected', [
+    (0, 32, 32), (None, 32, 32), (20, 48, 20), (48, 32, 32),
+    (0, 0, None), (None, None, None), (-1, 0, None),
+])
+@pytest.mark.asyncio
+async def test_available_capacity_ignores_zero_pilot_without_inventing_amps(service, tmp_path, pilot, maximum, expected):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    raw = car['raw']['charge_state']
+    raw.update(charger_pilot_current=pilot, charge_current_request_max=maximum,
+               charging_state='Stopped', charger_actual_current=0)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {
+        'on_trip': True, 'next_trip_end': iso(time.time() + 10 * 3600)}}
+    assert available_current(raw) == expected
+    status = b.car_automations.status()
+    assert status['available_amps'] == expected
+    if expected == 32:
+        assert datetime.fromisoformat(status['planned_at']).timestamp() == pytest.approx(time.time() + 5 * 3600, abs=1)
+    if expected is None:
+        assert status['planned_at'] is None
+    p.json.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_weather_deadlines_cover_status_window_before_jobs_exist(service, tmp_path, monkeypatch):
+    b, _, _ = service
+    p, _ = await direct(b, tmp_path)
+    now = float(int(time.time()))
+    monkeypatch.setattr('server.beankit.rules.time.time', lambda: now)
+    p.weather = {'enabled': True}
+    p.weather_checked = {key: now for key in ('KGVL', 'KCLT', 'KGVL:forecast', 'KCLT:forecast')}
+    r = Rules(b)
+    r.state = {'jobs': {}}
+    trip = {'on_trip': False, 'on_duty': False, 'next_trip_start': iso(now + 25 * 3600)}
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': trip}
+    assert not r.weather_needed()
+    assert now + 3600 in r.deadlines()  # opens the 24-hour display window
+    trip['next_trip_start'] = iso(now + 24 * 3600)
+    assert not r.state['jobs']
+    assert r.weather_needed()
+    assert now + 600 in r.deadlines() and now + 1800 in r.deadlines()
+    trip.update(on_trip=True, next_trip_end=iso(now + 2 * 86400))
+    assert r.weather_needed()
+    trip.update(on_trip=False, last_completed_trip={'end': iso(now - 3600)})
+    assert r.weather_needed()
+    assert now + 1 in r.deadlines()
+    trip['last_completed_trip']['end'] = iso(now - 3601)
+    trip['next_trip_start'] = iso(now + 25 * 3600)
+    assert not r.weather_needed()
+    p.weather['enabled'] = False
+    trip['on_trip'] = True
+    assert not r.weather_needed()
     p.json.assert_not_awaited()
 
 

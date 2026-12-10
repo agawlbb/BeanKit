@@ -1,3 +1,13 @@
+# Pending charging status correction — December 10, 2026
+
+Car Automations displays the server's planned charge limit alongside its scheduled
+preparation time. Server source corrects zero-pilot available-current reporting
+and refreshes NWS observations/forecasts during the status window. Target changes
+arrive through existing scoped foreground events. No phone timer/background task
+or status-triggered vehicle wake is added. Server deployment and app build/release
+require separate explicit requests; current released version remains 0.20.0 (61).
+Installed-device status rendering and weather updates remain unverified.
+
 # SetPanel webhook and panel IDs — 0.20.0 (61)
 
 Finished and verified: 0.20.0 (61) is available in the existing Internal TestFlight

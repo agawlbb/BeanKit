@@ -20,6 +20,7 @@ private struct ChargingStatus: Decodable {
     let kind: String?
     let trip_time: String?
     let planned_at: String?
+    let target_percent: Double?
     let at_location: Bool?
     let plugged_in: Bool?
     let available_amps: Double?
@@ -166,6 +167,7 @@ struct CarAutomationsView: View {
                 if let temperature = value.temperature {
                     Text("\(temperature.temperature_f.formatted(.number.precision(.fractionLength(0...1))))°F — \(temperature.source == "forecast" ? "forecast" : "current")")
                 } else { Text("Temperature unavailable").foregroundStyle(.secondary) }
+                Text("Planned charge limit: \(percent(value.target_percent))")
                 if value.at_location == true {
                     if let planned = date(value.planned_at), planned > Date() {
                         Text("Charging preparation scheduled for \(time(planned))")

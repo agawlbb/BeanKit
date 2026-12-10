@@ -32,6 +32,14 @@ def numeric_string(value):
         return None
 
 
+def available_current(raw):
+    # A stopped/scheduled charger may report a zero pilot alongside a valid
+    # available maximum. Zero/missing readings do not cap positive capacity.
+    values = [numeric(raw.get(key)) for key in ('charger_pilot_current', 'charge_current_request_max')]
+    positive = [value for value in values if value is not None and value > 0]
+    return min(positive) if positive else None
+
+
 def timestamp(value):
     try:
         return datetime.fromisoformat(value.replace('Z', '+00:00')).timestamp()
@@ -176,8 +184,7 @@ class Providers:
             attrs = {'min': raw.get('charge_limit_soc_min', 50), 'max': raw.get('charge_limit_soc_max', 100)}
         elif role == 'charge_current':
             value = numeric(raw.get('charge_current_request'))
-            supply, maximum = numeric(raw.get('charger_pilot_current')), numeric(raw.get('charge_current_request_max'))
-            attrs = {'max': min(supply, maximum) if supply is not None and maximum is not None else None}
+            attrs = {'max': available_current(raw)}
         elif role == 'climate':
             enabled = raw.get('is_climate_on')
             if type(enabled) is not bool:

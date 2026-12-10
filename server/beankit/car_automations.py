@@ -91,7 +91,8 @@ class CarAutomations:
     def amperage(self):
         from .rules import AMPS
         state = self.state(AMPS)
-        return numeric(state.attributes.get('max')) if state else None
+        maximum = numeric(state.attributes.get('max')) if state else None
+        return maximum if maximum is not None and maximum > 0 else None
 
     def prepare(self, kind, end, amps=None):
         settings = self.record['settings'][kind]

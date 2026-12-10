@@ -1,3 +1,18 @@
+# Charging status corrections — source only, December 10, 2026
+
+Available current uses positive reported pilot/request maxima, keeping the lower
+when both are positive. A stopped charger's zero pilot no longer overrides a
+positive available maximum; missing/zero capacity stays unknown. Live status and
+sleeping rule preparation share this calculation. Source telemetry freshness and
+the existing wake/command authorization boundaries remain unchanged.
+
+NWS observations refresh every ten minutes and hourly forecasts every thirty
+minutes throughout the charging-status window, including the 24 hours before
+departure and one hour after actual trip completion. One-shot deadlines open/close
+the window; there is no idle weather scan or phone polling. Existing active
+preparation weather checks continue. The phone displays the projected charge limit.
+Server deployment and an app build/release remain pending explicit requests.
+
 # SetPanel webhook — deployed, phone/watch 0.20.0 (61) released
 
 Server source `66cf5a8` is deployed as `beankit:vm-66cf5a8`, manifest

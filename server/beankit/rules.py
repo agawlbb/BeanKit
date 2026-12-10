@@ -329,8 +329,8 @@ class Rules:
                     if maximum is None and hasattr(self.b.ha, 'sleeping_parked'):
                         cached = self.b.ha.sleeping_parked(CAR, job['guard'], require_cable=False)
                         if cached:
-                            values = [number(cached.get(k)) for k in ('charger_pilot_current', 'charge_current_request_max')]
-                            maximum = min(values) if all(v is not None for v in values) else None
+                            from .providers import available_current
+                            maximum = available_current(cached)
                     if maximum is None or maximum >= 0:
                         projection = self.b.car_automations.prepare('trip_end', instant(job['trip_value']), maximum or 0)
                         planned = instant(projection['planned_at'])
@@ -504,8 +504,8 @@ class Rules:
         maximum = number(amps.attributes.get('max')) if amps else None
         current = number(amps.state) if amps else None
         if cached_work:
-            capacity = [number(cached_work.get(k)) for k in ('charger_pilot_current', 'charge_current_request_max')]
-            maximum = min(capacity) if all(v is not None for v in capacity) else None
+            from .providers import available_current
+            maximum = available_current(cached_work)
             current = number(cached_work.get('charge_current_request'))
         if on is True and end and 0 < end-now <= 86400:
             monitor = self.state.setdefault('monitors', {}).setdefault(str(end), {'next': now, 'stopped': False})
@@ -540,7 +540,10 @@ class Rules:
         settings = self.b.car_automations.record['settings']
         dates = []
         if start and trip.get('on_trip') is False:
-            dates += [start - settings['pre_trip']['hours_before'] * 3600, start]
+            dates += [start - 86400, start - settings['pre_trip']['hours_before'] * 3600, start]
+        completed = instant((trip.get('last_completed_trip') or {}).get('end'))
+        if completed:
+            dates.append(completed + 3601)
         if end and trip.get('on_trip') is True:
             dates += [end - hours * 3600 for hours in (24, settings['trip_end']['hours_before'], settings['trip_end']['low_amps_hours_before'])]
             dates.append(end)
@@ -562,6 +565,9 @@ class Rules:
     def weather_needed(self):
         if not hasattr(self.b.ha, 'weather_checked') or not self.b.ha.weather.get('enabled'):
             return False
+        status = self.b.car_automations.status()
+        if status.get('visible') and status.get('available'):
+            return True
         trip = self.b.flight_snapshot(self.b.config['rules']['watch_id']).get('trip_status', {})
         for job in self.state['jobs'].values():
             if job.get('preparation') and job['status'] in ('pending', 'completed') and self.context(job) is True:
