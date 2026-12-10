@@ -1,11 +1,20 @@
-# Pending charging status correction — December 10, 2026
+# Charging status correction — 0.20.1 (62), release in progress
+
+The owner explicitly requested deployment and release. Source `2bcd7c7` is
+deployed on the server; its 487 source/478 exact-image checks and live HTTPS,
+authenticated visible snapshot/events, provider health and charging projection
+passed. See server/README.md. TestFlight workflow
+[48633399043](https://github.com/agawlbb/BeanKit/actions/runs/48633399043) is building
+and signing phone/watch 0.20.1 (62) from that same commit on standard `xcode-27`.
+Apple build-number and signing preflight passed. Upload/processing/internal-group
+delivery are not yet verified; current released version remains 0.20.0 (61).
 
 Car Automations displays the server's planned charge limit alongside its scheduled
 preparation time. Server source corrects zero-pilot available-current reporting
 and refreshes NWS observations/forecasts during the status window. Target changes
 arrive through existing scoped foreground events. No phone timer/background task
-or status-triggered vehicle wake is added. Server deployment and app build/release
-require separate explicit requests; current released version remains 0.20.0 (61).
+or status-triggered vehicle wake is added. Server status retains last known car
+observations with source/GPS age; physical commands keep their freshness checks.
 Installed-device status rendering and weather updates remain unverified.
 
 Source `13813cb` passes all 64 targeted Python regressions (final charging suite

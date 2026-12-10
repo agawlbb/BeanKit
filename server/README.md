@@ -1,4 +1,21 @@
-# Charging status corrections — source only, December 10, 2026
+# Charging status corrections — deployed December 10, 2026
+
+Source `2bcd7c7` is deployed as `beankit:vm-2bcd7c7`, manifest
+`9b7676ee5ad0a3767b8e1f2e3805f34cd699eb83f0f0c87aee294dcbb6fb8902`,
+started at 19:57:43 UTC. All 33 package versions and Python 3.13.18 are preserved.
+487 full source checks and 478 offline exact-image server/legacy checks passed;
+all 26 server modules compile under the existing 192 MiB/no-swap/PIDs64 limits.
+All 32 installed server files match the release source. Only BeanKit changed;
+15 unrelated container IDs, resource limits, pairing and private config are intact.
+Public HTTPS, authenticated visible snapshot and scoped WebSocket subscription
+passed; HA/Tessie connected, healthy, zero restarts/OOM. A separate read-only
+deployed charging projection found plug/location data, 48 A capacity and a 100%
+planned limit. No vehicle command, wake or synthetic notification was sent for
+validation.
+Infrastructure image pin: `4e645f6`. The superseded VPS image and atomic Compose
+staging are removed. The VM 6 GiB task filesystem, both mounts, loop/block node,
+context/export/test scratch/dependencies/builder cache and local verification
+image are removed; shared builder restored and stopped. VM disk has 137 GiB free.
 
 Available current uses positive reported pilot/request maxima, keeping the lower
 when both are positive. A stopped charger's zero pilot no longer overrides a
@@ -16,14 +33,16 @@ minutes throughout the charging-status window, including the 24 hours before
 departure and one hour after actual trip completion. One-shot deadlines open/close
 the window; there is no idle weather scan or phone polling. Existing active
 preparation weather checks continue. The phone displays the projected charge limit.
-Server deployment and an app build/release remain pending explicit requests.
+Server deployment is verified; the authorized 0.20.1 (62) app release is in
+progress in TestFlight workflow `48633399043` from the same source.
 
 Last-known display correction: 66 targeted charging/provider, event-driven and
 rule regressions pass, plus compilation of all 26 server modules. Tests cover
 day-old telemetry, week-old GPS, unplugged/missing/future observations, HA source
 ages, unchanged stale-command rejection and observation-anchored completion.
 This follow-up changes server source only; the earlier planned-limit phone update
-still needs an app build. No physical commands or production changes were made.
+is included in the authorized app release above. These source checks used no
+physical commands; deployment evidence is recorded above.
 
 # SetPanel webhook — deployed, phone/watch 0.20.0 (61) released
 
