@@ -1,4 +1,35 @@
-# Forecast and charging-start correction — source only
+# Simple scheduled charging — 0.21.0 (63), delivery in progress
+
+The owner authorized implementation, server deployment and app release. At the
+computed time the rule sends the charge limit directly through the provider.
+Home requires neither location nor plug data; work requires last known Work
+Parking location without an age cutoff and waits for arrival until current trip
+end. Missing/partial/ambiguous current weather, forecast coverage or available amps
+chooses the highest configured limit and longest configured time (100%/11 hours
+by default). Complete data uses the configured thresholds and timing normally.
+
+Existing failed/cancelled/skipped jobs do not bar another limit-setting attempt.
+The persisted one-shot schedule prevents an idle command loop; a failed delivery
+releases that schedule for another bounded attempt. Unrelated settings revisions,
+fresh vehicle observations and charge/cable reports are not dispatch prerequisites.
+The due job can use one bounded shared wake. Provider retries are desired-state
+settings; command failure alerts are separate from physical charging completion.
+No explicit start-charging command is added. Once a conservative plan has started,
+recovering data cannot reduce its limit or delay its start. Relevant user settings
+edits can replace it. Prior read-only verification records can still drain; new
+limit jobs do not create mandatory ten-minute verification jobs.
+
+The phone displays the actual scheduled limit/time, and Charging starts uses the
+weekday, mobile-device time zone, locale/hour-cycle preference and zone label at
+that date, including daylight saving. Completion estimates retain car time-zone
+behavior. Tests cover fallback, repeated settings, missing/stale telemetry, work
+arrival, current-trip timing, provider recovery, restart/feed outage, revocation
+and scheduling beyond the separate 24-hour work-current monitoring window.
+
+Server deployment and the authorized phone/watch 0.21.0 (63) release are in
+progress. Current live delivery below remains 0.20.1 (62) until verified.
+
+# Forecast and charging-start correction — included in 0.21.0
 
 NWS hourly forecasts use `generatedAt` before the older forecast `updateTime` for
 their existing two-hour freshness check. The cache and temperature calculation

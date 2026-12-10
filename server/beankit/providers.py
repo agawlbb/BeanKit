@@ -359,7 +359,8 @@ class Providers:
         if role == 'wake' and service == 'press':
             return await self.request_wake(entity, kwargs.get('deadline', time.time() + 90))
         car = self.vehicles[identity]
-        if not recent(car['status_at']) or car['status'] != 'awake':
+        scheduled_charge = kwargs.get('scheduled_charge') is True and role == 'charge_limit' and service == 'set_value'
+        if not scheduled_charge and (not recent(car['status_at']) or car['status'] != 'awake'):
             raise HomeAssistantError('Vehicle not ready')
         commands = {('lock', 'lock'): 'lock', ('lock', 'unlock'): 'unlock',
                     ('climate', 'turn_on'): 'start_climate', ('climate', 'turn_off'): 'stop_climate',
@@ -385,8 +386,8 @@ class Providers:
         if field:
             value = numeric(data.get('value'))
             observed = self.state(entity)
-            maximum = observed.attributes.get('max') if observed else None
-            minimum = observed.attributes.get('min', 0) if observed else None
+            maximum = 100 if scheduled_charge else observed.attributes.get('max') if observed else None
+            minimum = 50 if scheduled_charge else observed.attributes.get('min', 0) if observed else None
             if value is None or numeric(maximum) is None or numeric(minimum) is None or not minimum <= value <= maximum:
                 raise ServiceValidationError('Vehicle setting outside capability')
             params[field] = value
@@ -438,7 +439,7 @@ class Providers:
                     self.weather_data[station + ':forecast'] = forecast
                 self.weather_checked[station + ':forecast'] = time.time()
 
-    def temperature_window(self, station, start, end):
+    def temperature_window(self, station, start, end, *, include_completeness=False):
         choices = []
         obs = self.weather_data.get(station, {}).get('properties', {})
         value = numeric(obs.get('temperature', {}).get('value'))
@@ -446,16 +447,28 @@ class Providers:
             unit = obs['temperature'].get('unitCode')
             if unit in ('wmoUnit:degC', 'wmoUnit:degF'):
                 choices.append((value * 9 / 5 + 32 if unit.endswith('degC') else value, 'current'))
+        current_available = bool(choices) and -100 < choices[0][0] < 150
         forecast = self.weather_data.get(station + ':forecast', {}).get('properties', {})
+        intervals = []
         for period in forecast_periods(forecast):
             stamp = timestamp(period['startTime'])
             value = numeric(period['temperature'])
-            if start <= stamp <= end:
+            period_end = timestamp(period.get('endTime')) or stamp + 3600
+            if stamp <= end and period_end > max(start, time.time()):
                 choices.append((value * 9 / 5 + 32 if period['temperatureUnit'] == 'C' else value, 'forecast'))
+                intervals.append((stamp, period_end))
+        covered = max(start, time.time())
+        for left, right in sorted(intervals):
+            if left > covered:
+                break
+            covered = max(covered, right)
         if not choices:
             return None
         choices = [(value, source) for value, source in choices if -100 < value < 150]
         if not choices:
             return None
         value, source = min(choices)
-        return {'temperature_f': value, 'source': source}
+        result = {'temperature_f': value, 'source': source}
+        if include_completeness:
+            result['complete'] = current_available and covered >= end
+        return result

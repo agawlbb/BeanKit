@@ -1,4 +1,23 @@
-# Pending forecast and charging-start correction
+# Simple scheduled charging — 0.21.0 (63), release in progress
+
+The owner authorized the server deployment and phone/watch release. The phone's
+Charging starts row uses weekday/device-local time and a zone label, honoring
+locale/hour-cycle settings and daylight saving at the scheduled time. New Swift
+tests cover date-boundary changes, Eastern/Pacific device zones, DST and24-hour
+formatting. The prior forecast/start-time source corrections are included.
+
+The server directly sets the computed limit. Home has no location/plug/telemetry
+gate; work waits for last known Work Parking location. Missing or ambiguous
+weather/forecast coverage/amps chooses the highest limit and longest time.
+Repeated desired settings and retry after failed/cancelled earlier jobs are
+allowed. Unrelated settings revisions do not cancel valid work. Current-trip end
+drives work timing. See server/README.md for delivery and provider boundaries.
+
+The existing TestFlight workflow will build/sign/upload version0.21.0(63) on
+standard xcode-27 for the existing Internal group; no new tester audience.
+Upload/Apple processing/group access and device rendering are not yet verified.
+
+# Forecast and charging-start correction — included in 0.21.0
 
 The charging screen always shows `Charging starts` with its scheduled date/time,
 including past times and away/unknown locations. Actual charging status is shown

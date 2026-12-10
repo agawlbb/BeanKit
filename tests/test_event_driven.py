@@ -49,7 +49,7 @@ async def test_idle_rules_only_run_again_on_a_change(service):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('kind,zone', [('home', 'zone.home'), ('work', 'zone.work_parking')])
-async def test_location_only_preparation_and_durable_ten_minute_check(service, kind, zone):
+async def test_limit_delivery_is_durable_without_plug_or_confirmation_gates(service, kind, zone):
     b, r = await prepare(service)
     observation(b, CAR, 'parked', latitude=34, longitude=-83)
     observation(b, zone, '0', latitude=34, longitude=-83, radius=100)
@@ -64,26 +64,25 @@ async def test_location_only_preparation_and_durable_ten_minute_check(service, k
     async def dispatched(*args, **kwargs):
         saved = await b.db.store('rules').async_load()
         job = next(iter(saved['jobs'].values()))
-        assert job['verify_at'] == job['actions'][0]['sent'] + 600
+        assert job['actions'][0]['sent']
         observation(b, LIMIT, '95')
     b.ha.call_service = AsyncMock(side_effect=dispatched)
     await r.schedule(f'{kind}:synthetic:95', [r.action(LIMIT, 95)], zone, 'Charging')
     identity = next(iter(r.state['jobs']))
     await r.execute(identity)
     assert r.state['jobs'][identity]['status'] == 'completed'
-    assert r.state['jobs'][identity]['verification'] == 'pending'
+    assert 'verification' not in r.state['jobs'][identity]
     assert b.ha.call_service.await_count == 1
     restored = Rules(b)
     restored.state = await b.db.store('rules').async_load()
-    assert restored.state['jobs'][identity]['verify_at'] == r.state['jobs'][identity]['verify_at']
-    assert restored.state['jobs'][identity]['verify_at'] in restored.deadlines()
+    assert restored.state['jobs'][identity]['status'] == 'completed'
     await r.schedule(f'{kind}:synthetic:95', [r.action(LIMIT, 95)], zone, 'Charging')
-    assert len(r.state['jobs']) == 1
+    assert len(r.state['jobs']) == 2
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('zone', ['zone.home', 'zone.work_parking'])
-async def test_wrong_location_notifies_once_and_never_reopens_after_arrival(service, zone):
+async def test_home_ignores_location_and_work_waits_for_arrival(service, zone):
     b, r = await prepare(service)
     observation(b, CAR, 'elsewhere', latitude=35, longitude=-82)
     observation(b, zone, '0', latitude=34, longitude=-83, radius=100)
@@ -94,12 +93,17 @@ async def test_wrong_location_notifies_once_and_never_reopens_after_arrival(serv
     await r.schedule(f'{kind}:trip:95', [r.action(LIMIT, 95)], zone, 'Charging')
     identity = next(iter(r.state['jobs']))
     await r.execute(identity)
-    assert r.state['jobs'][identity]['status'] == 'skipped'
-    observation(b, CAR, 'parked', latitude=34, longitude=-83)
+    assert r.state['jobs'][identity]['status'] == ('completed' if kind == 'home' else 'pending')
+    if kind == 'work':
+        assert r.state['jobs'][identity]['waiting_for_work']
+        b.ha.call_service.assert_not_awaited()
+        observation(b, CAR, 'parked', latitude=34, longitude=-83)
+        await r.execute(identity)
+    assert r.state['jobs'][identity]['status'] == 'completed'
+    b.ha.call_service.assert_awaited_once()
+    b.rule_notification.assert_not_awaited()
     await r.schedule(f'{kind}:trip:100', [r.action(LIMIT, 100)], zone, 'Charging')
-    assert len(r.state['jobs']) == 1
-    b.rule_notification.assert_awaited_once()
-    b.ha.call_service.assert_not_awaited()
+    assert len(r.state['jobs']) == 2
 
 
 @pytest.mark.asyncio
@@ -223,7 +227,7 @@ async def test_restart_restores_due_verification_without_dispatch(service):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['home', 'work'])
-async def test_unavailable_location_alerts_at_original_deadline(service, kind):
+async def test_missing_location_does_not_expire_home_or_pending_work(service, kind):
     b, r = await prepare(service)
     b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': 'trip', 'next_trip_end': 'trip'}}
     b.rule_notification = AsyncMock()
@@ -233,10 +237,13 @@ async def test_unavailable_location_alerts_at_original_deadline(service, kind):
     deadline = time.time() - .1
     r.state['jobs'][identity]['deadline'] = deadline
     await r.execute(identity)
-    assert r.state['jobs'][identity]['status'] == 'unconfirmed'
-    assert r.state['jobs'][identity]['deadline'] == deadline
-    b.rule_notification.assert_awaited_once()
-    b.ha.call_service.assert_not_awaited()
+    assert r.state['jobs'][identity]['status'] == ('completed' if kind == 'home' else 'pending')
+    if kind == 'work':
+        assert r.state['jobs'][identity]['waiting_for_work']
+        b.ha.call_service.assert_not_awaited()
+    else:
+        b.ha.call_service.assert_awaited_once()
+    b.rule_notification.assert_not_awaited()
 
 
 @pytest.mark.asyncio

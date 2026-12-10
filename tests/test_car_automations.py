@@ -116,10 +116,9 @@ async def test_available_capacity_ignores_zero_pilot_without_inventing_amps(serv
     assert available_current(raw) == expected
     status = b.car_automations.status()
     assert status['available_amps'] == expected
-    if expected == 32:
-        assert datetime.fromisoformat(status['planned_at']).timestamp() == pytest.approx(time.time() + 5 * 3600, abs=1)
-    if expected is None:
-        assert status['planned_at'] is None
+    # Missing weather now chooses the higher limit and longer charging time.
+    assert status['target_percent'] == 100
+    assert datetime.fromisoformat(status['planned_at']).timestamp() == pytest.approx(time.time() - 3600, abs=1)
     p.json.assert_not_awaited()
 
 
@@ -235,8 +234,8 @@ async def test_forecast_window_and_exact_amp_threshold_share_rule_calculation(se
     assert projection['target_percent'] == 100
     assert datetime.fromisoformat(projection['planned_at']).timestamp() == pytest.approx(end-11*3600)
     assert projection['temperature'] == {'temperature_f': 35, 'source': 'forecast'}
-    assert datetime.fromisoformat(b.car_automations.prepare('trip_end', end, 20.1)['planned_at']).timestamp() == pytest.approx(end-5*3600)
-    assert b.car_automations.prepare('pre_trip', end)['target_percent'] == 95
+    assert datetime.fromisoformat(b.car_automations.prepare('trip_end', end, 20.1)['planned_at']).timestamp() == pytest.approx(end-11*3600)
+    assert b.car_automations.prepare('pre_trip', end)['target_percent'] == 100
 
 
 @pytest.mark.asyncio
@@ -244,12 +243,12 @@ async def test_forecast_window_and_exact_amp_threshold_share_rule_calculation(se
 async def test_recent_forecast_generation_drives_display_and_due_rule_limit(service, tmp_path, monkeypatch, kind, station, target):
     b, _, _ = service
     p, car = await direct(b, tmp_path)
-    now = time.time()
+    now = float(int(time.time()))
     monkeypatch.setattr('server.beankit.providers.time.time', lambda: now)
     end = now + 3600
     generated = iso(now - 1800)
     forecast = {'properties': {'updateTime': iso(now - 3 * 3600), 'generatedAt': generated, 'periods': [
-        {'startTime': iso(now + 600), 'temperature': 45, 'temperatureUnit': 'F'},
+        {'startTime': iso(now), 'temperature': 45, 'temperatureUnit': 'F'},
         {'startTime': iso(end - 60), 'temperature': 60, 'temperatureUnit': 'F'},
         {'startTime': iso(end + 3600), 'temperature': 10, 'temperatureUnit': 'F'}]}}
     p.weather_data[station] = {'geometry': {'coordinates': [-83, 34]}, 'properties': {

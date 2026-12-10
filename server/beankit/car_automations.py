@@ -38,7 +38,7 @@ def validate(value):
             raise ValueError('Colder conditions cannot lower the charge target')
         if section == 'trip_end' and (given['cold_temperature_f'] >= given['cool_temperature_f'] or
                                        given['low_amps_hours_before'] < given['hours_before']):
-            raise ValueError('Check temperature thresholds and low-amperage preparation time')
+            raise ValueError('Check temperature thresholds and low-amperage charging time')
     result = copy.deepcopy(value)
     for fields in result.values():
         for key in fields:
@@ -109,23 +109,39 @@ class CarAutomations:
             hours = settings['low_amps_hours_before']
         start = end - hours * 3600
         method = getattr(self.b.ha, 'temperature_window', None)
-        weather = method('KGVL' if kind == 'pre_trip' else 'KCLT', start, end) if method else None
+        station = 'KGVL' if kind == 'pre_trip' else 'KCLT'
+        weather = method(station, start, end, include_completeness=True) if method else None
         # HA remains a supported source until direct providers are explicitly configured.
         if method is None:
             entity = 'weather.kgvl' if kind == 'pre_trip' else 'weather.nws_35_214_80_943_kclt'
             observed = self.state(entity)
             value = numeric(observed.attributes.get('temperature')) if observed else None
             if value is not None and observed.attributes.get('temperature_unit') == '°F':
-                weather = {'temperature_f': value, 'source': 'current'}
+                weather = {'temperature_f': value, 'source': 'current', 'complete': False}
+        conservative = not weather or not weather.get('complete') or amps is None or amps <= 0
+        if conservative:
+            hours = max(settings.get('low_amps_hours_before', 0), settings['hours_before'])
+            start = end - hours * 3600
+            if method:
+                weather = method(station, start, end, include_completeness=True)
         temperature = weather['temperature_f'] if weather else None
         target = settings['base_percent']
-        if temperature is not None:
+        if conservative:
+            target = max(value for key, value in settings.items() if key.endswith('percent'))
+        elif temperature is not None:
             if temperature <= settings['cold_temperature_f']:
                 target = settings['cold_percent']
             elif kind == 'trip_end' and temperature <= settings['cool_temperature_f']:
                 target = settings['cool_percent']
-        return {'planned_at': iso(start) if kind != 'trip_end' or amps is not None and amps > 0 else None,
-                'temperature': weather, 'target_percent': target, 'settings_revision': self.record['revision']}
+        if kind == 'pre_trip':
+            from .rules import LIMIT, number
+            current = self.display_state(LIMIT)
+            limit = number(current.state) if current else None
+            if limit is not None and 50 <= limit <= 100:
+                target = max(target, limit)
+        return {'planned_at': iso(start),
+                'temperature': {key: value for key, value in weather.items() if key != 'complete'} if weather else None,
+                'target_percent': target, 'conservative': conservative, 'settings_revision': self.record['revision']}
 
     def status(self):
         from .rules import CAR, CABLE, AMPS
@@ -152,6 +168,11 @@ class CarAutomations:
             return {'visible': True, 'available': False}
         amps = self.amperage()
         projection = self.prepare(kind, end, amps)
+        if self.b.rules:
+            plan = self.b.rules.state.get('charge_plans', {}).get(kind, {})
+            if plan.get('started') and plan.get('end') == iso(end):
+                projection['planned_at'] = plan['planned_at']
+                projection['target_percent'] = plan['target_percent']
         zone_id = 'zone.home' if kind == 'pre_trip' else 'zone.work_parking'
         location, cable = self.display_state(CAR), self.display_state(CABLE)
         zone = self.b.ha.states.get(zone_id)
@@ -192,9 +213,9 @@ class CarAutomations:
     def descriptions(self, original):
         rules = copy.deepcopy(original)
         home, work = self.record['settings']['pre_trip'], self.record['settings']['trip_end']
-        rules[0]['description'] = (f"Prepare charging {home['hours_before']:g} hours before a trip starts. Charge to {home['base_percent']}% unless current or forecast temperature is at or below {home['cold_temperature_f']:g}°F, then {home['cold_percent']}%. Never lower a higher limit or explicitly start charging.")
-        rules[1]['description'] = (f"Prepare charging {work['hours_before']:g} hours before trip end, or {work['low_amps_hours_before']:g} hours at {work['low_amps_threshold']:g} A or below. Charge to {work['base_percent']}%, {work['cool_percent']}% at {work['cool_temperature_f']:g}°F or below, or {work['cold_percent']}% at {work['cold_temperature_f']:g}°F or below. Current and forecast temperatures through trip end apply. Never explicitly start charging.")
-        for rule, location in zip(rules[:2], ('home', 'Work Parking')):
-            rule['description'] += (f" Set the limit only at {location}; a plug connection is not required. Alert and stop if elsewhere. Retry temporary failures for up to three minutes and alert if unresolved. Verify the limit ten minutes after setting it and alert if incorrect or unverifiable.")
+        rules[0]['description'] = (f"Start charging {home['hours_before']:g} hours before a trip starts. Set the limit to {home['base_percent']}%, or {home['cold_percent']}% when the lowest current/forecast temperature is at or below {home['cold_temperature_f']:g}°F. No location or plug requirement.")
+        rules[1]['description'] = (f"Start charging {work['hours_before']:g} hours before your current trip ends, or {work['low_amps_hours_before']:g} hours at {work['low_amps_threshold']:g} A or below. Set the limit to {work['base_percent']}%, {work['cool_percent']}% at {work['cool_temperature_f']:g}°F or below, or {work['cold_percent']}% at {work['cold_temperature_f']:g}°F or below. Use the last known Work Parking location; wait for arrival if elsewhere. No plug requirement.")
+        for rule, settings in zip(rules[:2], (home, work)):
+            rule['description'] += (f" Missing or ambiguous weather/amps uses {settings['cold_percent']}% and the longest configured charging time. Repeated limit settings are allowed. Temporary delivery failures retry and alert; a failed attempt does not block the trip.")
         rules[2]['description'] = ('During the final 24 hours before trip end, check available current every five minutes while Blue Car is at Work Parking and plugged in. Raise current when capacity increases. Stop monitoring if the car leaves or is unplugged; never explicitly start charging.')
         return rules

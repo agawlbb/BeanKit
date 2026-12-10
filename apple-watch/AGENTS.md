@@ -1,5 +1,14 @@
 ## Product scope
 
+## Charging starts — December 10, 2026
+
+Show Charging starts with weekday and time in the mobile device's time zone,
+including the time-zone label and daylight saving at the scheduled time; use the
+device locale and 12/24-hour preference. No calendar date or location/past-time
+gate on this row. Display the server's actual scheduled limit/time, including
+its conservative highest-limit/longest-time fallback. Server policy is recorded
+in the root AGENTS.md. App build/release is authorized for this change only.
+
 ## SetPanel webhook — December 8, 2026 (deployed/released 0.20.0 (61))
 
 The owner approved HA selecting an opening panel via the standalone server's

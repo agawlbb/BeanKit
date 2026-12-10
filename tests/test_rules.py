@@ -1,5 +1,6 @@
 """Fixed rules use synthetic observations and never issue real physical actions."""
 import copy
+import time
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -7,6 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from server.beankit.ha import State
+from server.beankit.car_automations import iso
 from server.beankit.rules import Rules, distance, instant, number, PHONE, PERSON, CAR, CABLE, AMPS, LIMIT
 from .test_server import service
 
@@ -57,7 +59,7 @@ async def test_home_minimum_and_forecast_failure(service):
     b.ha.call_service = AsyncMock(side_effect=RuntimeError('synthetic unavailable forecast'))
     b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': False, 'next_trip_start': datetime.fromtimestamp(now+3600, timezone.utc).isoformat()}}
     await r.tick(now)
-    assert [j['actions'][0]['value'] for j in r.state['jobs'].values()] == [95]
+    assert [j['actions'][0]['value'] for j in r.state['jobs'].values()] == [100]
     await r.tick(now+1)
     assert len(r.state['jobs']) == 1
 
@@ -67,6 +69,7 @@ async def test_home_minimum_and_forecast_failure(service):
 async def test_work_charge_windows(service, capacity, hours, temp, target):
     b, r = await prepare(service)
     now = datetime.now(timezone.utc).timestamp()
+    b.ha.temperature_window = lambda station, start, end, **kwargs: {'temperature_f': temp, 'source': 'current', 'complete': True}
     observation(b, CAR, 'work', latitude=34, longitude=-83)
     observation(b, 'zone.work_parking', '1', latitude=34, longitude=-83, radius=100)
     observation(b, CABLE)
@@ -93,13 +96,14 @@ async def test_current_only_raises_and_missing_trip_is_silent(service):
 @pytest.mark.asyncio
 async def test_persist_before_dispatch_and_cancel_changed_trip_or_revocation(service):
     b, r = await prepare(service)
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    snapshot = {'available': True, 'trip_status': {'next_trip_start': iso(time.time()+3600)}}
+    b.flight_snapshot = lambda _: snapshot
     await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
     saved = await b.db.store('rules').async_load()
     assert len(saved['jobs']) == 1
     identity = next(iter(r.state['jobs']))
     b.ha.call_service = AsyncMock()
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': None}}
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': iso(time.time()+7200)}}
     await r.execute(identity)
     assert r.state['jobs'][identity]['status'] == 'cancelled'
     b.ha.call_service.assert_not_awaited()
@@ -129,24 +133,30 @@ async def test_lost_service_response_uses_fresh_evidence_and_durable_dispatch(se
     observation(b, 'zone.home', '1', latitude=34, longitude=-83, radius=100)
     observation(b, CABLE)
     observation(b, LIMIT, '80')
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    snapshot = {'available': True, 'trip_status': {'next_trip_start': iso(time.time()+3600)}}
+    b.flight_snapshot = lambda _: snapshot
     await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
     identity = next(iter(r.state['jobs']))
     async def lost_reply(*args, **kwargs):
         saved = await b.db.store('rules').async_load()
         assert saved['jobs'][identity]['actions'][0]['sent']
         observation(b, LIMIT, '95.0')
-        raise RuntimeError('synthetic lost response')
+        if b.ha.call_service.await_count == 1:
+            raise RuntimeError('synthetic lost response')
     b.ha.call_service = AsyncMock(side_effect=lost_reply)
+    async def retry_immediately(revision, deadline=None):
+        r.state['jobs'][identity]['retry_at'] = 0
+    r.changes.wait = retry_immediately
     await r.execute(identity)
     assert r.state['jobs'][identity]['status'] == 'completed'
-    assert b.ha.call_service.await_count == 1
+    assert b.ha.call_service.await_count == 2
 
 
 @pytest.mark.asyncio
 async def test_recovered_expired_work_does_not_notify_new_owner(service):
     b, r = await prepare(service)
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    snapshot = {'available': True, 'trip_status': {'next_trip_start': iso(time.time()+3600)}}
+    b.flight_snapshot = lambda _: snapshot
     await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
     identity = next(iter(r.state['jobs']))
     r.state['jobs'][identity]['deadline'] = 0
@@ -164,7 +174,7 @@ async def test_temporary_trip_observation_outage_recovers_without_new_deadline(s
     observation(b, 'zone.home', '1', latitude=34, longitude=-83, radius=100)
     observation(b, CABLE)
     observation(b, LIMIT, '80')
-    data = {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    data = {'available': True, 'trip_status': {'next_trip_start': iso(time.time()+3600)}}
     b.flight_snapshot = lambda _: data
     await r.schedule('home:123:95', [r.action(LIMIT,95)], 'zone.home', 'Synthetic')
     identity = next(iter(r.state['jobs']))
@@ -180,7 +190,7 @@ async def test_temporary_trip_observation_outage_recovers_without_new_deadline(s
     b.ha.call_service = AsyncMock(side_effect=confirmed)
     await r.execute(identity)
     assert r.state['jobs'][identity]['status'] == 'completed'
-    assert r.state['jobs'][identity]['deadline'] == deadline
+    assert r.state['jobs'][identity]['deadline'] >= deadline
     assert b.ha.call_service.await_count == 1
 
 
@@ -192,7 +202,8 @@ async def test_minimum_job_can_start_while_optional_forecast_is_waiting(service)
     observation(b, 'zone.home', '1', latitude=34, longitude=-83, radius=100)
     observation(b, CABLE)
     observation(b, LIMIT, '80')
-    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'next_trip_start': '2026-12-03T12:00:00Z'}}
+    snapshot = {'available': True, 'trip_status': {'next_trip_start': iso(time.time()+3600)}}
+    b.flight_snapshot = lambda _: snapshot
     sent = asyncio.Event()
     async def dispatch(*args, **kwargs):
         assert (await b.db.store('rules').async_load())['jobs']

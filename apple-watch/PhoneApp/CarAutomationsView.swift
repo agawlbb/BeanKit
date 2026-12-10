@@ -46,6 +46,8 @@ struct CarAutomationsView: View {
     @ObservedObject private var navigation = PhoneNavigation.shared
     @ObservedObject private var server = ServerSettings.shared
     @Environment(\.scenePhase) private var phase
+    @Environment(\.timeZone) private var deviceTimeZone
+    @Environment(\.locale) private var deviceLocale
     @State private var saved: ChargingConfiguration?
     @State private var draft: [String: [String: Double]] = [:]
     @State private var status: ChargingStatus?
@@ -169,7 +171,7 @@ struct CarAutomationsView: View {
                 } else { Text("Temperature unavailable").foregroundStyle(.secondary) }
                 Text("Planned charge limit: \(percent(value.target_percent))")
                 if let planned = date(value.planned_at) {
-                    Text("Charging starts: \(time(planned))")
+                    Text("Charging starts: \(ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))")
                 } else { Text("Charging start time unavailable").foregroundStyle(.secondary) }
                 if value.at_location == true {
                     if let charging = value.charging {

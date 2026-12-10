@@ -1,5 +1,23 @@
 # Unified BeanKit repository
 
+## Simple scheduled charging — December 10, 2026
+
+At the computed time, set the charge limit from the lowest available current/
+forecast temperature across the charging window. Missing, partial or ambiguous
+weather or amps selects the highest configured limit and longest configured time
+(defaults 100%/11 hours). Home has no location/plug/fresh-telemetry gate. Work
+requires last known Work Parking location, without an age cutoff; otherwise keep
+the job pending for location updates until current trip end. Repeated desired
+limit settings are allowed; failed/cancelled earlier jobs never bar a later
+attempt. Unrelated charging-settings revisions cannot cancel a valid limit job.
+Use existing bounded provider wake/retry handling; report failures and allow
+another attempt. Do not add an explicit start-charging command. The phone's
+Charging starts row uses weekday, device-local time and a labelled time zone.
+This supersedes older charging eligibility, duplicate suppression and mandatory
+ten-minute limit-verification requirements below. Keep unrelated alarms, commands,
+work-current monitoring and return climate behavior separate. Deployment/app
+release are explicitly authorized for this change, not future changes.
+
 ## SetPanel webhook — December 8, 2026 (deployed/released 0.20.0 (61))
 
 The owner approved `POST /v1/webhooks/SetPanel?<panel_id>` for any approved panel
