@@ -9,6 +9,12 @@ Failed/empty refreshes retain usable cache entries with their original age.
 These source changes need server deployment and a new phone/watch app release.
 Current delivery remains 0.20.1 (62); device rendering checks remain pending.
 
+Source `7aa0d27` passes 73 targeted Python checks and server compilation.
+[Native validation 48645495802](https://github.com/agawlbb/BeanKit/actions/runs/48645495802)
+passes 193 BeanKit/65 AlarmCore tests and all phone/watch/extension/complication
+SDK typechecks on standard `xcode-27`; simulator/app builds were skipped.
+Temporary test scratch is removed and workflow artifacts are zero.
+
 # Charging status correction — 0.20.1 (62), released
 
 The owner explicitly requested deployment and release. Source `2bcd7c7` is

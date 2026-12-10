@@ -14,6 +14,13 @@ Existing API fields, weather intervals, last-known vehicle reads and physical
 command requirements are unchanged. Server deployment and an app build/release
 remain pending; the current release below does not include these corrections.
 
+Source `7aa0d27` passes 73 targeted Python charging/provider, scheduling and rule
+checks and compilation of all 26 server modules. Native validation `48645495802`
+passes 193 BeanKit/65 AlarmCore Swift tests and all phone/watch/extension/
+complication SDK typechecks on standard `xcode-27`. No simulator/app build or
+release was run. Task test scratch is removed; no workflow artifact is retained.
+Installed-device rendering remains unverified.
+
 # Charging status corrections — deployed December 10, 2026
 
 Source `2bcd7c7` is deployed as `beankit:vm-2bcd7c7`, manifest
