@@ -17,6 +17,15 @@ The existing TestFlight workflow will build/sign/upload version0.21.0(63) on
 standard xcode-27 for the existing Internal group; no new tester audience.
 Upload/Apple processing/group access and device rendering are not yet verified.
 
+Signed source `c10084ccc6c260c33c0b15e8baae552ec50e2941`, release
+[48655694713](https://github.com/agawlbb/BeanKit/actions/runs/48655694713),
+is in progress. Core validation48655695998 passed196 BeanKit/65 AlarmCore tests
+and phone/watch/extension/complication SDK typechecks on standard xcode-27.
+Server-only follow-up13ee6b1 fixes complete provider response reading and is
+deployed/verified:518 source/509 exact-image checks,26-module compilation,live
+HTTPS/authenticated snapshot/events and read-only charging projection pass.
+See server/README.md for deployment identity and completed VM/VPS cleanup.
+
 # Forecast and charging-start correction — included in 0.21.0
 
 The charging screen always shows `Charging starts` with its scheduled date/time,
@@ -25,8 +34,8 @@ separately, and charging settings use `Start charging` wording. The server fixes
 NWS generation/update timestamp handling so a usable forecast determines the
 displayed minimum temperature and planned limit across the whole charging window.
 Failed/empty refreshes retain usable cache entries with their original age.
-These source changes need server deployment and a new phone/watch app release.
-Current delivery remains 0.20.1 (62); device rendering checks remain pending.
+These source changes are included in the server/app delivery above. Current app
+delivery remains0.20.1(62) until build63 is verified; device rendering is unverified.
 
 Source `7aa0d27` passes 73 targeted Python checks and server compilation.
 [Native validation 48645495802](https://github.com/agawlbb/BeanKit/actions/runs/48645495802)

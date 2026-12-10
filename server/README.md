@@ -1,4 +1,27 @@
-# Simple scheduled charging — 0.21.0 (63), delivery in progress
+# Simple scheduled charging — server deployed, 0.21.0 (63) release in progress
+
+Server source `13ee6b1` is deployed as `beankit:vm-13ee6b1`, manifest
+`c97ef6c0a1b55d4904baa727890bb4ce7dbd17d6f9b651a35b8c2d20ee891964`,
+started December10 at22:00:23UTC. Infrastructure pin `759ac45`. Final source
+518 regressions,509 offline exact-image checks and26-module compilation pass
+under192MiB/no-swap/PIDs64. Python3.13.18/all33 installed packages are unchanged.
+All32 installed server files match that source; healthy/zero restarts/OOM,
+HA/Tessie reads pass. Public HTTPS, authenticated visible snapshot and scoped
+events pass;15 unrelated container IDs,resources,mounts,networks,pairing/private
+configuration preserved. No synthetic vehicle command,wake or notification was
+used for validation. Live read-only projection:48A,39°F forecast,100% limit,
+scheduled2026-12-11T00:35:00Z. Provider JSON now reads all network chunks while
+retaining the1MiB response-size cap; chunk-boundary/oversize regressions pass.
+
+Both superseded VPS images and atomic Compose staging are removed. The private
+6GiB VM build filesystem,both namespace mounts,loop/block node,contexts/exports,
+test fixtures/dependencies/scratch,builder cache and both local verification
+images are removed; shared builder restored/stopped. Eleven exact /tmp test
+scratch directories are absent. VM137GiB free; no disposable task artifact retained.
+Signed app source remains `c10084c` (the provider-reader follow-up is server-only).
+Native source validation `48655695998` passes196 BeanKit/65 AlarmCore tests and
+all SDK typechecks on standard xcode-27. Authorized TestFlight release
+`48655694713` is still building; Apple upload/processing/group access pending.
 
 The owner authorized implementation, server deployment and app release. At the
 computed time the rule sends the charge limit directly through the provider.
@@ -26,8 +49,8 @@ behavior. Tests cover fallback, repeated settings, missing/stale telemetry, work
 arrival, current-trip timing, provider recovery, restart/feed outage, revocation
 and scheduling beyond the separate 24-hour work-current monitoring window.
 
-Server deployment and the authorized phone/watch 0.21.0 (63) release are in
-progress. Current live delivery below remains 0.20.1 (62) until verified.
+Server deployment is finished and verified. The authorized phone/watch0.21.0(63)
+release is in progress; installed app delivery remains0.20.1(62) until verified.
 
 # Forecast and charging-start correction — included in 0.21.0
 
@@ -41,9 +64,8 @@ the whole charging window drives both the displayed temperature and rule limit.
 The phone always shows `Charging starts` with the saved scheduled date/time when
 available, including past times and away/unknown locations; actual charging status
 is independent of that row. Charging settings use `Start charging` wording.
-Existing API fields, weather intervals, last-known vehicle reads and physical
-command requirements are unchanged. Server deployment and an app build/release
-remain pending; the current release below does not include these corrections.
+These forecast/start-time corrections are included in the server/app delivery
+above. Existing API fields, weather intervals and last-known vehicle reads remain.
 
 Source `7aa0d27` passes 73 targeted Python charging/provider, scheduling and rule
 checks and compilation of all 26 server modules. Native validation `48645495802`
