@@ -1,30 +1,41 @@
-# Simple scheduled charging — 0.21.0 (63), release in progress
+# Simple scheduled charging — 0.21.0 (63), released
 
-The owner authorized the server deployment and phone/watch release. The phone's
-Charging starts row uses weekday/device-local time and a zone label, honoring
-locale/hour-cycle settings and daylight saving at the scheduled time. New Swift
-tests cover date-boundary changes, Eastern/Pacific device zones, DST and24-hour
-formatting. The prior forecast/start-time source corrections are included.
+Finished and verified in the existing Internal TestFlight group. The owner
+authorized implementation, server deployment and phone/watch release.
+Charging starts uses weekday, mobile-device local time and a zone label,
+honoring locale/hour-cycle settings and daylight saving at the scheduled time.
+Tests cover date boundaries, Eastern/Pacific zones, DST and 24-hour formatting.
+Prior forecast/start-time corrections are included.
+
+Signed source `c10084ccc6c260c33c0b15e8baae552ec50e2941`, tag
+`v0.21.0-build63`. Release
+[48655694713](https://github.com/agawlbb/BeanKit/actions/runs/48655694713)
+and native validation
+[48655695998](https://github.com/agawlbb/BeanKit/actions/runs/48655695998)
+passed on standard xcode-27. All 196 BeanKit and 65 AlarmCore tests, all
+phone/watch/extension/complication SDK typechecks, archive/export, deep signatures,
+production APNs/App Groups, upload and Apple processing/group checks passed.
+
+Apple build `34957631-622d-45b3-a5a3-d060aeae1182` independently reports VALID,
+unexpired and IN_BETA_TESTING; autoNotifyEnabled=true and
+usesNonExemptEncryption=false. Existing Internal group
+`b10514ca-fe63-46a3-bb49-fa216e5252e3` membership and its one-tester audience
+were independently read back and unchanged. Processing artifact `16462301911`
+was removed after verification; release artifacts are zero. Runner signing
+cleanup passed. No IPA/archive downloaded; permanent signing credentials preserved.
 
 The server directly sets the computed limit. Home has no location/plug/telemetry
-gate; work waits for last known Work Parking location. Missing or ambiguous
-weather/forecast coverage/amps chooses the highest limit and longest time.
-Repeated desired settings and retry after failed/cancelled earlier jobs are
-allowed. Unrelated settings revisions do not cancel valid work. Current-trip end
-drives work timing. See server/README.md for delivery and provider boundaries.
-
-The existing TestFlight workflow will build/sign/upload version0.21.0(63) on
-standard xcode-27 for the existing Internal group; no new tester audience.
-Upload/Apple processing/group access and device rendering are not yet verified.
-
-Signed source `c10084ccc6c260c33c0b15e8baae552ec50e2941`, release
-[48655694713](https://github.com/agawlbb/BeanKit/actions/runs/48655694713),
-is in progress. Core validation48655695998 passed196 BeanKit/65 AlarmCore tests
-and phone/watch/extension/complication SDK typechecks on standard xcode-27.
-Server-only follow-up13ee6b1 fixes complete provider response reading and is
-deployed/verified:518 source/509 exact-image checks,26-module compilation,live
-HTTPS/authenticated snapshot/events and read-only charging projection pass.
+gate; work waits for last known Work Parking location without an age cutoff.
+Missing/ambiguous weather, forecast coverage or amps chooses the highest limit
+and longest time (default 100%/11 hours). Earlier failed/cancelled limit/current
+jobs do not block another attempt. Unrelated settings revisions do not cancel
+valid work. Current-trip end drives work timing, next-trip end is fallback.
+Final server-only source `93836fb` is deployed and verified: 519 source tests,
+510 exact-image tests, compilation and live read-only checks pass.
 See server/README.md for deployment identity and completed VM/VPS cleanup.
+
+No deployment or app build remains pending. Update both phone and watch and
+open each once. Installed-device rendering and physical receipt are unverified.
 
 # Forecast and charging-start correction — included in 0.21.0
 
@@ -34,8 +45,7 @@ separately, and charging settings use `Start charging` wording. The server fixes
 NWS generation/update timestamp handling so a usable forecast determines the
 displayed minimum temperature and planned limit across the whole charging window.
 Failed/empty refreshes retain usable cache entries with their original age.
-These source changes are included in the server/app delivery above. Current app
-delivery remains0.20.1(62) until build63 is verified; device rendering is unverified.
+These source changes are included in the server/app delivery above. App 0.21.0 (63) is released; device rendering is unverified.
 
 Source `7aa0d27` passes 73 targeted Python checks and server compilation.
 [Native validation 48645495802](https://github.com/agawlbb/BeanKit/actions/runs/48645495802)

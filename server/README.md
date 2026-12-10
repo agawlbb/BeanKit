@@ -1,27 +1,40 @@
-# Simple scheduled charging — server deployed, 0.21.0 (63) release in progress
+# Simple scheduled charging — deployed and released 0.21.0 (63)
 
-Server source `13ee6b1` is deployed as `beankit:vm-13ee6b1`, manifest
-`c97ef6c0a1b55d4904baa727890bb4ce7dbd17d6f9b651a35b8c2d20ee891964`,
-started December10 at22:00:23UTC. Infrastructure pin `759ac45`. Final source
-518 regressions,509 offline exact-image checks and26-module compilation pass
-under192MiB/no-swap/PIDs64. Python3.13.18/all33 installed packages are unchanged.
-All32 installed server files match that source; healthy/zero restarts/OOM,
-HA/Tessie reads pass. Public HTTPS, authenticated visible snapshot and scoped
-events pass;15 unrelated container IDs,resources,mounts,networks,pairing/private
-configuration preserved. No synthetic vehicle command,wake or notification was
-used for validation. Live read-only projection:48A,39°F forecast,100% limit,
-scheduled2026-12-11T00:35:00Z. Provider JSON now reads all network chunks while
-retaining the1MiB response-size cap; chunk-boundary/oversize regressions pass.
+Finished and verified December 10, 2026. Server source `93836fb` runs as
+`beankit:vm-93836fb`, manifest
+`85f9d2551af119b0eb2151cd575142821dd95e91abe1048b265661e49c006302`,
+config `e30bcde6b42cf71659a283ffebad676deb19323990056e40e76b7012af307751`.
+Started at 22:13:08 UTC; infrastructure pin `8b4241e`. Export SHA256
+`d45696622b0cd6170a34ced4261f50d0c075699e9506f9ace448853f5bddf88b`.
+All 519 source tests and 510 offline exact-image tests pass; 26 modules compile.
+Python 3.13.18 and all 33 installed packages are preserved, under the existing
+192 MiB/no-swap/PIDs64 limits. All 32 installed server files match source.
+Healthy, zero restarts/OOM; public HTTPS, authenticated visible snapshot/events,
+HA/Tessie reads pass. All 15 unrelated container IDs, resources, mounts, networks
+and private configuration are unchanged. No synthetic vehicle command, wake or
+notification was used for validation. Read-only charging projection: 48 A,
+39°F forecast minimum, 100% limit, scheduled 2026-12-11T00:35:00Z.
 
-Both superseded VPS images and atomic Compose staging are removed. The private
-6GiB VM build filesystem,both namespace mounts,loop/block node,contexts/exports,
-test fixtures/dependencies/scratch,builder cache and both local verification
-images are removed; shared builder restored/stopped. Eleven exact /tmp test
-scratch directories are absent. VM137GiB free; no disposable task artifact retained.
-Signed app source remains `c10084c` (the provider-reader follow-up is server-only).
-Native source validation `48655695998` passes196 BeanKit/65 AlarmCore tests and
-all SDK typechecks on standard xcode-27. Authorized TestFlight release
-`48655694713` is still building; Apple upload/processing/group access pending.
+Provider responses accumulate complete network chunks with the existing 1 MiB
+size cap. Both charge limits and work charging-current settings may retry after
+earlier failed/cancelled jobs; no permanent duplicate-setting suppression.
+
+Superseded VPS images and atomic Compose staging are removed. VM private 6 GiB
+build filesystem, both namespace mounts, loop/block node, contexts, image exports,
+test dependencies/scratch and local verification images are removed. Shared
+builder restored/stopped. All twelve task test roots are absent; VM has 136 GiB
+free and 3362 MiB available RAM. No disposable task artifacts retained.
+
+Phone/watch 0.21.0 (63), signed source `c10084c`, is released in Internal TestFlight.
+Release [48655694713](https://github.com/agawlbb/BeanKit/actions/runs/48655694713)
+and native validation 48655695998 passed on standard xcode-27: 196 BeanKit tests,
+65 AlarmCore tests, all SDK typechecks, archive/export, signatures, APNs/App
+Groups and upload. Apple independently reports VALID and IN_BETA_TESTING;
+existing Internal group and its one-tester audience are unchanged.
+Tag `v0.21.0-build63` points to the signed source. Processing artifact removed;
+release artifacts are zero. No local IPA/archive downloaded; permanent signing
+credentials preserved. Installed-device rendering/physical receipt is unverified.
+The final server-only follow-ups require no additional app build.
 
 The owner authorized implementation, server deployment and app release. At the
 computed time the rule sends the charge limit directly through the provider.
@@ -49,8 +62,7 @@ behavior. Tests cover fallback, repeated settings, missing/stale telemetry, work
 arrival, current-trip timing, provider recovery, restart/feed outage, revocation
 and scheduling beyond the separate 24-hour work-current monitoring window.
 
-Server deployment is finished and verified. The authorized phone/watch0.21.0(63)
-release is in progress; installed app delivery remains0.20.1(62) until verified.
+Server deployment and phone/watch 0.21.0 (63) release are finished and verified.
 
 # Forecast and charging-start correction — included in 0.21.0
 
