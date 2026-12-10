@@ -1,13 +1,27 @@
-# Charging status correction — 0.20.1 (62), release in progress
+# Charging status correction — 0.20.1 (62), released
 
 The owner explicitly requested deployment and release. Source `2bcd7c7` is
 deployed on the server; its 487 source/478 exact-image checks and live HTTPS,
 authenticated visible snapshot/events, provider health and charging projection
 passed. See server/README.md. TestFlight workflow
-[48633399043](https://github.com/agawlbb/BeanKit/actions/runs/48633399043) is building
-and signing phone/watch 0.20.1 (62) from that same commit on standard `xcode-27`.
-Apple build-number and signing preflight passed. Upload/processing/internal-group
-delivery are not yet verified; current released version remains 0.20.0 (61).
+[48633399043](https://github.com/agawlbb/BeanKit/actions/runs/48633399043) succeeded:
+phone/watch 0.20.1 (62) is finished and verified in the existing Internal group.
+Exact signed source `2bcd7c7cb56a53b56d40916a718dbc9f5ee6dbae`, tag
+`v0.20.1-build62`. Apple build `32cd7498-7a26-4d93-9d8f-f217b608ca6c`
+is independently VALID, unexpired and IN_BETA_TESTING, with autoNotifyEnabled=true
+and usesNonExemptEncryption=false. Existing group
+`b10514ca-fe63-46a3-bb49-fa216e5252e3` membership and its one-tester audience were
+read back directly from Apple; the audience is unchanged.
+
+All 193 BeanKit and 65 AlarmCore tests, native archive/export, deep signatures,
+production APNs/App Groups, upload and Apple processing/group verification passed
+on standard `xcode-27`. Exact-source Core validation `48633400549` also passed
+the Swift suites and all phone/watch/extension/complication SDK typechecks.
+Temporary runner signing cleanup passed. Processing artifact `16452740318` was
+removed after independent Apple verification; release artifacts are zero.
+No IPA/archive was downloaded, and permanent signing credentials are preserved.
+No deployment or app build remains pending; update both phone and watch and open
+each once. Installed-device rendering/receipt is not claimed verified.
 
 Car Automations displays the server's planned charge limit alongside its scheduled
 preparation time. Server source corrects zero-pilot available-current reporting

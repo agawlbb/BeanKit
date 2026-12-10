@@ -33,8 +33,11 @@ minutes throughout the charging-status window, including the 24 hours before
 departure and one hour after actual trip completion. One-shot deadlines open/close
 the window; there is no idle weather scan or phone polling. Existing active
 preparation weather checks continue. The phone displays the projected charge limit.
-Server deployment is verified; the authorized 0.20.1 (62) app release is in
-progress in TestFlight workflow `48633399043` from the same source.
+Server deployment and the authorized 0.20.1 (62) app release are finished and
+verified. TestFlight workflow `48633399043` passed from the same source; Apple
+build `32cd7498-7a26-4d93-9d8f-f217b608ca6c` is VALID, unexpired and
+IN_BETA_TESTING in the existing Internal group. See apple-watch/RELEASE.md.
+No deployment/app build or disposable task artifact remains pending.
 
 Last-known display correction: 66 targeted charging/provider, event-driven and
 rule regressions pass, plus compilation of all 26 server modules. Tests cover
