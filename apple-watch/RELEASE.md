@@ -8,6 +8,13 @@ or status-triggered vehicle wake is added. Server deployment and app build/relea
 require separate explicit requests; current released version remains 0.20.0 (61).
 Installed-device status rendering and weather updates remain unverified.
 
+Source `13813cb` passes all 64 targeted Python regressions (final charging suite
+28 passed), compilation of all 26 server modules, and
+[native validation 48630163828](https://github.com/agawlbb/BeanKit/actions/runs/48630163828):
+BeanKit/AlarmCore Swift tests and phone/watch/extension/complication SDK typechecks
+on standard `xcode-27`. App/simulator build steps were skipped. Task pytest scratch
+and recent source/test bytecode were removed; no task artifact is retained.
+
 # SetPanel webhook and panel IDs — 0.20.0 (61)
 
 Finished and verified: 0.20.0 (61) is available in the existing Internal TestFlight
