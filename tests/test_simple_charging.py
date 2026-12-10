@@ -8,7 +8,7 @@ import pytest
 
 from server.beankit.car_automations import iso
 from server.beankit.ha import HomeAssistantError, ServiceValidationError
-from server.beankit.rules import Rules, LIMIT
+from server.beankit.rules import Rules, LIMIT, AMPS
 from .test_car_automations import direct
 from .test_server import service
 
@@ -252,3 +252,19 @@ async def test_provider_reads_all_chunks_but_keeps_the_response_size_bound(servi
             await p.json('GET', 'https://provider.test/state')
     else:
         assert await p.json('GET', 'https://provider.test/state') == {'result': True}
+
+
+@pytest.mark.asyncio
+async def test_failed_current_setting_does_not_block_the_next_monitor_attempt(service, tmp_path):
+    b, _, _ = service
+    p, _ = await direct(b, tmp_path)
+    snapshot = {'available': True, 'trip_status': {'on_trip': True, 'current_trip_end': iso(time.time()+3600)}}
+    b.flight_snapshot = lambda _: snapshot
+    r = Rules(b); r.state = {'jobs': {}, 'seen': {}}
+    await r.schedule('amps:same:32', [r.action(AMPS, 32)], 'zone.work_parking', 'Current')
+    first = next(iter(r.state['jobs']))
+    r.state['jobs'][first]['status'] = 'unconfirmed'
+    await r.schedule('amps:same:32', [r.action(AMPS, 32)], 'zone.work_parking', 'Current')
+    assert len(r.state['jobs']) == 2
+    assert r.state['jobs'][next(reversed(r.state['jobs']))]['status'] == 'pending'
+    p.json.assert_not_awaited()

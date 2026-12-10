@@ -168,16 +168,13 @@ class Rules:
         if key.startswith(('home:', 'work:')):
             key = ':'.join(key.split(':')[:2])
         charging = key.startswith(('home:', 'work:'))
-        identity = uuid.uuid4().hex if charging else hashlib.sha256(key.encode()).hexdigest()
+        repeatable = charging or key.startswith('amps:')
+        identity = uuid.uuid4().hex if repeatable else hashlib.sha256(key.encode()).hexdigest()
         existing = self.state['jobs'].get(identity)
-        if not charging and existing and existing['status'] in ('skipped', 'cancelled', 'unconfirmed'):
+        if not repeatable and existing and existing['status'] in ('skipped', 'cancelled', 'unconfirmed'):
             return
-        desired = next((a['value'] for a in actions if a['entity'] == LIMIT), None)
-        previous = next((a['value'] for a in existing['actions'] if a['entity'] == LIMIT), None) if existing else None
-        if existing and key.startswith(('home:', 'work:')) and desired is not None and previous is not None and desired > previous:
-            key += ':' + str(desired)
-            identity = hashlib.sha256(key.encode()).hexdigest()
-        if not charging and (identity in self.state['jobs'] or len(self.state['jobs']) >= 256):
+        other_jobs = sum(not j.get('preparation') and not j.get('key', '').startswith('amps:') for j in self.state['jobs'].values())
+        if not repeatable and (identity in self.state['jobs'] or other_jobs >= 256):
             return
         now = time.time()
         self.state['jobs'][identity] = {'actions': actions, 'guard': guard, 'title': title,
