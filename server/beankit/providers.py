@@ -148,6 +148,13 @@ class Providers:
                     raise ValueError('Bind all vehicle roles to the same Tessie vehicle')
 
     def state(self, entity):
+        return self._state(entity, require_recent=True)
+
+    def last_known_state(self, entity):
+        """Read-only display projection; never use for command authorization."""
+        return self._state(entity, require_recent=False)
+
+    def _state(self, entity, *, require_recent):
         if entity in self.zones:
             return State('0', dict(self.zones[entity]), datetime.now(timezone.utc))
         if entity not in self.bindings:
@@ -164,15 +171,17 @@ class Providers:
         raw = car['raw'].get(block, {})
         stamp = numeric(raw.get('timestamp'))
         stamp = stamp / 1000 if stamp is not None else None
-        if not recent(stamp):
+        if stamp is None or stamp <= 0 or stamp > time.time() + 5 or (require_recent and not recent(stamp)):
             return None
         attrs = {}
         if role == 'battery':
             value = numeric(raw.get('battery_level')); attrs = {'unit_of_measurement': '%'}
         elif role == 'location':
             gps = numeric(raw.get('gps_as_of'))
-            if gps is not None and not recent(gps):
+            if gps is not None and (gps <= 0 or gps > time.time() + 5 or (require_recent and not recent(gps))):
                 return None
+            if not require_recent and gps is not None:
+                stamp = min(stamp, gps)
             value = 'not_home'; attrs = {k: raw.get(k) for k in ('latitude', 'longitude')}
         elif role == 'cable':
             cable = raw.get('conn_charge_cable')

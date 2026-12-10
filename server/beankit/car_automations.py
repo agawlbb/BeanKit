@@ -90,9 +90,17 @@ class CarAutomations:
 
     def amperage(self):
         from .rules import AMPS
-        state = self.state(AMPS)
+        state = self.display_state(AMPS)
         maximum = numeric(state.attributes.get('max')) if state else None
         return maximum if maximum is not None and maximum > 0 else None
+
+    def display_state(self, entity):
+        read = getattr(self.b.ha, 'last_known_state', self.b.ha.states.get)
+        value = read(entity)
+        if value is None or value.state in ('unknown', 'unavailable'):
+            return None
+        stamp = value.last_reported or value.last_updated
+        return value if stamp and 0 < stamp.timestamp() <= time.time() + 5 else None
 
     def prepare(self, kind, end, amps=None):
         settings = self.record['settings'][kind]
@@ -120,7 +128,7 @@ class CarAutomations:
                 'temperature': weather, 'target_percent': target, 'settings_revision': self.record['revision']}
 
     def status(self):
-        from .rules import CAR, CABLE
+        from .rules import CAR, CABLE, AMPS
         now = time.time()
         watch_id = self.b.config.get('rules', {}).get('watch_id')
         snapshot = self.b.flight_snapshot(watch_id)
@@ -145,7 +153,7 @@ class CarAutomations:
         amps = self.amperage()
         projection = self.prepare(kind, end, amps)
         zone_id = 'zone.home' if kind == 'pre_trip' else 'zone.work_parking'
-        location, cable = self.state(CAR), self.state(CABLE)
+        location, cable = self.display_state(CAR), self.display_state(CABLE)
         zone = self.b.ha.states.get(zone_id)
         at_location = None
         if location and zone:
@@ -155,7 +163,8 @@ class CarAutomations:
             if separation is not None and radius is not None:
                 at_location = separation <= radius
         plugged = cable.state == 'on' if cable and cable.state in ('on', 'off') else None
-        stamp = min((s.last_reported or s.last_updated).timestamp() for s in (location, cable) if s) if location or cable else None
+        observations = [s for s in (location, cable, self.display_state(AMPS)) if s]
+        stamp = min((s.last_reported or s.last_updated).timestamp() for s in observations) if observations else None
         zone_name = zone.attributes.get('timezone', 'America/New_York') if zone else None
         result = {'visible': True, 'available': True, 'kind': kind, 'trip_time': iso(end), **projection,
                   'at_location': at_location, 'plugged_in': plugged, 'available_amps': amps,
@@ -167,7 +176,8 @@ class CarAutomations:
             raw = car['raw'].get('charge_state', {})
             source_ms = numeric(raw.get('timestamp'))
             source = source_ms / 1000 if source_ms is not None else None
-            if recent(source):
+            if source is not None and 0 < source <= now + 5:
+                result['observed_at'] = iso(min(stamp, source) if stamp is not None else source)
                 minutes = numeric(raw.get('minutes_to_full_charge'))
                 if minutes is None:
                     hours = numeric(raw.get('time_to_full_charge'))

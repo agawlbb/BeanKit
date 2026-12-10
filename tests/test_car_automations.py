@@ -156,15 +156,69 @@ async def test_weather_deadlines_cover_status_window_before_jobs_exist(service, 
 
 
 @pytest.mark.asyncio
-async def test_stale_and_missing_data_never_turns_green_or_fabricates_eta(service, tmp_path):
+async def test_status_keeps_last_known_data_but_commands_still_reject_stale_evidence(service, tmp_path):
     b, _, _ = service
     p, car = await direct(b, tmp_path)
     b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': True, 'next_trip_end': iso(time.time()+3600)}}
-    car['raw']['drive_state']['timestamp'] -= 300000
-    car['raw']['charge_state']['timestamp'] -= 300000
+    car['raw']['drive_state']['timestamp'] -= 86400000
+    car['raw']['charge_state']['timestamp'] -= 86400000
+    source = car['raw']['charge_state']['timestamp'] / 1000
     status = b.car_automations.status()
-    assert status['at_location'] is None and status['plugged_in'] is None and status['charging'] is None
+    assert status['at_location'] is False and status['plugged_in'] is True
+    assert status['available_amps'] == 20
+    assert status['charging']['battery_percent'] == 60
+    assert status['charging']['limit_percent'] == 95
+    assert datetime.fromisoformat(status['observed_at']).timestamp() == pytest.approx(source)
+    assert datetime.fromisoformat(status['charging']['completion_at']).timestamp() == pytest.approx(source + 5400)
+    assert p.state(CAR) is None and p.state(CABLE) is None and p.state(AMPS) is None
+    assert Rules(b).state_of(CABLE) is None
+    car['raw']['charge_state'] = {}
+    status = b.car_automations.status()
+    assert status['plugged_in'] is None and status['available_amps'] is None and status['charging'] is None
+    p.json.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ha_status_uses_last_reported_age_without_relaxing_fresh_state_reads(service):
+    b, _, _ = service
+    b.config['rules'] = {'watch_id': 'a'*32}
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {
+        'on_trip': False, 'on_duty': False, 'next_trip_start': iso(time.time()+3600)}}
+    stamp = datetime.fromtimestamp(time.time() - 3600, timezone.utc)
+    for entity, state, attrs in (
+        (CAR, 'home', {'latitude': 34, 'longitude': -83}),
+        (CABLE, 'on', {}), (AMPS, '16', {'max': 32}),
+        ('zone.home', '0', {'latitude': 34, 'longitude': -83, 'radius': 100}),
+    ):
+        b.ha._states[entity] = State(state, attrs, stamp, stamp)
+    status = b.car_automations.status()
+    assert status['at_location'] is True and status['plugged_in'] is True
+    assert status['available_amps'] == 32
+    assert datetime.fromisoformat(status['observed_at']).timestamp() == stamp.timestamp()
+    assert b.car_automations.state(CABLE) is None
+    b.ha._states[CABLE] = State('unavailable', {}, stamp)
+    assert b.car_automations.status()['plugged_in'] is None
+    b.ha.services.async_call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_last_known_unplugged_and_old_gps_keep_their_original_age(service, tmp_path):
+    b, _, _ = service
+    p, car = await direct(b, tmp_path)
+    b.flight_snapshot = lambda _: {'available': True, 'trip_status': {
+        'on_trip': False, 'on_duty': False, 'next_trip_start': iso(time.time()+3600)}}
+    gps = time.time() - 7 * 86400
+    car['raw']['drive_state']['gps_as_of'] = gps
+    car['raw']['charge_state'].update(conn_charge_cable='Disconnected', charging_state='Disconnected')
+    status = b.car_automations.status()
+    assert status['at_location'] is True and status['plugged_in'] is False
+    assert datetime.fromisoformat(status['observed_at']).timestamp() == pytest.approx(gps)
     assert p.state(CAR) is None
+    car['raw']['drive_state'] = {}
+    assert b.car_automations.status()['at_location'] is None
+    car['raw']['charge_state']['timestamp'] = (time.time()+3600)*1000
+    status = b.car_automations.status()
+    assert status['plugged_in'] is None and status['charging'] is None
     p.json.assert_not_awaited()
 
 

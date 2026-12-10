@@ -3,8 +3,13 @@
 Available current uses positive reported pilot/request maxima, keeping the lower
 when both are positive. A stopped charger's zero pilot no longer overrides a
 positive available maximum; missing/zero capacity stays unknown. Live status and
-sleeping rule preparation share this calculation. Source telemetry freshness and
-the existing wake/command authorization boundaries remain unchanged.
+sleeping rule preparation share this calculation. The charging-preparation status
+uses last known location, plug, capacity and charging observations without an age
+cutoff, including when the car sleeps. Its existing updated-age label uses the
+oldest displayed observation (including GPS age); completion estimates retain the
+original charge observation time. Missing/invalid observations remain unavailable.
+Command and rule evidence keeps its existing two-minute freshness requirement;
+status reads never authorize wakes or commands. Weather freshness is unchanged.
 
 NWS observations refresh every ten minutes and hourly forecasts every thirty
 minutes throughout the charging-status window, including the 24 hours before
@@ -12,6 +17,13 @@ departure and one hour after actual trip completion. One-shot deadlines open/clo
 the window; there is no idle weather scan or phone polling. Existing active
 preparation weather checks continue. The phone displays the projected charge limit.
 Server deployment and an app build/release remain pending explicit requests.
+
+Last-known display correction: 66 targeted charging/provider, event-driven and
+rule regressions pass, plus compilation of all 26 server modules. Tests cover
+day-old telemetry, week-old GPS, unplugged/missing/future observations, HA source
+ages, unchanged stale-command rejection and observation-anchored completion.
+This follow-up changes server source only; the earlier planned-limit phone update
+still needs an app build. No physical commands or production changes were made.
 
 # SetPanel webhook — deployed, phone/watch 0.20.0 (61) released
 
