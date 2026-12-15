@@ -64,14 +64,22 @@ extension Notification.Name { static let panelSelectionSaved = Notification.Name
     private let tileVisibility = TileVisibilityStore(key: "watchTileVisibility")
     func selectDefault(_ entity: String, connection: Connection) {
         guard let selection = PanelSelection(entity: entity, connection: connection, source: "watch", after: panelSelections.load(connection)?.sentAtMS ?? 0),
-              panelSelections.save(selection, connection: connection), let raw = try? JSONEncoder().encode(selection) else { return }
+              panelSelections.save(selection, connection: connection) else { return }
+        publishDefault()
+    }
+    private func publishDefault() {
+        guard session.activationState == .activated, let c = Vault.load(),
+              let selection = panelSelections.load(c), selection.source == "watch",
+              let raw = try? JSONEncoder().encode(selection) else { return }
         var context = session.applicationContext
         context["opening_panel"] = raw
         try? session.updateApplicationContext(context)
-        if session.activationState == .activated {
+        let marker = "openingTileQueued." + c.watch_id
+        if UserDefaults.standard.string(forKey: marker) != selection.updateID.uuidString {
             session.transferUserInfo(["opening_panel": raw])
-            if session.isReachable { session.sendMessage(["opening_panel": raw], replyHandler: nil, errorHandler: nil) }
+            UserDefaults.standard.set(selection.updateID.uuidString, forKey: marker)
         }
+        if session.isReachable { session.sendMessage(["opening_panel": raw], replyHandler: nil, errorHandler: nil) }
     }
     nonisolated private let deliveries = ConnectivityDrain()
     nonisolated private let musicInbox = BackgroundMusicInbox(root: BackgroundMusicInbox.applicationRoot)
@@ -213,7 +221,7 @@ extension Notification.Name { static let panelSelectionSaved = Notification.Name
             }
             self.receive(session.receivedApplicationContext)
             self.installBackgroundMusic(); self.provision()
-            if activationState == .activated { WatchMessageReads.shared.flush(); await AlarmConnectivity.shared.reconnect() }
+            if activationState == .activated { self.publishDefault(); WatchMessageReads.shared.flush(); await AlarmConnectivity.shared.reconnect() }
             if WKExtension.shared().applicationState == .active { self.requestLatest() }
         }
     }
@@ -222,6 +230,7 @@ extension Notification.Name { static let panelSelectionSaved = Notification.Name
         Task { @MainActor in
             defer { deliveries.end(); finishBackgroundTasks() }
             guard session.isReachable else { return }
+            self.publishDefault()
             WatchMessageReads.shared.flush()
             await AlarmConnectivity.shared.reconnect()
             if WKExtension.shared().applicationState == .active { self.requestLatest() }
