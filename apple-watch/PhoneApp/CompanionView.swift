@@ -200,6 +200,9 @@ private struct WatchTilesView: View {
                     if id == model.openingTile { Image(systemName: "checkmark").foregroundStyle(.mint).accessibilityLabel("Opening tile") }
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(editMode.isEditing)
+                .accessibilityValue(id == model.openingTile ? "Opening tile" : "")
+                .accessibilityAddTraits(id == model.openingTile ? .isSelected : [])
+                .accessibilityIdentifier("watchTile.select." + model.tileID(id))
         }.accessibilityIdentifier("watchTile." + model.tileID(id))
     }
 }

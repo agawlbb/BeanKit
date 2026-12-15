@@ -48,8 +48,8 @@ final class PhoneNavigationTests: XCTestCase {
     func testTileDefaultAndAvailableTiles() {
         select("tiles")
         XCTAssertTrue(app.staticTexts["Podcast"].exists)
-        app.staticTexts["Podcast"].tap()
-        XCTAssertTrue(app.images["Opening tile"].exists)
+        app.buttons["watchTile.select.podcast"].tap()
+        XCTAssertEqual(app.buttons["watchTile.select.podcast"].value as? String, "Opening tile")
         app.buttons["Edit"].tap()
         XCTAssertTrue(app.staticTexts["podcast"].exists)
         let removals = app.buttons["Remove from watch tiles"]

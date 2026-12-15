@@ -171,7 +171,7 @@ struct CarAutomationsView: View {
             }
         }
         if value.available {
-            Section("Car status") {
+            Section {
                 if value.at_location == true {
                     if let charging = value.charging {
                         if charging.state == "Charging" {
@@ -195,7 +195,7 @@ struct CarAutomationsView: View {
                 if let temperature = value.temperature {
                     statusRow("Temperature", "\(temperature.temperature_f.formatted(.number.precision(.fractionLength(0...1))))°F · \(temperature.source == "forecast" ? "Forecast" : "Current")")
                 } else { statusRow("Temperature", "Unavailable") }
-            } footer: {
+            } header: { Text("Car status") } footer: {
                 if let stamp = date(value.observed_at) {
                     Text("Updated \(stamp, style: .relative) ago")
                 }
