@@ -92,6 +92,12 @@ final class PhoneNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Save"].isEnabled)
         app.buttons["Save"].tap()
         XCTAssertFalse(app.buttons["Save"].isEnabled)
+        let work = app.buttons["charging.trip_end.low_amps_hours_before"]
+        for _ in 0..<5 { if work.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(work.isHittable)
+        let next = app.buttons["charging.trip_end.base_percent"]
+        if next.isHittable { XCTAssertGreaterThanOrEqual(next.frame.minY, work.frame.maxY) }
+        capture("Car Automations work settings")
     }
     func testUnsavedSetupRequiresDiscardAndAlarmSheetsHaveMenu() {
         select("settings")
