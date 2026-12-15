@@ -151,6 +151,7 @@ struct CompanionView: View {
     }
     private func markPresented() {
         guard phase == .active, pairing != nil, navigation.menuID == nil, navigation.sheets.isEmpty, !importing, model.selectedMessage == nil else { return }
+        if navigation.page == .messages { model.markAllMessagesRead() }
         navigation.selection.present(messageIDs)
         persist()
     }
@@ -165,24 +166,41 @@ private struct WatchTilesView: View {
     @State private var editMode = EditMode.inactive
     var body: some View {
         List {
-            ForEach(model.orderedTiles, id: \.self) { id in
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(id == PodcastTile.id ? "Podcast" : model.connection?.devices.first { $0.entity == id }?.title ?? id)
-                        if editMode.isEditing, let panel = model.connection?.devices.first(where: { $0.entity == id })?.panel {
-                            Text(panel.id).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-                        }
-                    }
-                    Spacer()
-                    if id == model.connection?.entity { Image(systemName: "checkmark").foregroundStyle(.mint).accessibilityLabel("Active panel") }
-                }
-            }.onMove(perform: model.moveTiles).moveDisabled(model.saving)
-            Label("Alarms", systemImage: "alarm")
+            Section("Watch Tiles") {
+                ForEach(model.orderedTiles, id: \.self) { tile($0, included: true) }
+                    .onMove(perform: model.moveTiles).moveDisabled(model.saving)
+                if model.orderedTiles.isEmpty { Text("No swipe tiles").foregroundStyle(.secondary) }
+            }
+            if !model.availableTiles.isEmpty {
+                Section("Available Tiles") { ForEach(model.availableTiles, id: \.self) { tile($0, included: false) } }
+            }
             if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
         }
         .toolbar { ToolbarItem(placement: .topBarLeading) { EditButton() } }
         .environment(\.editMode, $editMode)
         .refreshable { _ = await model.refresh() }
+    }
+    private func tile(_ id: String, included: Bool) -> some View {
+        HStack {
+            if editMode.isEditing {
+                Button { model.setTileIncluded(id, included: !included) } label: {
+                    Image(systemName: included ? "minus.circle.fill" : "plus.circle.fill")
+                        .foregroundStyle(included ? Color.red : Color.green)
+                }.buttonStyle(.borderless).disabled(model.saving)
+                    .accessibilityLabel(included ? "Remove from watch tiles" : "Add to watch tiles")
+            }
+            Button { model.selectOpeningTile(id) } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(id == PodcastTile.id ? "Podcast" : model.connection?.devices.first { $0.entity == id }?.title ?? id)
+                            .foregroundStyle(.primary)
+                        if editMode.isEditing { Text(model.tileID(id)).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
+                    }
+                    Spacer()
+                    if id == model.openingTile { Image(systemName: "checkmark").foregroundStyle(.mint).accessibilityLabel("Opening tile") }
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(editMode.isEditing)
+        }.accessibilityIdentifier("watchTile." + model.tileID(id))
     }
 }
 

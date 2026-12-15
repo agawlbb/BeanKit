@@ -5,6 +5,7 @@ public struct Device: Codable, Equatable, Sendable {
     public let entity: String
     public let title: String
     public let panel: Panel?
+    public var tile_id: String? = nil
     public var domain: String { panel?.type == "fan" ? "fan" : String(entity.split(separator: ".").first ?? "") }
 }
 public struct Panel: Codable, Equatable, Sendable {

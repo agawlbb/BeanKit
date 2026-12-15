@@ -21,10 +21,11 @@ def configure(backend):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('identity', ['fan', 'any_new_panel'])
+@pytest.mark.parametrize('identity', ['fan', 'any_new_panel', 'bedroom_fan', 'podcast'])
 async def test_any_approved_id_forwards_without_auth_body_or_server_selection(service, identity):
     backend, client, _ = service
     watch, push = configure(backend)
+    watch['devices'].append({'entity': 'fan.bedroom', 'title': 'Bedroom fan'})
     before = copy.deepcopy(watch)
     deliveries = copy.deepcopy(backend.deliveries)
     persisted = await backend.db.store('devices').async_load()
@@ -43,6 +44,27 @@ async def test_any_approved_id_forwards_without_auth_body_or_server_selection(se
     assert watch == before and backend.deliveries == deliveries
     assert await backend.db.store('devices').async_load() == persisted
     backend.ha.services.async_call.assert_not_awaited()
+
+
+def test_navigation_ids_are_stable_unambiguous_and_preserve_bindings():
+    from server.beankit.domain.panels import configuration, navigation_target
+    watch = {'url': 'https://example.invalid', 'remote_url': 'https://example.invalid',
+             'revision': 1, 'platform': 'watch_os', 'devices': [
+                 {'entity': 'fan.bedroom', 'title': 'Bedroom fan'},
+                 {'entity': 'fan.' + 'x' * 100, 'title': 'Long fan'},
+                 {'entity': 'switch.light', 'title': 'Light'}], 'panels': []}
+    before = copy.deepcopy(watch)
+    devices = configuration(watch)['devices']
+    assert [d['entity'] for d in devices] == [d['entity'] for d in watch['devices']]
+    assert devices[0]['tile_id'] == 'bedroom_fan'
+    assert len(devices[1]['tile_id']) <= 40
+    assert navigation_target(watch, 'bedroom_fan') == 'fan.bedroom'
+    assert navigation_target(watch, 'podcast') == 'local:podcast'
+    assert navigation_target(watch, 'unknown') is None
+    assert watch == before
+    watch['panels'] = [{'id': 'bedroom_fan', 'type': 'fan', 'name': 'Existing', 'fan_entity': 'fan.other'}]
+    assert navigation_target(watch, 'bedroom_fan') == 'panel.bedroom_fan'
+    assert configuration(watch)['devices'][0]['tile_id'] != 'bedroom_fan'
 
 
 @pytest.mark.asyncio

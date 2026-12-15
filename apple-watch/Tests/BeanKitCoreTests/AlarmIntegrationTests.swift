@@ -52,9 +52,9 @@ final class AlarmIntegrationTests: XCTestCase {
 
     func testAlarmTileAndPhoneTabAreAvailableWithoutServerPairing() throws {
         let order = AlarmTile.order([AlarmTile.connectionPage])
-        XCTAssertEqual(WatchPage.next(.device(AlarmTile.connectionPage), entities: order, direction: 1), .alarms)
+        XCTAssertEqual(WatchPage.next(.device(AlarmTile.connectionPage), entities: order, direction: 1), .device(AlarmTile.connectionPage))
         XCTAssertEqual(WatchPage.next(.alarms, entities: order, direction: -1), .device(AlarmTile.connectionPage))
-        XCTAssertEqual(AlarmTile.order(["fan.a", PodcastTile.id, AlarmTile.id]), ["fan.a", PodcastTile.id, AlarmTile.id])
+        XCTAssertEqual(AlarmTile.order(["fan.a", PodcastTile.id, AlarmTile.id]), ["fan.a", PodcastTile.id])
         var phone = PhonePageSelection()
         phone.page = .alarms
         phone.updatePairing("new-server")
@@ -64,7 +64,7 @@ final class AlarmIntegrationTests: XCTestCase {
         XCTAssertEqual(PhonePage.alarms.title, "Alarms")
     }
 
-    func testLocalAlarmSelectionSurvivesConfigurationAndPodcastOpeningPriority() throws {
+    func testLegacyAlarmSelectionDoesNotReplaceOrdinaryOpening() throws {
         let suite = UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -73,11 +73,12 @@ final class AlarmIntegrationTests: XCTestCase {
         {"url":"https://example.invalid","token":"\(String(repeating:"a",count:64))","watch_id":"\(String(repeating:"b",count:32))","entity":"fan.a","devices":[{"entity":"fan.a","title":"Fan"}]}
         """
         let connection = try JSONDecoder().decode(Connection.self, from: Data(json.utf8)).validated()
-        selector.saveAlarm()
-        XCTAssertEqual(selector.unpairedOpening, AlarmTile.id)
-        XCTAssertEqual(selector.opening(connection, podcastPlaying: false), AlarmTile.id)
+        selector.save("fan.a", connection: connection)
+        defaults.set(true, forKey: "defaultWatchTileIsAlarms") // Legacy installation.
+        XCTAssertNil(selector.unpairedOpening)
+        XCTAssertEqual(selector.opening(connection, podcastPlaying: false), "fan.a")
         XCTAssertEqual(selector.opening(connection, podcastPlaying: true), PodcastTile.id)
-        XCTAssertEqual(selector.load(connection), AlarmTile.id) // Opening priority does not overwrite history.
+        XCTAssertEqual(selector.load(connection), "fan.a")
         selector.save("fan.a", connection: connection)
         XCTAssertNil(selector.unpairedOpening)
         XCTAssertEqual(selector.load(connection), "fan.a")

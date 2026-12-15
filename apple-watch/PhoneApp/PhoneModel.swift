@@ -28,6 +28,8 @@ import BeanKitCore
     private var messageExpiry: Task<Void, Never>?
     private var publicationID = UUID()
     private let panelSelections = PanelSelectionStore(key: "phonePanelSelection")
+    private let tileVisibility = TileVisibilityStore(key: "phoneTileVisibility")
+    @Published private(set) var tilePreferenceVersion = 0
     private var enrolling = Set<String>()
     private var linkingServerWatch = false
     private var awaitingServerWatch: Bool {
@@ -181,6 +183,11 @@ import BeanKitCore
     }
     func markMessageRead(_ id: String, at: Int64? = nil) {
         _ = changeMessages { $0.markRead(id, at: at ?? messageTime, now: messageTime) }
+    }
+    func markAllMessagesRead() {
+        guard unreadCount > 0 else { return }
+        let now = messageTime
+        _ = changeMessages { $0.markAllRead(at: now) }
     }
     private func receiveMessageRead(_ data: Data) -> Bool {
         guard let receipt = try? JSONDecoder().decode(MessageReadReceipt.self, from: data),
@@ -355,9 +362,33 @@ import BeanKitCore
         }
     }
     @Published var podcastIndex: Int? = UserDefaults.standard.object(forKey: "podcastIndex") as? Int
-    var orderedTiles: [String] { PodcastTile.order(devices: orderedDevices.map(\.entity), index: podcastIndex) }
+    private var allTiles: [String] { PodcastTile.order(devices: orderedDevices.map(\.entity), index: podcastIndex) }
+    private var hiddenTiles: Set<String> { connection.flatMap { tileVisibility.load($0)?.hidden } ?? [] }
+    var orderedTiles: [String] { WatchTiles.included(allTiles, hidden: hiddenTiles) }
+    var availableTiles: [String] { allTiles.filter { hiddenTiles.contains($0) } }
+    var openingTile: String? { connection.flatMap { panelSelections.load($0)?.entity } }
+    func tileID(_ entity: String) -> String { connection.flatMap { WatchTiles.id(for: entity, connection: $0) } ?? entity }
+    func selectOpeningTile(_ entity: String) {
+        guard let c = connection, let selection = PanelSelection(entity: entity, connection: c, source: "phone", after: panelSelections.load(c)?.sentAtMS ?? 0),
+              panelSelections.save(selection, connection: c) else { return }
+        tilePreferenceVersion += 1; publish()
+    }
+    func setTileIncluded(_ entity: String, included: Bool) {
+        guard let c = connection, allTiles.contains(entity), !saving else { return }
+        var hidden = hiddenTiles
+        if included { hidden.remove(entity) } else { hidden.insert(entity) }
+        let revision = max(messageTime, (tileVisibility.load(c)?.revision ?? 0) + 1)
+        guard tileVisibility.save(TileVisibility(connection: c, hidden: hidden, revision: revision), connection: c) else { return }
+        tilePreferenceVersion += 1
+        if included { applyTileOrder(orderedTiles.filter { $0 != entity } + [entity]) }
+        publish()
+    }
     func moveTiles(_ indices: IndexSet, to destination: Int) {
         var tiles = orderedTiles; tiles.move(fromOffsets: indices, toOffset: destination)
+        applyTileOrder(tiles)
+    }
+    private func applyTileOrder(_ visible: [String]) {
+        let tiles = visible + allTiles.filter { !visible.contains($0) }
         podcastIndex = tiles.firstIndex(of: PodcastTile.id)
         defaults.set(podcastIndex, forKey: "podcastIndex")
         let devices = tiles.filter { $0 != PodcastTile.id }
@@ -383,6 +414,7 @@ import BeanKitCore
             if let selection = panelSelections.load(c) {
                 value["opening_panel"] = try? JSONEncoder().encode(selection)
             }
+            if let visibility = tileVisibility.load(c) { value["tile_visibility"] = try? JSONEncoder().encode(visibility) }
             value["flight_trip"] = PhoneFlightSync.shared.snapshot(watchID: c.watch_id)
             value["flight_watch_id"] = c.watch_id
             value["podcast"] = try? JSONEncoder().encode(PodcastPlayer.shared.snapshot())
@@ -417,7 +449,7 @@ import BeanKitCore
         guard !awaitingServerWatch, let c = connection,
               let selection = PanelSelection(hint: hint, connection: c),
               panelSelections.save(selection, connection: c) else { return false }
-        publish()
+        tilePreferenceVersion += 1; publish()
         return true
     }
     func record(_ phase: String, updateID: String? = nil) {
@@ -437,6 +469,9 @@ import BeanKitCore
         outbox.removeAll { acknowledged.contains($0["id"] as? String ?? "") }; defaults.set(outbox, forKey: "phoneReceipts")
     }
     private func receive(_ value: [String: Any]) {
+        if let raw = value["opening_panel"] as? Data, let c = connection,
+           let selection = try? JSONDecoder().decode(PanelSelection.self, from: raw), selection.source == "watch",
+           panelSelections.save(selection, connection: c) { tilePreferenceVersion += 1; publish() }
         if let read = value["message_read"] as? Data { _ = receiveMessageRead(read); return }
         if let raw = value["server_pair_request"] as? Data { approveServerWatch(raw) }
         if let ready = value["server_pair_complete"] as? [String: String] { finishServerWatch(ready) }

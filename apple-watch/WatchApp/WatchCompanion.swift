@@ -61,6 +61,18 @@ extension Notification.Name { static let panelSelectionSaved = Notification.Name
     func beginEntry() { protectedEntities.removeAll() }
     private let session = WCSession.default
     private let panelSelections = PanelSelectionStore(key: "watchPanelSelection")
+    private let tileVisibility = TileVisibilityStore(key: "watchTileVisibility")
+    func selectDefault(_ entity: String, connection: Connection) {
+        guard let selection = PanelSelection(entity: entity, connection: connection, source: "watch", after: panelSelections.load(connection)?.sentAtMS ?? 0),
+              panelSelections.save(selection, connection: connection), let raw = try? JSONEncoder().encode(selection) else { return }
+        var context = session.applicationContext
+        context["opening_panel"] = raw
+        try? session.updateApplicationContext(context)
+        if session.activationState == .activated {
+            session.transferUserInfo(["opening_panel": raw])
+            if session.isReachable { session.sendMessage(["opening_panel": raw], replyHandler: nil, errorHandler: nil) }
+        }
+    }
     nonisolated private let deliveries = ConnectivityDrain()
     nonisolated private let musicInbox = BackgroundMusicInbox(root: BackgroundMusicInbox.applicationRoot)
     private var backgroundTasks: [WKWatchConnectivityRefreshBackgroundTask] = []
@@ -89,6 +101,9 @@ extension Notification.Name { static let panelSelectionSaved = Notification.Name
         for task in completed { task.setTaskCompletedWithSnapshot(false) }
     }
     func requestLatest(completion: ((Bool) -> Void)? = nil) {
+        if let c = Vault.load(), panelSelections.load(c) == nil, let entity = DefaultWatchTile().load(c) {
+            selectDefault(entity, connection: c)
+        }
         WatchMessageReads.shared.flush()
         installBackgroundMusic()
         ExercisePlayer.shared.connectivityReady()
@@ -156,11 +171,13 @@ extension Notification.Name { static let panelSelectionSaved = Notification.Name
             UserDefaults.standard.removeObject(forKey: "companionGranted." + c.watch_id); provision()
         }
         if let data = message["snapshot"] as? Data { applySnapshot(data) }
+        if let raw = message["tile_visibility"] as? Data, let c = Vault.load(),
+           let value = try? JSONDecoder().decode(TileVisibility.self, from: raw) { tileVisibility.save(value, connection: c) }
         if let raw = message["opening_panel"] as? Data, let c = Vault.load(),
            let selection = try? JSONDecoder().decode(PanelSelection.self, from: raw),
            panelSelections.save(selection, connection: c) {
             DefaultWatchTile().save(selection.entity, connection: c)
-            NotificationCenter.default.post(name: .panelSelectionSaved, object: selection)
+            if !selection.defaultOnly { NotificationCenter.default.post(name: .panelSelectionSaved, object: selection) }
         }
         if let raw = message["playlist"] as? Data,
            let manifest = try? JSONDecoder().decode(OfflinePlaylist.self, from: raw) {

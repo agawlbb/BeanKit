@@ -1,3 +1,15 @@
+# Navigation IDs — December 15, 2026, deployment pending
+
+The owner authorized implementation, server deployment and app release.
+Configuration adds navigation-only tile_id to approved raw devices. Existing
+panel IDs remain unchanged; Bedroom fan receives bedroom_fan, and the local
+Podcast screen uses podcast. SetPanel resolves these IDs alongside approved
+panels while retaining its one silent phone push and no selection persistence,
+queue, retry or physical command/wake. Colliding device aliases use deterministic
+entity-derived IDs; existing panel IDs win. Device command bindings are unchanged.
+All 522 source Python regressions pass; exact-image/live verification is pending.
+Coordinated phone/watch delivery is recorded in apple-watch/RELEASE.md.
+
 # Simple scheduled charging — deployed and released 0.21.0 (63)
 
 Finished and verified December 10, 2026. Server source `93836fb` runs as

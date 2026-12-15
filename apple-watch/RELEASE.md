@@ -1,3 +1,24 @@
+# Phone UI and watch tiles — 0.22.0 (64), delivery pending
+
+The owner authorized implementation, server deployment and app release.
+Messages reads the whole inbox when visible, including arrivals, preserving
+earliest read times and one-hour expiry. Watch Tiles moves swipe entries to/from
+Available Tiles in Edit. Outside Edit, a tap sets the next opening default;
+later watch selection updates that default and the phone checkmark. Hidden tiles
+remain reachable through defaults, SetPanel and Stop Exercise navigation.
+All navigation IDs appear in Edit, including bedroom_fan and podcast, which
+also work with SetPanel. These IDs never change command permissions or wake
+authorization. Alarms opens through its complication only; local scheduling,
+dismissal and the phone Alarms screen are unchanged.
+
+Car Automations separates charging plan and car observations from labelled home/
+work rule rows. Tapping a setting opens its named value editor with units and
+validation. Save/revision protection, drafts, charging policy, local start-time
+formatting, car-zone completion and foreground events remain intact.
+
+Source Python suite: 522 passed. Native/UI validation, signed TestFlight delivery
+and server deployment are pending. Installed-device rendering is unverified.
+
 # Simple scheduled charging — 0.21.0 (63), released
 
 Finished and verified in the existing Internal TestFlight group. The owner

@@ -8,7 +8,10 @@ public struct PanelSelection: Codable, Equatable, Sendable {
     public let watchID: String
     public let server: String
     public let sentAtMS: Int64
-    public var entity: String { "panel." + panelID }
+    public let targetEntity: String?
+    public let source: String?
+    public var entity: String { targetEntity ?? "panel." + panelID }
+    public var defaultOnly: Bool { source == "phone" || source == "watch" }
 
     public init?(hint: [String: Any], connection: Connection) {
         guard let raw = hint["update_id"] as? String, let id = UUID(uuidString: raw),
@@ -17,12 +20,21 @@ public struct PanelSelection: Codable, Equatable, Sendable {
               let sent = hint["sent_at_ms"] as? Int64, sent > 0 else { return nil }
         updateID = id; panelID = panel; watchID = connection.watch_id
         server = connection.url; sentAtMS = sent
+        targetEntity = WatchTiles.entity(for: panel, connection: connection)
+        source = nil
         guard matches(connection) else { return nil }
+    }
+
+    public init?(entity: String, connection: Connection, source: String, after: Int64 = 0) {
+        guard let id = WatchTiles.id(for: entity, connection: connection), ["phone", "watch"].contains(source) else { return nil }
+        updateID = UUID(); panelID = id; watchID = connection.watch_id; server = connection.url
+        sentAtMS = max(Int64(Date().timeIntervalSince1970 * 1000), after + 1)
+        targetEntity = entity; self.source = source
     }
 
     public func matches(_ connection: Connection) -> Bool {
         watchID == connection.watch_id && server == connection.url && sentAtMS > 0 &&
-        connection.devices.contains { $0.entity == entity && $0.panel?.id == panelID }
+        WatchTiles.entity(for: panelID, connection: connection) == entity
     }
 }
 
@@ -43,7 +55,8 @@ public final class PanelSelectionStore {
     }
     @discardableResult public func save(_ selection: PanelSelection, connection: Connection) -> Bool {
         guard selection.matches(connection) else { return false }
-        if let old = load(connection), old.updateID == selection.updateID || old.sentAtMS > selection.sentAtMS { return false }
+        if let old = load(connection), old.updateID == selection.updateID || old.sentAtMS > selection.sentAtMS ||
+            (old.sentAtMS == selection.sentAtMS && old.updateID.uuidString >= selection.updateID.uuidString) { return false }
         guard let data = try? JSONEncoder().encode(Saved(scope: scope(connection), selection: selection)) else { return false }
         defaults.set(data, forKey: key)
         return true

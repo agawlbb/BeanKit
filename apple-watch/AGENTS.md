@@ -1,5 +1,19 @@
 ## Product scope
 
+## Phone UI and watch navigation — December 15, 2026
+
+Messages becoming visible reads the entire inbox, including subsequent visible
+arrivals; retain earliest read times and one-hour expiry. Watch Tiles provides
+swipe inclusion/Available Tiles in Edit and opening-default selection outside
+Edit. Later watch selection becomes the new default. Visibility affects swipes
+only. All IDs appear in Edit; bedroom_fan and podcast also resolve through
+SetPanel. Watch Alarms is complication-only, with no swipe or saved opening
+default. Preserve local alarms and ordinary command/navigation protections.
+This supersedes prior restrictions on phone opening-default selection and prior
+Alarms swipe/default behavior. Car Automations separates plan/status/settings
+and edits labelled rows, preserving server policy and revision checks.
+The owner authorized server deployment and app release for these changes.
+
 ## Charging starts — December 10, 2026
 
 Show Charging starts with weekday and time in the mobile device's time zone,

@@ -30,18 +30,6 @@ private struct ChargingStatus: Decodable {
     let charging: Charging?
 }
 
-private struct ChargingField: Identifiable {
-    let section: String
-    let key: String
-    var id: String { section + "." + key }
-    var unit: String {
-        if key.contains("hours") { return "hours" }
-        if key.contains("temperature") { return "°F" }
-        if key.contains("percent") { return "%" }
-        return "A"
-    }
-}
-
 struct CarAutomationsView: View {
     @ObservedObject private var navigation = PhoneNavigation.shared
     @ObservedObject private var server = ServerSettings.shared
@@ -51,34 +39,41 @@ struct CarAutomationsView: View {
     @State private var saved: ChargingConfiguration?
     @State private var draft: [String: [String: Double]] = [:]
     @State private var status: ChargingStatus?
-    @State private var field: ChargingField?
+    @State private var field: ChargingRuleField?
     @State private var input = ""
     @State private var error = ""
     @State private var statusError = false
     @State private var statusWork: Task<Void, Never>?
     @State private var saving = false
+    @State private var loading = false
     @State private var discardForReload = false
     private var dirty: Bool { saved != nil && draft != saved?.settings }
     private var editorDirty: Bool { field.map { parsedInput != draft[$0.section]?[$0.key] } ?? false }
     private var active: Bool { navigation.page == .carAutomations && phase == .active }
+    private var preview: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        ProcessInfo.processInfo.arguments.contains("--preview-car-automations")
+        #else
+        false
+        #endif
+    }
+    private var valid: Bool { ["pre_trip", "trip_end"].allSatisfy { ChargingRuleField.validationErrors(draft, section: $0).isEmpty } }
 
     var body: some View {
         Form {
-            if server.owner == nil {
+            if server.owner == nil && !preview {
                 NavigationLink("Connect to BeanKit") { ServerSettingsView() }
             } else {
-                if statusError { Section("Charging automation status") { Text("Status unavailable").foregroundStyle(.secondary) } }
-                else if let status, status.visible { statusSection(status) }
+                if statusError { Section("Charging plan") { Text("Status unavailable").foregroundStyle(.secondary) } }
+                else if let status {
+                    if status.visible { statusSection(status) }
+                    else { Section("Charging plan") { Text("No charging plan to display").foregroundStyle(.secondary) } }
+                } else { Section("Charging plan") { ProgressView("Loading status…") } }
                 if let saved {
-                    if !saved.enabled { Text("Car automations are not enabled.").foregroundStyle(.secondary) }
-                    Section("Pre-trip charging") {
-                        sentence("Start charging {hours_before} hours before a trip starts. Charge to {base_percent}% unless the temperature is or is forecast to be at or below {cold_temperature_f}°F, in which case charge to {cold_percent}%.", section: "pre_trip")
-                    }
-                    Section("Trip-end charging") {
-                        sentence("Start charging {hours_before} hours before a trip ends unless available amps are at or below {low_amps_threshold} A, in which case start charging {low_amps_hours_before} hours before trip end.", section: "trip_end")
-                        sentence("Charge to {base_percent}%, or {cool_percent}% if the temperature is or is forecast to be at or below {cool_temperature_f}°F, or {cold_percent}% if it is or is forecast to be at or below {cold_temperature_f}°F.", section: "trip_end")
-                    }
-                }
+                    if !saved.enabled { Section { Label("Car automations are disabled", systemImage: "pause.circle").foregroundStyle(.secondary) } }
+                    settingsSection("pre_trip", title: "Home · Before trip", footer: "The lowest current or forecast temperature during charging determines the limit. Missing weather or current uses the highest limit and longest time.")
+                    settingsSection("trip_end", title: "Work · Before trip end", footer: "Low current starts charging earlier. Cold conditions take priority over cool conditions. Missing weather or current uses the highest limit and longest time.")
+                } else if loading { Section { ProgressView("Loading settings…") } }
                 if !error.isEmpty {
                     Text(error).foregroundStyle(.red)
                     Button("Reload settings") { if dirty { discardForReload = true } else { Task { await load() } } }
@@ -93,19 +88,22 @@ struct CarAutomationsView: View {
             Button("Keep Editing", role: .cancel) { }
         }
         .toolbar { ToolbarItem(placement: .confirmationAction) {
-            Button("Save") { Task { await save() } }.disabled(!dirty || saving)
+            Button(saving ? "Saving…" : "Save") { Task { await save() } }.disabled(!dirty || saving || !valid || loading || editorDirty)
         } }
-        .environment(\.openURL, OpenURLAction { url in
-            guard url.scheme == "beankit-edit", let section = url.host,
-                  let key = url.pathComponents.last, let value = draft[section]?[key] else { return .systemAction }
-            field = ChargingField(section: section, key: key)
-            input = value.formatted(.number.grouping(.never))
-            return .handled
-        })
         .sheet(item: $field) { selected in
             NavigationStack {
-                Form { TextField(selected.unit, text: $input).keyboardType(.numbersAndPunctuation) }
-                    .navigationTitle(selected.unit)
+                Form {
+                    Section {
+                        HStack {
+                            TextField(selected.title, text: $input).keyboardType(.numbersAndPunctuation)
+                                .accessibilityLabel(selected.title).accessibilityIdentifier("charging.value")
+                            Text(selected.unit).foregroundStyle(.secondary)
+                        }
+                        if let error = selected.error(for: parsedInput) { Text(error).foregroundStyle(.red) }
+                    }
+                }
+                    .navigationTitle(selected.title)
+                    .navigationBarTitleDisplayMode(.inline)
                     .phoneMenu()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { field = nil } }
@@ -113,15 +111,17 @@ struct CarAutomationsView: View {
                             guard let value = parsedInput else { return }
                             draft[selected.section]?[selected.key] = value
                             field = nil
-                        }.disabled(parsedInput == nil) }
+                        }.disabled(selected.error(for: parsedInput) != nil) }
                     }
             }.phoneSheet().interactiveDismissDisabled(editorDirty)
         }
         .onChange(of: server.owner?.url) { _, _ in statusWork?.cancel(); saved = nil; draft = [:]; status = nil }
         .onChange(of: active) { _, visible in if !visible { statusWork?.cancel() } }
         .onDisappear { statusWork?.cancel() }
-        .task(id: active ? server.owner?.token : nil) {
-            guard active, server.owner != nil else { return }
+        .task(id: active ? (server.owner?.token ?? (preview ? "preview" : nil)) : nil) {
+            guard active else { return }
+            if preview { await load(); return }
+            guard server.owner != nil else { return }
             if saved == nil { await load() }
             _ = await RefreshRecovery.run { await refreshStatus(visible: true) }
         }
@@ -139,69 +139,71 @@ struct CarAutomationsView: View {
         return value
     }
 
-    private func sentence(_ template: String, section: String) -> some View {
-        var output = AttributedString()
-        var remainder = template[...]
-        while let opening = remainder.firstIndex(of: "{"), let closing = remainder[opening...].firstIndex(of: "}") {
-            output += AttributedString(String(remainder[..<opening]))
-            let key = String(remainder[remainder.index(after: opening)..<closing])
-            let value = draft[section]?[key]
-            var token = AttributedString(value?.formatted(.number.grouping(.never)) ?? "—")
-            token.link = URL(string: "beankit-edit://\(section)/\(key)")
-            token.font = .body.bold()
-            output += token
-            remainder = remainder[remainder.index(after: closing)...]
-        }
-        output += AttributedString(String(remainder))
-        return Text(output)
+    private func settingsSection(_ section: String, title: String, footer: String) -> some View {
+        Section {
+            ForEach(ChargingRuleField.fields(section)) { selected in
+                Button {
+                    guard let value = draft[section]?[selected.key] else { return }
+                    input = value.formatted(.number.grouping(.never)); field = selected
+                } label: {
+                    LabeledContent {
+                        HStack(spacing: 6) {
+                            Text((draft[section]?[selected.key]?.formatted() ?? "—") + " " + selected.unit)
+                                .monospacedDigit().foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                    } label: { Text(selected.title).foregroundStyle(.primary) }
+                }.disabled(saving || loading).accessibilityIdentifier("charging." + selected.id)
+            }
+            ForEach(ChargingRuleField.validationErrors(draft, section: section), id: \.self) { Text($0).foregroundStyle(.red) }
+        } header: { Text(title) } footer: { Text(footer) }
     }
 
     @ViewBuilder private func statusSection(_ value: ChargingStatus) -> some View {
-        Section {
+        Section("Charging plan") {
             if !value.available { Text("Trip status unavailable").foregroundStyle(.secondary) }
             else {
-                let home = value.kind == "pre_trip"
-                prerequisite(value.at_location, yes: home ? "Car at home" : "Car at work",
-                             no: home ? "Car not at home" : "Car not at work", unknown: "Car location unavailable")
-                prerequisite(value.plugged_in,
-                             yes: "Car plugged in" + (value.available_amps.map { " — \($0.formatted()) A available" } ?? " — available amps unknown"),
-                             no: "Car not plugged in", unknown: "Plug connection unavailable")
-                if let temperature = value.temperature {
-                    Text("\(temperature.temperature_f.formatted(.number.precision(.fractionLength(0...1))))°F — \(temperature.source == "forecast" ? "forecast" : "current")")
-                } else { Text("Temperature unavailable").foregroundStyle(.secondary) }
-                Text("Planned charge limit: \(percent(value.target_percent))")
+                if let trip = date(value.trip_time) { statusRow(value.kind == "pre_trip" ? "Trip starts" : "Trip ends", time(trip)) }
+                statusRow("Planned charge limit", percent(value.target_percent))
                 if let planned = date(value.planned_at) {
-                    Text("Charging starts: \(ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))")
-                } else { Text("Charging start time unavailable").foregroundStyle(.secondary) }
+                    statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
+                } else { statusRow("Charging starts", "Unavailable") }
+            }
+        }
+        if value.available {
+            Section("Car status") {
                 if value.at_location == true {
                     if let charging = value.charging {
                         if charging.state == "Charging" {
-                            Text("Charging: \(percent(charging.battery_percent)) · limit \(percent(charging.limit_percent))")
+                            statusRow("Charging", "In progress")
+                            statusRow("Battery", percent(charging.battery_percent))
+                            statusRow("Current charge limit", percent(charging.limit_percent))
                             if let completion = date(charging.completion_at), let zone = value.car_timezone.flatMap(TimeZone.init(identifier:)) {
-                                Text("Estimated completion: \(time(completion, zone: zone, showZone: true))")
-                            } else { Text("Completion time unavailable").foregroundStyle(.secondary) }
+                                statusRow("Estimated completion", time(completion, zone: zone, showZone: true))
+                            } else { statusRow("Estimated completion", "Unavailable") }
                         } else if charging.state == "Complete" {
-                            Text("Charge complete: \(percent(charging.battery_percent)) · limit \(percent(charging.limit_percent))")
-                        } else { Text(charging.state == nil ? "Charging status unavailable" : "Not charging") }
-                    } else { Text("Charging status unavailable").foregroundStyle(.secondary) }
+                            statusRow("Charging", "Complete")
+                            statusRow("Battery", percent(charging.battery_percent))
+                            statusRow("Current charge limit", percent(charging.limit_percent))
+                        } else { statusRow("Charging", charging.state == nil ? "Unavailable" : "Not charging") }
+                    } else { statusRow("Charging", "Unavailable") }
                 }
+                let home = value.kind == "pre_trip"
+                statusRow("Location", value.at_location.map { $0 ? (home ? "Home" : "Work") : (home ? "Away from home" : "Away from work") } ?? "Unavailable")
+                statusRow("Plug connection", value.plugged_in.map { $0 ? "Connected" : "Disconnected" } ?? "Unavailable")
+                statusRow("Available current", value.available_amps.map { $0.formatted() + " A" } ?? "Unavailable")
+                if let temperature = value.temperature {
+                    statusRow("Temperature", "\(temperature.temperature_f.formatted(.number.precision(.fractionLength(0...1))))°F · \(temperature.source == "forecast" ? "Forecast" : "Current")")
+                } else { statusRow("Temperature", "Unavailable") }
+            } footer: {
                 if let stamp = date(value.observed_at) {
-                    Text("Updated \(stamp, style: .relative) ago").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        } header: {
-            VStack(alignment: .leading) {
-                Text("Charging automation status")
-                if let trip = date(value.trip_time) {
-                    Text("Trip \(value.kind == "pre_trip" ? "starts" : "ends") \(time(trip))")
+                    Text("Updated \(stamp, style: .relative) ago")
                 }
             }
         }
     }
-
-    private func prerequisite(_ value: Bool?, yes: String, no: String, unknown: String) -> some View {
-        Text(value.map { $0 ? yes : no } ?? unknown)
-            .foregroundStyle(value.map { $0 ? Color.green : Color.red } ?? Color.secondary)
+    private func statusRow(_ label: String, _ value: String) -> some View {
+        LabeledContent(label) { Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
     }
     private func percent(_ value: Double?) -> String { value.map { $0.formatted() + "%" } ?? "—" }
     private func date(_ value: String?) -> Date? {
@@ -215,13 +217,31 @@ struct CarAutomationsView: View {
         return formatter.string(from: value) + (showZone ? " " + (zone.abbreviation(for: value) ?? zone.identifier) : "")
     }
     @MainActor private func load() async {
+        #if DEBUG && targetEnvironment(simulator)
+        if preview {
+            let configuration = """
+            {"revision":1,"enabled":true,"settings":{"pre_trip":{"hours_before":11,"base_percent":95,"cold_temperature_f":50,"cold_percent":100},"trip_end":{"hours_before":5,"low_amps_threshold":20,"low_amps_hours_before":11,"base_percent":90,"cool_temperature_f":50,"cool_percent":95,"cold_temperature_f":40,"cold_percent":100}}}
+            """
+            let observation = """
+            {"visible":true,"available":true,"kind":"pre_trip","trip_time":"2026-12-16T15:00:00Z","planned_at":"2026-12-16T04:00:00Z","target_percent":100,"at_location":true,"plugged_in":true,"available_amps":48,"temperature":{"temperature_f":38,"source":"forecast"},"observed_at":"2026-12-15T18:00:00Z","car_timezone":"America/New_York","charging":{"state":"Charging","battery_percent":67,"limit_percent":100,"completion_at":"2026-12-16T10:00:00Z"}}
+            """
+            saved = try? JSONDecoder().decode(ChargingConfiguration.self, from: Data(configuration.utf8))
+            draft = saved?.settings ?? [:]
+            status = try? JSONDecoder().decode(ChargingStatus.self, from: Data(observation.utf8))
+            return
+        }
+        #endif
+        guard let original = server.owner, !loading else { return }
+        loading = true; defer { loading = false }
         do {
             let response = try await server.request("car_automations")
             let value = try JSONDecoder().decode(ChargingConfiguration.self, from: JSONSerialization.data(withJSONObject: response))
+            guard server.owner?.url == original.url, server.owner?.token == original.token else { return }
             saved = value; draft = value.settings; error = ""
-        } catch { self.error = "Could not load car automations." }
+        } catch { if server.owner?.token == original.token { self.error = "Could not load car automations." } }
     }
     @MainActor @discardableResult private func refreshStatus(visible: Bool = false) async -> Bool {
+        if preview { return true }
         guard active, let original = server.owner, !Task.isCancelled else { return false }
         do {
             let response = try await server.request("car_automations_status", ["visible": visible])
@@ -235,11 +255,18 @@ struct CarAutomationsView: View {
         }
     }
     @MainActor private func save() async {
-        guard let saved, !saving else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        if preview, let saved, valid {
+            self.saved = ChargingConfiguration(revision: saved.revision + 1, settings: draft, enabled: saved.enabled)
+            return
+        }
+        #endif
+        guard let saved, let original = server.owner, !saving, valid else { return }
         saving = true; defer { saving = false }
         do {
             let response = try await server.request("car_automations_update", ["revision": saved.revision, "settings": draft])
             let value = try JSONDecoder().decode(ChargingConfiguration.self, from: JSONSerialization.data(withJSONObject: response))
+            guard server.owner?.url == original.url, server.owner?.token == original.token else { return }
             self.saved = value; draft = value.settings; error = ""
             await refreshStatus()
         } catch { self.error = "Could not save. Check the values or reload settings before trying again." }

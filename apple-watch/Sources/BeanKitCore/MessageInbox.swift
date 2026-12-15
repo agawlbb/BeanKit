@@ -14,6 +14,10 @@ public struct MessageInbox: Codable, Equatable, Sendable {
     }
     public var unreadCount: Int { messages.filter { isUnread($0.id) }.count }
     public func isUnread(_ id: String) -> Bool { readAt[id] == nil }
+    public mutating func markAllRead(at now: Int64) {
+        expire(now: now)
+        for message in messages where isUnread(message.id) { readAt[message.id] = max(0, now) }
+    }
     public mutating func markRead(_ id: String, at: Int64, now: Int64) {
         guard !id.isEmpty else { return }
         let time = min(now, max(0, at))

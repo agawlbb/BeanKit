@@ -4,6 +4,25 @@ import XCTest
 final class MessageInboxTests: XCTestCase {
     let now: Int64 = 100_000_000
     func item(_ id: String, at: Int64) -> AppMessage { AppMessage(id: id, title: "Delay", message: "Full notification text", atMS: at) }
+    func testBulkReadPreservesEarlierTimesAndReadsLaterArrivals() throws {
+        var inbox = MessageInbox()
+        inbox.receive(item("old", at: now - 2000), now: now)
+        inbox.markRead("old", at: now - 1000, now: now)
+        inbox.receive(item("new", at: now), now: now)
+        inbox.markAllRead(at: now)
+        XCTAssertEqual(inbox.unreadCount, 0)
+        XCTAssertEqual(inbox.readAt["old"], now - 1000)
+        XCTAssertEqual(inbox.readAt["new"], now)
+        inbox.receive(item("later", at: now + 1000), now: now + 1000)
+        inbox.markAllRead(at: now + 1000)
+        XCTAssertEqual(inbox.readAt["new"], now)
+        XCTAssertEqual(inbox.readAt["later"], now + 1000)
+        let restored = try JSONDecoder().decode(MessageInbox.self, from: JSONEncoder().encode(inbox))
+        XCTAssertEqual(restored, inbox)
+        XCTAssertEqual(inbox.expire(now: now + MessageInbox.lifetimeMS), ["new", "old"])
+        XCTAssertFalse(inbox.receive(item("old", at: now), now: now + MessageInbox.lifetimeMS))
+        var empty = MessageInbox(); empty.markAllRead(at: now); XCTAssertTrue(empty.readAt.isEmpty)
+    }
 
     func testReceivedMessagesSurviveLocalStorageAndDuplicates() throws {
         var inbox = MessageInbox()

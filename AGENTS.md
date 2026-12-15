@@ -1,5 +1,20 @@
 # Unified BeanKit repository
 
+## Messages and watch navigation — December 15, 2026
+
+The owner approved marking the phone inbox read whenever Messages is visible,
+including arrivals while visible. Preserve first-read retention and receipts.
+Phone Watch Tiles manages swipe inclusion through Available Tiles. Outside Edit,
+tapping a tile saves the opening default; later watch selection becomes the new
+default. Hidden tiles remain eligible for opening, SetPanel and Stop navigation.
+Show every navigation ID in Edit, including bedroom_fan and podcast; both work
+with SetPanel without changing command targets or authorizing wakes. Watch Alarms
+opens only through its complication, never swipes or an ordinary saved default.
+This supersedes the older phone-default prohibition and Alarms swipe/default rules.
+Car Automations uses separate plan/status summaries and labelled settings editors;
+preserve charging policy, revision protection and scoped foreground events.
+Implementation, server deployment and app release are authorized for this change.
+
 ## Simple scheduled charging — December 10, 2026
 
 At the computed time, set the charge limit from the lowest available current/

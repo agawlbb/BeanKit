@@ -554,6 +554,7 @@ def create_app(config, ha=None):
 
     @app.post('/v1/webhooks/SetPanel')
     async def set_panel(request: Request):
+        from .domain.panels import navigation_target
         backend = request.app.state.backend
         panel_id = request.url.query
         if not re.fullmatch(r'[a-z][a-z0-9_]{0,39}', panel_id):
@@ -565,7 +566,7 @@ def create_app(config, ha=None):
             watch = backend.runtime['manager'].watches.get(watch_id)
             if watch is None or watch.get('platform') != 'watch_os':
                 raise HTTPException(503, 'Watch unavailable')
-            if not any(panel.get('id') == panel_id for panel in watch.get('panels', [])):
+            if navigation_target(watch, panel_id) is None:
                 raise HTTPException(400, 'Panel not approved')
             target = dict(watch.get('push_registration', {}))
             companion_key = watch.get('companion', {}).get('secret')
@@ -582,7 +583,7 @@ def create_app(config, ha=None):
                     and watch.get('owner_id') == owner_id
                     and watch.get('companion', {}).get('secret') == companion_key
                     and watch.get('push_registration') == target
-                    and any(panel.get('id') == panel_id for panel in watch.get('panels', []))
+                    and navigation_target(watch, panel_id) is not None
                     and owner is not None and owner.is_active and owner.is_admin)
 
         if not current():

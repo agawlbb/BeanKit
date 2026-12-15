@@ -1,6 +1,7 @@
 """Typed, user-configured panels. Entity permissions remain server-side."""
 import math
 import re
+import hashlib
 from .on_duty import validate_on_duty, on_duty_state
 from .panel_color import add_color
 from .exercise import validate_exercise, exercise_state
@@ -63,7 +64,14 @@ def find_panel(watch, panel_id):
 def configuration(watch):
     result = {key: watch[key] for key in ("url", "remote_url", "devices", "revision")}
     panels = [validate_panel(item) for item in watch.get("panels", [])]
-    result["devices"] = list(watch["devices"]) + [{"entity": "panel." + panel["id"], "title": panel["name"], "panel": panel} for panel in panels]
+    devices = [dict(device) for device in watch["devices"]]
+    reserved = {panel['id'] for panel in panels} | {'podcast'}
+    proposed = [device_tile_id(device) for device in devices]
+    for device, identity in zip(devices, proposed):
+        if identity in reserved or proposed.count(identity) > 1:
+            identity = 'device_' + hashlib.sha256(device['entity'].encode()).hexdigest()[:32]
+        device['tile_id'] = identity
+    result["devices"] = devices + [{"entity": "panel." + panel["id"], "title": panel["name"], "panel": panel} for panel in panels]
     # Neutral legacy wire field: apps own navigation, never the server.
     result["entity"] = ""
     if watch.get("platform") == "watch_os":
@@ -71,6 +79,27 @@ def configuration(watch):
         result["command_operations_version"] = 2
         result["companion_settings"] = watch.get("companion_settings", {"order": [], "headset": "Joseph's Buds2 Pro"})
     return result
+
+
+def device_tile_id(device):
+    domain, name = device['entity'].split('.', 1)
+    bedroom = 'bedroom' in name.split('_') or device['title'].lower() in ('bedroom', 'bedroom fan')
+    identity = ('bedroom_fan' if bedroom else name if name.endswith('_fan') else name + '_fan') if domain == 'fan' else domain + '_' + name
+    if not identity[0].isalpha():
+        identity = 'tile_' + identity
+    if len(identity) > 40:
+        identity = identity[:27] + '_' + hashlib.sha256(device['entity'].encode()).hexdigest()[:12]
+    return identity
+
+
+def navigation_target(watch, identity):
+    devices = configuration(watch)['devices']
+    panel = next((device for device in devices if device.get('panel', {}).get('id') == identity), None)
+    if panel:
+        return panel['entity']
+    if identity == 'podcast':
+        return 'local:podcast'
+    return next((device['entity'] for device in devices if device.get('tile_id') == identity), None)
 
 
 def panel_state(hass, panel):

@@ -225,19 +225,20 @@ import BeanKitCore
         let existing = connection.map { c in
             PodcastTile.order(devices: (c.companion_settings ?? CompanionSettings()).ordered(c.devices.map(\.entity)), index: index)
         } ?? [AlarmTile.connectionPage]
-        let next = WatchPage.next(current, entities: AlarmTile.order(existing), direction: direction)
+        let hidden = connection.flatMap { TileVisibilityStore(key: "watchTileVisibility").load($0)?.hidden } ?? []
+        let next = WatchPage.next(current, entities: WatchTiles.included(existing, hidden: hidden), direction: direction)
+        guard next != current else { return }
         leave(resetReceipts: false); observed = [:]; feedback = nil
         switch next {
         case .settings: showingSettings = true
         case .alarms:
             showingSettings = false; sessionTarget = AlarmTile.id
-            defaultTile.saveAlarm()
         case .podcast:
             showingSettings = false; sessionTarget = PodcastTile.id
-            if let c = connection { defaultTile.save(PodcastTile.id, connection: c) }
+            if let c = connection { rememberTile(PodcastTile.id, connection: c) }
         case .device(let entity):
             showingSettings = false; sessionTarget = entity
-            if let c = connection { defaultTile.save(entity, connection: c) }
+            if let c = connection { rememberTile(entity, connection: c) }
             else { defaultTile.clear() }
         }
         wakeAfter = .now.advanced(by: .milliseconds(1500))
@@ -248,7 +249,6 @@ import BeanKitCore
         leave(resetReceipts: false); observed = [:]; feedback = nil
         connection = Vault.load(); showingSettings = false; sessionTarget = AlarmTile.id
         explicitAlarmOpening = true
-        defaultTile.saveAlarm()
         enter(resetSelection: false, allowEntryWake: false)
     }
     func endOpening() { explicitAlarmOpening = false; manualNavigation() }
@@ -257,8 +257,12 @@ import BeanKitCore
         manualNavigation()
         leave(resetReceipts: false); observed = [:]; feedback = nil
         showingSettings = false; sessionTarget = PodcastTile.id; visible = true
-        defaultTile.save(PodcastTile.id, connection: c)
+        rememberTile(PodcastTile.id, connection: c)
         WatchPodcast.shared.enter(play: true)
+    }
+    private func rememberTile(_ entity: String, connection: Connection) {
+        defaultTile.save(entity, connection: connection)
+        WatchCompanion.shared.selectDefault(entity, connection: connection)
     }
     private func panelBody(_ p: Panel, command: String? = nil) -> [String: Any] {
         var body: [String: Any] = ["action": command == nil ? "panel_state" : "panel_command", "panel_id": p.id]
@@ -286,7 +290,7 @@ import BeanKitCore
                 manualNavigation()
                 leave(resetReceipts: false); observed = [:]; feedback = nil
                 showingSettings = false; sessionTarget = target
-                defaultTile.save(target, connection: c)
+                rememberTile(target, connection: c)
                 wakeAfter = nil
                 enter(resetSelection: false, allowEntryWake: false)
             }

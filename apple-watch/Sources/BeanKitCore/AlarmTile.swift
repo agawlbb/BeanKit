@@ -5,6 +5,6 @@ public enum AlarmTile {
     public static let id = "local.alarms"
     public static let connectionPage = "local.connection"
     public static func order(_ existing: [String]) -> [String] {
-        existing.filter { $0 != id } + [id]
+        existing.filter { $0 != id }
     }
 }
