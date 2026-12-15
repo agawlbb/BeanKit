@@ -146,17 +146,35 @@ struct CarAutomationsView: View {
                     guard let value = draft[section]?[selected.key] else { return }
                     input = value.formatted(.number.grouping(.never)); field = selected
                 } label: {
-                    LabeledContent {
-                        HStack(spacing: 6) {
-                            Text((draft[section]?[selected.key]?.formatted() ?? "—") + " " + selected.unit)
-                                .monospacedDigit().foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(selected.title).foregroundStyle(.primary).fixedSize()
+                            Spacer(minLength: 0)
+                            ruleValue(selected)
                         }
-                    } label: { Text(selected.title).foregroundStyle(.primary) }
-                }.disabled(saving || loading).accessibilityIdentifier("charging." + selected.id)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(selected.title).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                            HStack { Spacer(minLength: 0); ruleValue(selected) }
+                        }
+                    }.padding(.vertical, 4).contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(saving || loading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(selected.title).accessibilityValue(fieldValue(selected))
+                    .accessibilityIdentifier("charging." + selected.id)
             }
             ForEach(ChargingRuleField.validationErrors(draft, section: section), id: \.self) { Text($0).foregroundStyle(.red) }
         } header: { Text(title) } footer: { Text(footer) }
+    }
+    private func fieldValue(_ field: ChargingRuleField) -> String {
+        guard let value = draft[field.section]?[field.key] else { return "—" }
+        if ["%", "°F"].contains(field.unit) { return value.formatted() + field.unit }
+        return value.formatted() + " " + (field.unit == "hours" && value == 1 ? "hour" : field.unit)
+    }
+    private func ruleValue(_ field: ChargingRuleField) -> some View {
+        HStack(spacing: 6) {
+            Text(fieldValue(field)).monospacedDigit().foregroundStyle(.secondary)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        }.fixedSize()
     }
 
     @ViewBuilder private func statusSection(_ value: ChargingStatus) -> some View {

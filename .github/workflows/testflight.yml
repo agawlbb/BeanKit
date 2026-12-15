@@ -105,7 +105,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$RUNNER_TEMP/watch-signing.keychain-db" >/dev/null
       - name: Verify build number against App Store Connect
         run: CHECK_BUILD_NUMBER_ONLY=true python3 scripts/check_testflight.py
-      - run: brew install xcodegen
+      - run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
       - name: Test, build and sign the iPhone and Apple Watch apps
         run: bash scripts/testflight.sh
       - name: Verify Apple processing and existing internal TestFlight access
