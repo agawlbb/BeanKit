@@ -158,7 +158,7 @@ struct CarAutomationsView: View {
                         }
                     }.padding(.vertical, 4).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(saving || loading)
-                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(selected.title).accessibilityValue(fieldValue(selected))
                     .accessibilityIdentifier("charging." + selected.id)
             }
