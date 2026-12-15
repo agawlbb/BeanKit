@@ -24,8 +24,15 @@ Superseded VPS image vm-93836fb and atomic Compose candidate are absent. VM
 build/ui-release, its 6 GiB backing, both namespace mounts, loop/block node,
 context/export/test dependencies/checks/builder state, source test scratch and
 local validation image are removed. Shared builder restored/stopped; VM138 GiB/
-VPS33 GiB free. No disposable deployment artifact remains. Coordinated phone/watch
-delivery is pending and recorded in apple-watch/RELEASE.md.
+VPS33 GiB free. No disposable deployment artifact remains. Follow-up health/restart/OOM checks
+pass. Coordinated phone/watch 0.22.0 (64), signed source937b854/tagv0.22.0-build64,
+is released in existing Internal TestFlight; Apple independently reports VALID
+and IN_BETA_TESTING with unchanged one-tester audience. Release49627397222
+attempt2 and Core49624624292 succeed. Native203/65 and all five UI flows across
+equivalent product sources are verified; see apple-watch/RELEASE.md for exact
+test scope. Final GitHub processing/UI artifacts and local scratch are removed.
+No deployment or app build remains pending; installed-device rendering/receipt
+is unverified.
 
 # Simple scheduled charging — deployed and released 0.21.0 (63)
 

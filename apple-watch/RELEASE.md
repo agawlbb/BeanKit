@@ -1,6 +1,8 @@
-# Phone UI and watch tiles — 0.22.0 (64), delivery pending
+# Phone UI and watch tiles — 0.22.0 (64), released
 
-The owner authorized implementation, server deployment and app release.
+Finished and verified in the existing Internal TestFlight group. The owner
+authorized implementation, server deployment and app release.
+
 Messages reads the whole inbox when visible, including arrivals, preserving
 earliest read times and one-hour expiry. Watch Tiles moves swipe entries to/from
 Available Tiles in Edit. Outside Edit, a tap sets the next opening default;
@@ -11,13 +13,45 @@ also work with SetPanel. These IDs never change command permissions or wake
 authorization. Alarms opens through its complication only; local scheduling,
 dismissal and the phone Alarms screen are unchanged.
 
-Car Automations separates charging plan and car observations from labelled home/
-work rule rows. Tapping a setting opens its named value editor with units and
-validation. Save/revision protection, drafts, charging policy, local start-time
-formatting, car-zone completion and foreground events remain intact.
+Car Automations shows its charging plan/status above labelled home/work settings.
+Tapping a setting opens its named editor with units and validation. Adaptive rows
+keep long labels readable. Save/revision protection, drafts, charging policy,
+local start-time formatting, car-zone completion and foreground events remain.
 
-Source Python suite: 522 passed. Native/UI validation, signed TestFlight delivery
-and server deployment are pending. Installed-device rendering is unverified.
+Signed source `937b8542cc6ba87f3c3c23d68cc4e9baa85ab4cc`, tag
+`v0.22.0-build64`. Release
+[49627397222 attempt 2](https://github.com/agawlbb/BeanKit/actions/runs/49627397222/attempts/2)
+passed on standard xcode-27: 203 BeanKit/65 AlarmCore tests, archive/export,
+deep signatures, production APNs/App Groups, upload and Apple processing/group
+checks. Attempt 1 archived successfully but Apple's export request timed out
+before upload; the retry succeeded without changing source or credentials.
+
+Exact-source [Core validation 49624624292](https://github.com/agawlbb/BeanKit/actions/runs/49624624292)
+passes 203 BeanKit/65 AlarmCore tests, all phone/watch/extension/complication SDK
+checks and the focused Car Automations UI case. The other four simulator cases
+(navigation, messages, tile defaults/removal/restoration and unsaved edits) passed
+in run 49615705370 attempt 2 against byte-identical product source f689db1.
+The final test-only change allows one point of display rounding when checking
+adjacent settings rows. Home/Work settings and Watch Tiles screenshots were
+reviewed. All five UI flows are verified across these equivalent product sources;
+this is not a claim of one final five-case successful run.
+
+Apple build `9358e9f2-37c3-4ee2-9127-3c1512267e84` independently reports VALID,
+unexpired, IN_BETA_TESTING, autoNotifyEnabled=true and
+usesNonExemptEncryption=false; marketing version is 0.22.0. Existing Internal
+group `b10514ca-fe63-46a3-bb49-fa216e5252e3` build membership and its one-tester
+audience were independently read back and unchanged. Temporary runner signing
+cleanup passed. Processing artifact 16924501274 and reviewed UI/result artifacts
+16921632374/16921642390 (and prior attempts) are removed; both final runs retain
+zero artifacts. Local screenshot scratch and task-owned CLI log caches are
+removed. No IPA/archive was downloaded; permanent signing credentials preserved.
+
+All 522 source Python regressions pass; deployed server f4a9acf passes 514
+exact-image Python checks with eight PHP fixtures verified separately. See
+server/README.md for deployment identity and completed VM/VPS cleanup.
+No physical command, vehicle wake or test notification was used for validation.
+No deployment or app build remains pending. Update both phone and watch and
+open each once. Installed-device rendering/selection receipt is unverified.
 
 # Simple scheduled charging — 0.21.0 (63), released
 
