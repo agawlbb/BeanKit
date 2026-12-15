@@ -6,6 +6,10 @@ on:
         description: Build and run iPhone navigation simulator tests (requires app-build authorization)
         type: boolean
         default: false
+      phone_ui_test:
+        description: Optional PhoneNavigationTests method to rerun; empty runs all
+        type: string
+        default: ''
   push:
     paths: ["apple-watch/**", ".github/workflows/core-tests.yml"]
   pull_request:
@@ -89,7 +93,17 @@ jobs:
           xcodegen generate
       - name: Exercise phone navigation and message screens
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
+        env:
+          PHONE_UI_TEST: ${{ inputs.phone_ui_test }}
         run: |
+          test_args=()
+          if [[ -n "$PHONE_UI_TEST" ]]; then
+            case "$PHONE_UI_TEST" in
+              testCarAutomationsShowsPlanAndUsesLabelledEditors|testEverySectionAndNestedSettingsKeepMenuAvailable|testMessageScreenMarksInboxReadAndRetainsDetails|testTileDefaultAndAvailableTiles|testUnsavedSetupRequiresDiscardAndAlarmSheetsHaveMenu) ;;
+              *) echo 'Unknown phone UI test'; exit 1 ;;
+            esac
+            test_args+=("-only-testing:BeanKitUITests/PhoneNavigationTests/$PHONE_UI_TEST")
+          fi
           xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKit \
             -destination "platform=iOS Simulator,id=$PHONE_TEST_DEVICE" -jobs 2 \
             ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
@@ -99,7 +113,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$PHONE_TEST_DEVICE" -jobs 2 \
             -parallel-testing-enabled NO CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
             ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
-            -resultBundlePath "$RUNNER_TEMP/phone-navigation.xcresult" test-without-building
+            -resultBundlePath "$RUNNER_TEMP/phone-navigation.xcresult" "${test_args[@]}" test-without-building
       - name: Export simulator screenshots for review
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
         run: |

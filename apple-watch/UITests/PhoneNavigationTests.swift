@@ -97,8 +97,9 @@ final class PhoneNavigationTests: XCTestCase {
         for _ in 0..<5 { if work.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(work.isHittable)
         let next = app.buttons["charging.trip_end.base_percent"]
-        if next.isHittable { XCTAssertGreaterThanOrEqual(next.frame.minY, work.frame.maxY) }
         capture("Car Automations work settings")
+        // Accessibility frames round their edges to physical display pixels.
+        if next.isHittable { XCTAssertGreaterThanOrEqual(next.frame.minY + 1, work.frame.maxY) }
     }
     func testUnsavedSetupRequiresDiscardAndAlarmSheetsHaveMenu() {
         select("settings")
