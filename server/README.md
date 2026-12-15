@@ -1,4 +1,4 @@
-# Navigation IDs — December 15, 2026, deployment pending
+# Navigation IDs — December 15, 2026, deployed
 
 The owner authorized implementation, server deployment and app release.
 Configuration adds navigation-only tile_id to approved raw devices. Existing
@@ -7,8 +7,25 @@ Podcast screen uses podcast. SetPanel resolves these IDs alongside approved
 panels while retaining its one silent phone push and no selection persistence,
 queue, retry or physical command/wake. Colliding device aliases use deterministic
 entity-derived IDs; existing panel IDs win. Device command bindings are unchanged.
-All 522 source Python regressions pass; exact-image/live verification is pending.
-Coordinated phone/watch delivery is recorded in apple-watch/RELEASE.md.
+All 522 source Python regressions pass; 514 exact-image Python checks pass under
+192 MiB/no-swap/PIDs64, with the eight PHP fixtures passing separately under the
+supported development runtime. All 26 server modules compile. Source f4a9acf
+runs as beankit:vm-f4a9acf, started 2026-12-15T16:31:47.971349271Z;
+infrastructure pin 99d9007. Manifest
+de3186d162808b427b3de30238e9c6fe88fc0961a066e1e429804e1281c7095d,
+config 22543b127f71c941070c30323c2b9dcee998ecee5324996871d809629a34a819,
+export SHA256 ae8d762134c3f646b7fa5ee419dec8e157420ec01075622ccd85464b9783bc84.
+Python 3.13.18 and all 33 package versions are unchanged. All 32 source files
+match; HTTPS healthy, HA connected, zero restarts/OOM. Resources/mounts/networks
+and all 14 unrelated container identities are preserved. Invalid SetPanel POST
+400/GET405 checks sent no notification or physical command.
+
+Superseded VPS image vm-93836fb and atomic Compose candidate are absent. VM
+build/ui-release, its 6 GiB backing, both namespace mounts, loop/block node,
+context/export/test dependencies/checks/builder state, source test scratch and
+local validation image are removed. Shared builder restored/stopped; VM138 GiB/
+VPS33 GiB free. No disposable deployment artifact remains. Coordinated phone/watch
+delivery is pending and recorded in apple-watch/RELEASE.md.
 
 # Simple scheduled charging — deployed and released 0.21.0 (63)
 

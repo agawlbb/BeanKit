@@ -119,13 +119,16 @@ import BeanKitCore
         let openingTicket = generation
         let openingPodcastInteraction = WatchPodcast.shared.interactionID
         let openingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        let openingFallback = connection.map { defaultTile.opening($0, podcastPlaying: false) }
         if refreshCompanion { WatchCompanion.shared.requestLatest(completion: resetSelection ? { playing in
             guard self.visible, self.generation == openingTicket, ContinuousClock.now <= openingDeadline,
                   self.panelOpening.canChangeScreen, !self.receivedPanelThisOpening,
                   WatchPodcast.shared.interactionID == openingPodcastInteraction,
                   self.feedback == nil, self.speedDraft == nil, !self.showingSettings,
                   let current = self.connection, Vault.load()?.token == current.token else { return }
-            let target = self.defaultTile.opening(current, podcastPlaying: playing)
+            // A phone default received during this request applies on the next
+            // opening. Only the returned playback priority may change this one.
+            let target = playing ? PodcastTile.id : (openingFallback ?? self.defaultTile.opening(current, podcastPlaying: false))
             guard target != self.sessionTarget else { return }
             self.leave(resetReceipts: false); self.observed = [:]; self.sessionTarget = target
             self.enter(resetSelection: false, allowEntryWake: false)
