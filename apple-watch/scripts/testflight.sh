@@ -6,8 +6,8 @@ BUILD_NUMBER="${BUILD_NUMBER:-1}"
 [[ "$IOS_TEAM_ID" == FKR675M7PM ]]
 auth=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 python3 scripts/register_bundle.py
-swift test
-swift test --package-path Packages/AlarmCore
+swift test --jobs 2
+swift test --jobs 2 --package-path Packages/AlarmCore
 xcodegen generate
 mkdir -p build
 xcodebuild -project BeanKitWatch.xcodeproj -scheme BeanKit -configuration Release \

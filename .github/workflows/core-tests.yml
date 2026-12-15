@@ -36,14 +36,8 @@ jobs:
             echo "$sdk SDK: $version"
             test "$version" = 27.2
           done
-      - name: Boot the authorized phone test simulator
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
-        run: |
-          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"].startswith("iPhone") and d["state"]=="Shutdown"))')
-          echo "PHONE_TEST_DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
-      - run: swift test
-      - run: swift test --package-path Packages/AlarmCore
+      - run: swift test --jobs 2
+      - run: swift test --jobs 2 --package-path Packages/AlarmCore
       - name: Typecheck watch sources without building an app
         run: |
           sdk=$(xcrun --sdk watchos --show-sdk-path)
@@ -82,6 +76,12 @@ jobs:
           xcrun swiftc -typecheck -parse-as-library -target arm64_32-apple-watchos26.0 \
             -sdk "$sdk" -I "$RUNNER_TEMP/watch-typecheck" \
             AlarmShared/AlarmStore.swift AlarmShared/WakeComplicationView.swift AlarmComplication/*.swift
+      - name: Boot the authorized phone test simulator
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
+        run: |
+          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"].startswith("iPhone") and d["state"]=="Shutdown"))')
+          echo "PHONE_TEST_DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
       - name: Generate the simulator test project
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
         run: |
