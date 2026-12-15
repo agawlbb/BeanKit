@@ -188,22 +188,35 @@ private struct WatchTilesView: View {
                         .foregroundStyle(included ? Color.red : Color.green)
                 }.buttonStyle(.borderless).disabled(model.saving)
                     .accessibilityLabel(included ? "Remove from watch tiles" : "Add to watch tiles")
+                tileLabel(id)
+                Spacer()
+                openingCheckmark(id)
+            } else {
+                Button { model.selectOpeningTile(id) } label: {
+                    HStack {
+                        tileLabel(id)
+                        Spacer()
+                        openingCheckmark(id)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .accessibilityValue(id == model.openingTile ? "Opening tile" : "")
+                    .accessibilityAddTraits(id == model.openingTile ? .isSelected : [])
+                    .accessibilityIdentifier("watchTile.select." + model.tileID(id))
             }
-            Button { model.selectOpeningTile(id) } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(id == PodcastTile.id ? "Podcast" : model.connection?.devices.first { $0.entity == id }?.title ?? id)
-                            .foregroundStyle(.primary)
-                        if editMode.isEditing { Text(model.tileID(id)).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
-                    }
-                    Spacer()
-                    if id == model.openingTile { Image(systemName: "checkmark").foregroundStyle(.mint).accessibilityLabel("Opening tile") }
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(editMode.isEditing)
-                .accessibilityValue(id == model.openingTile ? "Opening tile" : "")
-                .accessibilityAddTraits(id == model.openingTile ? .isSelected : [])
-                .accessibilityIdentifier("watchTile.select." + model.tileID(id))
         }
+    }
+    private func tileLabel(_ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(id == PodcastTile.id ? "Podcast" : model.connection?.devices.first { $0.entity == id }?.title ?? id)
+                .foregroundStyle(.primary)
+            if editMode.isEditing {
+                Text(model.tileID(id)).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                    .accessibilityIdentifier("watchTile.id." + model.tileID(id))
+            }
+        }
+    }
+    @ViewBuilder private func openingCheckmark(_ id: String) -> some View {
+        if id == model.openingTile { Image(systemName: "checkmark").foregroundStyle(.mint).accessibilityHidden(true) }
     }
 }
 

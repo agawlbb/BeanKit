@@ -60,9 +60,10 @@ final class PhoneNavigationTests: XCTestCase {
         XCTAssertTrue(podcast.waitForExistence(timeout: 3))
         podcast.tap()
         XCTAssertEqual(podcast.value as? String, "Opening tile")
+        XCTAssertFalse(app.descendants(matching: .any)["watchTile.id.podcast"].exists)
         capture("Watch Tiles opening selection")
         app.buttons["Edit"].tap()
-        XCTAssertTrue(podcast.label.contains("podcast"))
+        XCTAssertTrue(app.descendants(matching: .any)["watchTile.id.podcast"].exists)
         let removals = app.buttons["Remove from watch tiles"]
         XCTAssertTrue(removals.firstMatch.exists)
         removals.firstMatch.tap()
