@@ -100,6 +100,21 @@ jobs:
             -parallel-testing-enabled NO CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
             ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
             -resultBundlePath "$RUNNER_TEMP/phone-navigation.xcresult" test-without-building
+      - name: Export simulator screenshots for review
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
+        run: |
+          if test -d "$RUNNER_TEMP/phone-navigation.xcresult"; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/phone-navigation.xcresult" \
+              --output-path "$RUNNER_TEMP/phone-navigation-screenshots"
+          fi
+      - name: Save simulator screenshots
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-navigation-screenshots
+          path: ${{ runner.temp }}/phone-navigation-screenshots
+          if-no-files-found: ignore
+          retention-days: 1
       - name: Save simulator test results for review
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.ui_tests }}
         uses: actions/upload-artifact@v4

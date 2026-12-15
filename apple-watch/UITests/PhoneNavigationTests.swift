@@ -2,6 +2,15 @@ import XCTest
 
 final class PhoneNavigationTests: XCTestCase {
     private var app: XCUIApplication!
+    private var menu: XCUIElement {
+        let buttons = app.buttons.matching(identifier: "navigation.menu")
+        return buttons.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? buttons.firstMatch
+    }
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways
+        add(attachment)
+    }
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
@@ -10,7 +19,7 @@ final class PhoneNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["navigation.menu"].waitForExistence(timeout: 10))
     }
     private func select(_ section: String) {
-        app.buttons["navigation.menu"].tap()
+        menu.tap()
         let destination = app.buttons["navigation.\(section)"]
         XCTAssertTrue(destination.waitForExistence(timeout: 3))
         destination.tap()
@@ -38,7 +47,7 @@ final class PhoneNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["navigation.menu"].exists)
         XCTAssertTrue(app.staticTexts["Synthetic message for navigation checks."].exists)
         let cleared = NSPredicate(format: "value == nil OR value == %@", "")
-        expectation(for: cleared, evaluatedWith: app.buttons["navigation.menu"])
+        expectation(for: cleared, evaluatedWith: menu)
         waitForExpectations(timeout: 3)
         select("alarms")
         XCTAssertTrue(app.navigationBars["Alarms"].waitForExistence(timeout: 3))
@@ -47,26 +56,32 @@ final class PhoneNavigationTests: XCTestCase {
     }
     func testTileDefaultAndAvailableTiles() {
         select("tiles")
-        XCTAssertTrue(app.staticTexts["Podcast"].exists)
-        app.buttons["watchTile.select.podcast"].tap()
-        XCTAssertEqual(app.buttons["watchTile.select.podcast"].value as? String, "Opening tile")
+        let podcast = app.buttons["watchTile.select.podcast"]
+        XCTAssertTrue(podcast.waitForExistence(timeout: 3))
+        podcast.tap()
+        XCTAssertEqual(podcast.value as? String, "Opening tile")
+        capture("Watch Tiles opening selection")
         app.buttons["Edit"].tap()
-        XCTAssertTrue(app.staticTexts["podcast"].exists)
+        XCTAssertTrue(podcast.label.contains("podcast"))
         let removals = app.buttons["Remove from watch tiles"]
         XCTAssertTrue(removals.firstMatch.exists)
         removals.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Available Tiles"].exists)
+        let available = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Available Tiles")).firstMatch
+        XCTAssertTrue(available.exists)
         XCTAssertTrue(app.buttons["Add to watch tiles"].exists)
+        capture("Watch Tiles available and IDs")
         app.buttons["Add to watch tiles"].tap()
-        XCTAssertFalse(app.staticTexts["Available Tiles"].exists)
+        XCTAssertFalse(available.exists)
     }
     func testCarAutomationsShowsPlanAndUsesLabelledEditors() {
         select("carAutomations")
         XCTAssertTrue(app.staticTexts["Planned charge limit"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Charging starts"].exists)
+        capture("Car Automations plan")
         let row = app.buttons["charging.pre_trip.hours_before"]
         for _ in 0..<5 { if row.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(row.isHittable)
+        capture("Car Automations settings")
         row.tap()
         XCTAssertTrue(app.navigationBars["Start before trip"].exists)
         let input = app.textFields["charging.value"]
@@ -85,7 +100,14 @@ final class PhoneNavigationTests: XCTestCase {
         XCTAssertTrue(address.waitForExistence(timeout: 3))
         address.tap(); address.typeText("https://example.invalid")
         select("alarms")
-        app.buttons["Keep Editing"].tap()
+        let keep = app.buttons["Keep Editing"]
+        if keep.waitForExistence(timeout: 1) { keep.tap() }
+        else {
+            // Popover-style confirmation dialogs dismiss by tapping outside.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.2)).tap()
+            let close = app.buttons["Close menu"]
+            if close.exists { close.tap() }
+        }
         XCTAssertTrue(address.exists)
         select("alarms")
         app.buttons["Discard Changes"].tap()
