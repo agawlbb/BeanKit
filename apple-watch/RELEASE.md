@@ -1,4 +1,4 @@
-# Alarms complication navigation — 0.22.1 (65), release in progress
+# Alarms complication navigation — 0.22.1 (65), released
 
 The Alarms URL destination now survives transient inactive/active transitions
 and background callbacks before its first active presentation. Previously those
@@ -11,11 +11,27 @@ Alarms explicitly. Alarm scheduling and dismissal are unchanged.
 
 Four navigation regressions cover pre-activation delivery, repeated foreground
 entry, another complication tap and explicit navigation away. The owner requested
-app release on December 18. Build 65 targets the existing Internal TestFlight
-group with existing signing credentials and standard GitHub-hosted runners.
-SDK validation, signed upload and Apple processing are in progress.
-Installed-watch complication checks remain necessary; this fix is not in
-released build 64. No server deployment is needed.
+app release on December 18. Finished and verified in the existing Internal
+TestFlight group, using existing signing credentials and standard runners.
+
+Signed source `f3e818610abd5a56f9ad5d53f3bfa23bb32d1206`, tag
+`v0.22.1-build65`. [Release 50191015934](https://github.com/agawlbb/BeanKit/actions/runs/50191015934)
+passed 207 BeanKit/65 AlarmCore tests, signed archive/export, deep signatures,
+production APNs/App Groups, upload, Apple processing/group checks and temporary
+signing cleanup. [Exact-source Core validation 50190998190](https://github.com/agawlbb/BeanKit/actions/runs/50190998190)
+passed the same tests and all watch/phone/extension/complication SDK checks.
+
+Independent Apple reads confirm build `77deb3ce-c0ee-4743-8181-a0922fa7ef7e`
+is version 0.22.1 (65), VALID, unexpired and IN_BETA_TESTING, with automatic
+notifications enabled and usesNonExemptEncryption=false. Existing Internal group
+`b10514ca-fe63-46a3-bb49-fa216e5252e3` contains build 65; its one-tester audience
+is unchanged. Processing artifact 17180671935 was deleted; both final runs
+retain zero artifacts. No IPA/archive, raw log or task staging was downloaded;
+permanent signing credentials are preserved.
+
+Update both phone and watch through TestFlight. Installed-watch complication
+launch/rendering checks remain manual; automated checks do not establish them.
+No server deployment or app build remains pending.
 
 # Phone UI and watch tiles — 0.22.0 (64), released
 
