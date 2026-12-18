@@ -95,7 +95,6 @@ import BeanKitCore
     func enter(resetSelection: Bool = true, allowEntryWake: Bool = true, refreshCompanion: Bool = true) {
         // A refresh launch can instantiate the view without user-visible entry.
         guard WKExtension.shared().applicationState == .active else { return }
-        alarmOpening.present()
         let openingVehicleControls = !visible
         flightEntryID = UUID()
         leave(resetReceipts: resetSelection); visible = true
@@ -259,6 +258,7 @@ import BeanKitCore
         enter(resetSelection: false, allowEntryWake: false)
     }
     func endOpening() { alarmOpening.clear(); manualNavigation() }
+    func alarmsPresented() { if showingAlarms { alarmOpening.present() } }
     func suspendOpening(background: Bool) {
         // URL delivery can precede activation. Do not discard an unpresented
         // complication request, or a destination during transient inactivity.

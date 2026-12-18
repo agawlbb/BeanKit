@@ -15,6 +15,7 @@ struct ControlsView: View {
           } else if model.showingAlarms {
             WatchAlarmHomeView(coordinator: WatchAlarmRuntime.shared.coordinator)
                 .id(alarmNavigationID)
+                .onAppear { model.alarmsPresented() }
                 .tileSwipe(onSwipe: model.swipe)
           } else if model.showingPodcast {
             PodcastPlaybackView(onSwipe: model.swipe)
