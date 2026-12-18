@@ -47,7 +47,8 @@ import BeanKitCore
     private let defaultTile = DefaultWatchTile()
     private var panelOpening = PanelOpening()
     private var receivedPanelThisOpening = false
-    private var explicitAlarmOpening = false
+    private var alarmOpening = AlarmOpening()
+    private var explicitAlarmOpening: Bool { alarmOpening.requested }
     private var wakeAfter: ContinuousClock.Instant?
     @Published private var sessionTarget: String?
     @Published private(set) var showingSettings = false
@@ -76,6 +77,8 @@ import BeanKitCore
     func prepareOpening() async {
         panelOpening.begin(explicitNavigation: explicitAlarmOpening)
         receivedPanelThisOpening = false
+        // Local alarms need neither a phone lookup nor an ordinary default.
+        if explicitAlarmOpening { return }
         await PanelOpeningCheck().wait { WatchCompanion.shared.requestOpeningPanel(completion: $0) }
     }
     func manualNavigation() { panelOpening.navigate() }
@@ -92,6 +95,7 @@ import BeanKitCore
     func enter(resetSelection: Bool = true, allowEntryWake: Bool = true, refreshCompanion: Bool = true) {
         // A refresh launch can instantiate the view without user-visible entry.
         guard WKExtension.shared().applicationState == .active else { return }
+        alarmOpening.present()
         let openingVehicleControls = !visible
         flightEntryID = UUID()
         leave(resetReceipts: resetSelection); visible = true
@@ -222,7 +226,7 @@ import BeanKitCore
 
     func swipe(_ direction: Int) {
         manualNavigation()
-        explicitAlarmOpening = false
+        alarmOpening.clear()
         let current: WatchPage = showingSettings ? .settings : showingAlarms ? .alarms : showingPodcast ? .podcast : .device(sessionTarget ?? connection?.entity ?? AlarmTile.connectionPage)
         let index = UserDefaults.standard.object(forKey: "podcastIndex") as? Int
         let existing = connection.map { c in
@@ -251,10 +255,16 @@ import BeanKitCore
         manualNavigation()
         leave(resetReceipts: false); observed = [:]; feedback = nil
         connection = Vault.load(); showingSettings = false; sessionTarget = AlarmTile.id
-        explicitAlarmOpening = true
+        alarmOpening.request()
         enter(resetSelection: false, allowEntryWake: false)
     }
-    func endOpening() { explicitAlarmOpening = false; manualNavigation() }
+    func endOpening() { alarmOpening.clear(); manualNavigation() }
+    func suspendOpening(background: Bool) {
+        // URL delivery can precede activation. Do not discard an unpresented
+        // complication request, or a destination during transient inactivity.
+        if background { alarmOpening.background() }
+        manualNavigation()
+    }
     func openPodcast() {
         guard visible, !busy, let c = connection else { return }
         manualNavigation()

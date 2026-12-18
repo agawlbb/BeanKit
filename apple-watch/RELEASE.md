@@ -1,3 +1,19 @@
+# Alarms complication navigation — source fix, release pending
+
+The Alarms URL destination now survives transient inactive/active transitions
+and background callbacks before its first active presentation. Previously those
+callbacks cleared the explicit destination and ordinary entry restored another
+panel, leaving the complication-only Alarms screen inaccessible. Explicit Alarms
+entry skips the opening-panel phone lookup and protects against late default or
+playback selection. A completed opening still clears on background; Alarms is
+never saved as an ordinary opening default. Swipes and Active Panel still leave
+Alarms explicitly. Alarm scheduling and dismissal are unchanged.
+
+Four navigation regressions cover pre-activation delivery, repeated foreground
+entry, another complication tap and explicit navigation away. SDK validation is
+pending. A new app build/release and installed-watch complication checks remain
+necessary; this fix is not in released build 64. No server deployment is needed.
+
 # Phone UI and watch tiles — 0.22.0 (64), released
 
 Finished and verified in the existing Internal TestFlight group. The owner

@@ -85,7 +85,7 @@ struct ControlsView: View {
         .onDisappear { entryTask?.cancel(); entryReady = false; model.leave() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active && !setup { scheduleEntry() }
-            else { entryTask?.cancel(); entryReady = false; model.endOpening(); model.leave() }
+            else { entryTask?.cancel(); entryReady = false; model.suspendOpening(background: phase == .background); model.leave() }
         }
         .onChange(of: setup) { _, value in if value { model.manualNavigation(); model.leave() } }
     }
