@@ -1,3 +1,38 @@
+# Fan direction — December 24, 2026, deployed
+
+The owner requested server deployment and app release. Source `e73819e` is
+deployed as `beankit:vm-e73819e`, infrastructure `bd85ea8`, started
+`2026-12-24T15:29:07.830907515Z`. Manifest
+`37d48a5bb2d3db82a4a79ab4ebcd0ef629bdd3b2ecbba642fd08e8b1a8f5b54d`,
+config `224aaa21751ea810fb5da4b6387f3005ba7adbcd665d7684affa40dc605afe00`,
+archive SHA-256 `f7df4a1d3df466c43a02efdb50fefb11751803c5300ca77b6dec0e5af121bf52`.
+
+Raw fan devices and fan panels accept absolute `direction_forward` and
+`direction_reverse` through the shared durable worker, calling HA
+`fan.set_direction`. Fresh matching HA direction evidence confirms completion;
+unknown, stale or unavailable evidence cannot. Direction remains retryable,
+with the existing deadline, cancellation, supersession, restart and scoped
+credential checks. Companion and watch observations include direction.
+
+The exact network-isolated image passed 534 Python checks at production
+192 MiB/no-swap/PIDs64 limits; the eight unchanged PHP fixtures passed in the
+earlier development suite. All 26 server modules compile. The image preserves
+Python 3.13.18 and all 33 installed package versions from the previous image;
+package fingerprint `0dff14fe6e70aaf598df2fdc3539e02c9655dd09ed29df49ff54806e07c507e5`.
+All 32 deployed source files match. HTTPS health, authenticated companion reads,
+HA connection and configured fan direction capability pass. Pairing, credentials,
+mounts, networks, environment, resource/security settings and all 15 unrelated
+container identities are preserved. Zero restarts/OOM. Tessie was disconnected
+before and after; this deployment does not change provider configuration.
+No physical command, wake or synthetic notification was sent.
+
+Superseded VPS image `vm-f4a9acf` and atomic Compose candidate are absent.
+VM `build/fan-release`, `build/.fan-release.ext4`, `build/.fan-release.loop`, both
+namespace mounts, loop device, copied runtime/context, test dependencies/scratch,
+exports and local validation image are removed. Shared builder cache is restored
+and its worker stopped; VM 137 GiB free. No disposable server artifact remains.
+App release 0.23.0 (66) is tracked in [RELEASE.md](../apple-watch/RELEASE.md).
+
 # Navigation IDs — December 15, 2026, deployed
 
 The owner authorized implementation, server deployment and app release.
