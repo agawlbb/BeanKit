@@ -135,6 +135,11 @@ struct ControlsView: View {
                     Button("+") { model.adjust(1) }.disabled(!model.canAdjustSpeed || model.displayedSpeed >= 6)
                 }
                 .tint(.mint)
+                let direction = (model.observed["attributes"] as? [String: Any])?["direction"] as? String
+                let directionKnown = available && ["forward", "reverse"].contains(direction ?? "")
+                let directionPending = model.feedback?.phase != .confirmed && ToggleIntent.family(model.feedback?.command ?? "") == "direction"
+                let directionAction = directionPending ? ToggleIntent.opposite(model.feedback!.command)! : directionKnown && direction == "forward" ? "direction_reverse" : "direction_forward"
+                control(directionAction, directionPending ? model.feedback!.label : directionKnown ? (direction == "reverse" ? "Reverse" : "Forward") : "Forward / Reverse", known: directionKnown)
             }
         } else { Text("Controls unavailable").foregroundStyle(.gray) }
     }

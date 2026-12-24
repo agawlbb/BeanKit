@@ -150,7 +150,7 @@ def observed(hass, panel):
         return result
     state = hass.states.get(panel["entity"])
     return {"state": state.state if state else "unavailable", "observation_fresh": fresh(state), "attributes": {
-        k: state.attributes[k] for k in ("percentage", "supported_features") if k in state.attributes} if state else {}}
+        k: state.attributes[k] for k in ("percentage", "direction", "supported_features") if k in state.attributes} if state else {}}
 
 
 def records(runtime):
@@ -209,6 +209,8 @@ def matches(hass, op):
             return False
         if action in ("turn_on", "turn_off"):
             return state.get("state") == ("on" if action == "turn_on" else "off")
+        if action in ("direction_forward", "direction_reverse"):
+            return state.get("attributes", {}).get("direction") == action.removeprefix("direction_")
         if action.startswith("speed"):
             return state.get("state") == "on" and state.get("attributes", {}).get("percentage") == int(action[5:]) * 100 // 6
         return False
@@ -496,7 +498,7 @@ def handle(hass, runtime, watch_id, watch, body, *, received_ms=None):
     else:
         p = find_panel(watch, body.get("panel_id"))
         config = {k: v for k, v in p.items() if not k.startswith("spotify_")}
-        allowed = COMMANDS.get(p["type"], set()) if p["type"] != "fan" else {"turn_on", "turn_off", *[f"speed{i}" for i in range(1, 7)]}
+        allowed = COMMANDS.get(p["type"], set()) if p["type"] != "fan" else {"turn_on", "turn_off", "direction_forward", "direction_reverse", *[f"speed{i}" for i in range(1, 7)]}
         if not isinstance(body.get("panel_config"), dict) or not same_roles(body["panel_config"], p) or body.get("command") not in allowed:
             raise ValueError("Command target changed")
     if op is not None:

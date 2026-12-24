@@ -19,6 +19,28 @@ final class FeedbackTests: XCTestCase {
             XCTAssertFalse(Evidence.matches("speed\(i+1)", ["state":"off", "attributes":["percentage":p]], panel:nil))
         }
     }
+    func testFanDirectionIsAbsoluteAndIndependentOfPowerAndSpeed() {
+        for (command, opposite, direction) in [("direction_forward", "direction_reverse", "forward"), ("direction_reverse", "direction_forward", "reverse")] {
+            XCTAssertEqual(ToggleIntent.opposite(command), opposite)
+            XCTAssertTrue(ToggleIntent.replaces(opposite, command))
+            XCTAssertFalse(ToggleIntent.replaces("turn_off", command))
+            XCTAssertFalse(ToggleIntent.replaces("speed2", command))
+            for power in ["on", "off"] {
+                XCTAssertTrue(Evidence.matches(command, ["state":power, "attributes":["direction":direction]], panel:nil))
+            }
+            for power in ["unknown", "unavailable"] {
+                XCTAssertFalse(Evidence.matches(command, ["state":power, "attributes":["direction":direction]], panel:nil))
+            }
+            XCTAssertFalse(Evidence.matches(command, ["state":"on", "attributes":["direction":"unknown"]], panel:nil))
+            XCTAssertFalse(Evidence.matches(command, ["state":"on", "attributes":["percentage":100]], panel:nil))
+            var feedback = Feedback(target:"fan.example", command:command, label:direction)
+            XCTAssertTrue(feedback.gray)
+            feedback.phase = .accepted
+            XCTAssertFalse(feedback.gray)
+            feedback.phase = .unconfirmed
+            XCTAssertTrue(feedback.gray)
+        }
+    }
     func testCoverAssumptionFixesAbsoluteOpen() {
         let intent = Evidence.coverIntent(nil)
         XCTAssertEqual(intent, "open")

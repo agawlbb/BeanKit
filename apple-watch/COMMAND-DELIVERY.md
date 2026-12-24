@@ -1,3 +1,20 @@
+## Fan direction — December 24, 2026, source only
+
+The fan tile has three rows: power, speed, and a Forward/Reverse toggle. Direction
+uses absolute `direction_forward`/`direction_reverse` intents through the existing
+durable outbox and worker. Opposite taps supersede pending direction intents;
+power and speed remain separate controls. Gray/teal reflects handoff/ownership,
+not physical completion. Fresh HA `direction` evidence confirms the outcome,
+including when the fan is off. Missing/unavailable evidence never confirms it.
+
+The updated server must be deployed before releasing the app: both raw fan
+devices and fan panels require `fan.set_direction` support from their HA entity.
+No server deployment or app build/release is included. Remaining device checks:
+three-row fit and deliberate taps versus tile swipes; direction changes in both
+directions; immediate navigation/wrist-down; opposite taps and stale callbacks;
+offline handoff and terminal failure notifications. Automation does not prove
+physical direction, watchOS scheduling or notification receipt.
+
 ## Current endpoint — December 1, 2026
 
 The standalone BeanKit server replaces HA as the app endpoint and durable command

@@ -7,6 +7,7 @@ public enum ToggleIntent {
     }
     public static func family(_ command: String) -> String? {
         if ["turn_on", "turn_off"].contains(command) { return "power" }
+        if ["direction_forward", "direction_reverse"].contains(command) { return "direction" }
         if ["climate_on", "climate_off"].contains(command) { return "climate" }
         if ["garage_open", "garage_close"].contains(command) { return "garage" }
         if ["trunk_open", "trunk_close"].contains(command) { return "trunk" }
@@ -16,6 +17,8 @@ public enum ToggleIntent {
         switch command {
         case "turn_on": return "turn_off"
         case "turn_off": return "turn_on"
+        case "direction_forward": return "direction_reverse"
+        case "direction_reverse": return "direction_forward"
         case "climate_on": return "climate_off"
         case "climate_off": return "climate_on"
         case "garage_open": return "garage_close"

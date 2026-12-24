@@ -7,6 +7,8 @@ struct RequestedPresentation {
         switch command {
         case "turn_on": return "ON"
         case "turn_off": return "OFF"
+        case "direction_forward": return "Forward"
+        case "direction_reverse": return "Reverse"
         case "climate_on": return "Climate ON"
         case "climate_off": return "Climate OFF"
         case "activate": return original

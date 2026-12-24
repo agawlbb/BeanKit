@@ -107,7 +107,7 @@ def panel_state(hass, panel):
         return on_duty_state(hass, panel)
     if panel.get("type") == "fan":
         state = hass.states.get(panel["fan_entity"])
-        return {"state": state.state if state else "unavailable", "attributes": {key: state.attributes[key] for key in ("percentage", "supported_features") if key in state.attributes} if state else {}}
+        return {"state": state.state if state else "unavailable", "attributes": {key: state.attributes[key] for key in ("percentage", "direction", "supported_features") if key in state.attributes} if state else {}}
     if panel.get("type") == "driving":
         return driving_state(hass, panel)
     if panel.get("type") == "exercise":

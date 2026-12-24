@@ -47,7 +47,7 @@ def handle(hass, watch, body):
         else:
             state = hass.states.get(device["entity"])
             states[device["entity"]] = {"state": state.state if state else "unavailable", "attributes": {
-                key: state.attributes[key] for key in ("percentage", "supported_features")
+                key: state.attributes[key] for key in ("percentage", "direction", "supported_features")
                 if state and key in state.attributes}}
     # Sequence is persisted with the watch and orders observations independently
     # of configuration revision and phone/watch clock differences.

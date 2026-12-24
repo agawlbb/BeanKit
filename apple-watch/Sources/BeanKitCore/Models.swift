@@ -122,6 +122,9 @@ public enum Evidence {
         }
         guard let observed = state["state"] as? String, observed != "unavailable", observed != "unknown" else { return false }
         if command == "turn_on" || command == "turn_off" { return observed == (command == "turn_on" ? "on" : "off") }
+        if ToggleIntent.family(command) == "direction" {
+            return (state["attributes"] as? [String: Any])?["direction"] as? String == String(command.dropFirst(10))
+        }
         if command.hasPrefix("speed"), let speed = Int(command.dropFirst(5)), (1...6).contains(speed), let attrs = state["attributes"] as? [String: Any], let value = attrs["percentage"] as? Int {
             return observed == "on" && value == percentages[speed - 1]
         }
