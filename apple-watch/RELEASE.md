@@ -1,3 +1,26 @@
+# Fan direction — 0.23.0 (66), release pending
+
+The owner requested server deployment and app release on December 24. The fan
+tile now has three rows: power, speed, and Forward/Reverse. Direction uses the
+existing durable command handoff, opposite-intent supersession and gray/teal
+feedback. The required server is deployed and verified; see server/README.md.
+
+Release source `e73819e25210831d837ab61290c7ae24dcde3eee` passed 208 BeanKit and
+65 AlarmCore tests plus all watch/phone/extension/complication source checks in
+[Core validation 51613966785](https://github.com/agawlbb/BeanKit/actions/runs/51613966785).
+The authorized [TestFlight release 51615102375](https://github.com/agawlbb/BeanKit/actions/runs/51615102375)
+is pending on standard `xcode-27`. Attempt 1 passed credential preflight but
+received no Mac runner in almost 12 minutes; it was cancelled before execution.
+An independent Apple read confirmed no build 66 upload. Attempt 2 retries the
+same source and inputs; signing, upload, Apple processing and existing Internal
+group availability remain unverified. Existing signing credentials and the
+one-tester Internal audience are preserved. No package or signing material was
+downloaded locally.
+
+Installed-watch three-row fit, taps versus swipes, physical direction changes,
+early navigation/wrist-down and outcome notification receipt remain device checks.
+Automated source checks do not establish these effects.
+
 # Alarms complication navigation — 0.22.1 (65), released
 
 The Alarms URL destination now survives transient inactive/active transitions

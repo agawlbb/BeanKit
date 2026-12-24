@@ -1,4 +1,4 @@
-## Fan direction — December 24, 2026, source only
+## Fan direction — December 24, 2026
 
 The fan tile has three rows: power, speed, and a Forward/Reverse toggle. Direction
 uses absolute `direction_forward`/`direction_reverse` intents through the existing
@@ -7,9 +7,9 @@ power and speed remain separate controls. Gray/teal reflects handoff/ownership,
 not physical completion. Fresh HA `direction` evidence confirms the outcome,
 including when the fan is off. Missing/unavailable evidence never confirms it.
 
-The updated server must be deployed before releasing the app: both raw fan
-devices and fan panels require `fan.set_direction` support from their HA entity.
-No server deployment or app build/release is included. Remaining device checks:
+The updated server is deployed and verified; both raw fan devices and fan panels
+require `fan.set_direction` support from their HA entity. The owner-authorized
+app 0.23.0 (66) release is tracked in [RELEASE.md](RELEASE.md). Remaining device checks:
 three-row fit and deliberate taps versus tile swipes; direction changes in both
 directions; immediate navigation/wrist-down; opposite taps and stale callbacks;
 offline handoff and terminal failure notifications. Automation does not prove
