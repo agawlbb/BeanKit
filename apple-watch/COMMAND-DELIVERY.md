@@ -9,7 +9,8 @@ including when the fan is off. Missing/unavailable evidence never confirms it.
 
 The updated server is deployed and verified; both raw fan devices and fan panels
 require `fan.set_direction` support from their HA entity. The owner-authorized
-app 0.23.0 (66) release is tracked in [RELEASE.md](RELEASE.md). Remaining device checks:
+app 0.23.0 (66) is released in Internal TestFlight; see [RELEASE.md](RELEASE.md).
+Remaining device checks:
 three-row fit and deliberate taps versus tile swipes; direction changes in both
 directions; immediate navigation/wrist-down; opposite taps and stale callbacks;
 offline handoff and terminal failure notifications. Automation does not prove

@@ -1,4 +1,4 @@
-# Fan direction — 0.23.0 (66), release pending
+# Fan direction — 0.23.0 (66), released
 
 The owner requested server deployment and app release on December 24. The fan
 tile now has three rows: power, speed, and Forward/Reverse. Direction uses the
@@ -8,14 +8,24 @@ feedback. The required server is deployed and verified; see server/README.md.
 Release source `e73819e25210831d837ab61290c7ae24dcde3eee` passed 208 BeanKit and
 65 AlarmCore tests plus all watch/phone/extension/complication source checks in
 [Core validation 51613966785](https://github.com/agawlbb/BeanKit/actions/runs/51613966785).
-The authorized [TestFlight release 51615102375](https://github.com/agawlbb/BeanKit/actions/runs/51615102375)
-is pending on standard `xcode-27`. Attempt 1 passed credential preflight but
-received no Mac runner in almost 12 minutes; it was cancelled before execution.
-An independent Apple read confirmed no build 66 upload. Attempt 2 retries the
-same source and inputs; signing, upload, Apple processing and existing Internal
-group availability remain unverified. Existing signing credentials and the
-one-tester Internal audience are preserved. No package or signing material was
-downloaded locally.
+Finished and verified on December 25 in the existing Internal TestFlight group.
+Tag `v0.23.0-build66` identifies the exact released source. The authorized
+[TestFlight release 51615102375 attempt 5](https://github.com/agawlbb/BeanKit/actions/runs/51615102375/attempts/5)
+passed tests, signed archive/export, deep signature and production APNs/App Group
+checks, upload, Apple processing/group verification and temporary signing cleanup
+on standard `xcode-27`. Earlier attempts failed to acquire a runner or failed
+Apple's pre-upload export with a data-format error; the unchanged full-workflow
+retry succeeded. No app source or signing-identity change was needed.
+
+Independent Apple reads confirm build `f04b7541-7055-4a2f-a3ca-c966971343d5` is
+0.23.0 (66), VALID, unexpired, usesNonExemptEncryption=false and IN_BETA_TESTING,
+with automatic notifications enabled. Existing Internal group
+`b10514ca-fe63-46a3-bb49-fa216e5252e3` contains build 66 and its one-tester audience
+is unchanged. Processing artifact `17848934603` was deleted after verification;
+the final run retains zero artifacts. No IPA/archive or signing material was
+downloaded locally; permanent signing credentials are preserved. The server
+deployment and its staging cleanup were completed on December 24. No deployment
+or app build remains pending. Update both phone and watch through TestFlight.
 
 Installed-watch three-row fit, taps versus swipes, physical direction changes,
 early navigation/wrist-down and outcome notification receipt remain device checks.

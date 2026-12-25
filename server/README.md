@@ -31,7 +31,8 @@ VM `build/fan-release`, `build/.fan-release.ext4`, `build/.fan-release.loop`, bo
 namespace mounts, loop device, copied runtime/context, test dependencies/scratch,
 exports and local validation image are removed. Shared builder cache is restored
 and its worker stopped; VM 137 GiB free. No disposable server artifact remains.
-App release 0.23.0 (66) is tracked in [RELEASE.md](../apple-watch/RELEASE.md).
+App 0.23.0 (66) is released and independently verified in Internal TestFlight;
+see [RELEASE.md](../apple-watch/RELEASE.md). No deployment or app build remains pending.
 
 # Navigation IDs — December 15, 2026, deployed
 
