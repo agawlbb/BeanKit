@@ -213,36 +213,39 @@ struct CarAutomationsView: View {
     @ViewBuilder private func statusSection(_ value: ChargingStatus) -> some View {
         Section("Charging plan") {
             if !value.available { Text("Trip status unavailable").foregroundStyle(.secondary) }
-            else {
-                if let trip = date(value.trip_time) { statusRow(value.kind == "pre_trip" ? "Trip starts" : "Trip ends", time(trip)) }
-                if let trip = value.work_trip {
-                    if trip.disabled { Text("Disabled for this trip") }
-                    else {
-                        if trip.showsTest, let test = date(trip.test_at) {
-                            statusRow("Charging test", ChargingStartTime.string(test, locale: deviceLocale, timeZone: deviceTimeZone))
-                        } else if trip.showsChargeChange, let planned = date(trip.planned_at) {
-                            statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
-                        }
-                        if trip.canEditOffset, let minutes = trip.offset_minutes {
-                            Button {
-                                offsetTrip = trip
-                                offsetInput = (minutes / 60).formatted(.number.grouping(.never).precision(.fractionLength(0...4)))
-                                editingOffset = true
-                            } label: { statusRow("Start before departure", Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes]))) }
-                            .accessibilityIdentifier("charging.offset")
-                        }
-                        Button("Disable for this trip", role: .destructive) {
-                            offsetTrip = trip
-                            Task { await updateTrip(disable: true) }
-                        }.disabled(updatingTrip)
-                    }
-                } else if value.kind == "pre_trip" {
-                    statusRow("Planned charge limit", percent(value.target_percent))
-                    if let planned = date(value.planned_at) {
-                        statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
-                    }
+            if value.available, let trip = date(value.trip_time) {
+                statusRow(value.kind == "pre_trip" ? "Trip starts" : "Trip ends", time(trip))
+            }
+            if let trip = value.work_trip {
+                workTripRows(trip)
+            } else if value.available && value.kind == "pre_trip" {
+                statusRow("Planned charge limit", percent(value.target_percent))
+                if let planned = date(value.planned_at) {
+                    statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
                 }
             }
+        }
+    }
+    @ViewBuilder private func workTripRows(_ trip: WorkChargingTrip) -> some View {
+        if trip.disabled { Text("Disabled for this trip") }
+        else {
+            if trip.showsTest, let test = date(trip.test_at) {
+                statusRow("Charging test", ChargingStartTime.string(test, locale: deviceLocale, timeZone: deviceTimeZone))
+            } else if trip.showsChargeChange, let planned = date(trip.planned_at) {
+                statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
+            }
+            if trip.canEditOffset, let minutes = trip.offset_minutes {
+                Button {
+                    offsetTrip = trip
+                    offsetInput = (minutes / 60).formatted(.number.grouping(.never).precision(.fractionLength(0...4)))
+                    editingOffset = true
+                } label: { statusRow("Start before departure", Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes]))) }
+                .accessibilityIdentifier("charging.offset")
+            }
+            Button("Disable for this trip", role: .destructive) {
+                offsetTrip = trip
+                Task { await updateTrip(disable: true) }
+            }.disabled(updatingTrip)
         }
     }
     private func statusRow(_ label: String, _ value: String) -> some View {
