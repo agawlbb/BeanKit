@@ -28,8 +28,8 @@ Delivery requires the FlightSync feed additions `current_trip_id` and
 `current_trip_start`, alongside `current_trip_end`. Deploy FlightSync first, then
 BeanKit, and release the updated phone UI together. Until the feed supplies trip
 identity/start, retired work limit rules remain disabled. Existing home charging,
-work-current monitoring and manual command handling remain separate. Old apps
-retain home settings/status compatibility but cannot edit the new offset/disable.
+work-current monitoring and manual command handling remain separate. The updated
+app is required to edit charging settings and the new offset/disable controls.
 Server deployment and app build/release have not been requested for this change.
 
 # Fan direction — December 24, 2026, deployed
