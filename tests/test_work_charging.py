@@ -298,3 +298,19 @@ async def test_pending_limit_job_tracks_revised_end_and_disable_cancels_it(servi
     await r.execute(identity)
     assert job['status'] == 'cancelled'
     p.call_service.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_manual_offset_reschedules_a_limit_change_already_waiting_for_work(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    car['raw']['charge_state']['battery_level'] = 58
+    await r.work.run(record)
+    await r.work.run(record)
+    identity, job = next(iter(r.state['jobs'].items()))
+    job['waiting_for_work'] = True
+    await r.work.update({'trip_id': record['id'], 'revision': record['revision'], 'offset_minutes': 120})
+    assert job['status'] == 'cancelled' and job['superseded']
+    assert record['phase'] == 'ready'
+    assert r.work.status()['planned_at'] == iso(record['end'] - 7200)
+    await r.execute(identity)
+    p.call_service.assert_not_awaited()

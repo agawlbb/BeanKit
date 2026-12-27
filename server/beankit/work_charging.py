@@ -323,6 +323,12 @@ class WorkCharging:
                 if not record.get('outcome') or record.get('disabled') or minutes is None or not 0 < minutes <= 168 * 60:
                     raise ValueError('Enter an offset greater than zero and no more than 168 hours after the test')
                 record.update(offset_minutes=minutes, source='manual')
+                if record['phase'] == 'charging':
+                    for job in self.r.state['jobs'].values():
+                        if job.get('work_trip_id') == record['id'] and job.get('preparation'):
+                            job.update(superseded=True, status='cancelled')
+                    record['phase'] = 'ready'
+                record.pop('resume_at', None)
             await self.changed(record)
         self.arm()
         return self.b.car_automations.status()
