@@ -87,7 +87,7 @@ def flight_data(value):
             for key in ("first_name", "last_name"):
                 if member.get(key) is not None and (not isinstance(member[key], str) or len(member[key]) > 255):
                     raise ValueError("Invalid crew name")
-        for key in ("departure_timezone", "scheduled_departure", "scheduled_arrival", "actual_departure", "actual_arrival", "status", "route", "departure_gate"):
+        for key in ("departure_timezone", "scheduled_departure", "scheduled_arrival", "actual_departure", "actual_arrival", "status", "route", "departure_gate", "meal"):
             if flight.get(key) is not None and (not isinstance(flight[key], str) or len(flight[key]) > (4096 if key == "route" else 160)):
                 raise ValueError("Invalid flight field")
         inbound = flight.get("inbound")

@@ -123,7 +123,7 @@ struct FlightTileView: View {
                         Text("—")
                     }
                 }.font(.body)
-                Text(FlightPresentation.gate(flight) ?? "").font(.body)
+                Text(FlightPresentation.gateAndMeal(flight) ?? "").font(.body)
                 Text(FlightPresentation.inboundStatus(flight) ?? "").font(.caption)
             }
         }

@@ -6,6 +6,15 @@ public enum FlightPresentation {
         return flight["inbound"] as? [String: Any]
     }
 
+    public static func gateAndMeal(_ flight: [String: Any]) -> String? {
+        guard let gate = gate(flight) else { return nil }
+        let meals = ["breakfast": "B", "b": "B", "lunch": "L", "l": "L",
+                     "dinner": "D", "d": "D", "midnight": "M", "m": "M"]
+        let raw = (flight["meal"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        guard let meal = meals[raw] else { return gate }
+        return gate + " · Meal: " + meal
+    }
+
     public static func gate(_ flight: [String: Any]) -> String? {
         guard flight["completed"] as? Bool != true else { return nil }
         let gate = (flight["departure_gate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)

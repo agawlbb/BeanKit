@@ -16,6 +16,7 @@ public struct TripFlight: Codable, Sendable, Equatable {
     public let delay_minutes: Double?
     public let crew: [FlightCrewMember]?
     public let departure_gate: String?
+    public let meal: String?
     public let inbound: InboundFlight?
 }
 
@@ -51,6 +52,7 @@ public struct FlightTrip: Codable, Sendable, Equatable {
                   FlightPresentation.departure(flight.arrival) != nil else { throw ControlError.invalidResponse }
             guard (flight.crew?.count ?? 0) <= 20 else { throw ControlError.invalidResponse }
             guard (flight.departure_gate?.count ?? 0) <= 160,
+                  (flight.meal?.count ?? 0) <= 160,
                   (flight.inbound?.number?.count ?? 0) <= 160,
                   (flight.inbound?.city_pair?.count ?? 0) <= 160,
                   (flight.inbound?.status?.count ?? 0) <= 64,

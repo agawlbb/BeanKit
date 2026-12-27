@@ -5,7 +5,7 @@ final class FlightTripTests: XCTestCase {
     func testGateAndInboundSurvivePhoneWatchOfflineRoundTripAndCompletedHidesBoth() throws {
         let original = try trip(flights: #"""
         [{"number":"AA1","city_pair":"BOS → CLT","departure":"2026-11-24T15:00:00Z",
-          "arrival":"2026-11-24T17:00:00Z","departure_timezone":"America/New_York","departure_gate":"B12",
+          "arrival":"2026-11-24T17:00:00Z","departure_timezone":"America/New_York","departure_gate":"B12","meal":"Breakfast",
           "inbound":{"number":"AA4321","city_pair":"KDFW → KBOS","status":"AIRBORNE","estimated_arrival":"2026-11-24T14:05:00Z"}}]
         """#)
         let cached = try JSONDecoder().decode(PhoneFlightSnapshot.self, from: JSONEncoder().encode(
@@ -13,6 +13,7 @@ final class FlightTripTests: XCTestCase {
         XCTAssertEqual(cached.trip, original)
         var row = try XCTUnwrap((cached.trip?.state()["flights"] as? [[String: Any]])?.first)
         XCTAssertEqual(FlightPresentation.gate(row), "Gate B12")
+        XCTAssertEqual(FlightPresentation.gateAndMeal(row), "Gate B12 · Meal: B")
         XCTAssertEqual(FlightPresentation.inbound(row)?["number"] as? String, "AA4321")
         XCTAssertEqual(FlightPresentation.airportPair(FlightPresentation.inbound(row)?["city_pair"] as? String), "DFW → BOS")
         // Foundation may use a narrow nonbreaking space before the day period.
@@ -21,11 +22,25 @@ final class FlightTripTests: XCTestCase {
         // A live update to completed must hide the same captured flight's details.
         row["completed"] = true
         XCTAssertNil(FlightPresentation.gate(row))
+        XCTAssertNil(FlightPresentation.gateAndMeal(row))
         XCTAssertNil(FlightPresentation.inbound(row))
         XCTAssertNil(FlightPresentation.inboundStatus(row))
         XCTAssertEqual(row["number"] as? String, "AA1")
         XCTAssertNil(try trip().flights[0].departure_gate)
         XCTAssertNil(try trip().flights[0].inbound)
+    }
+
+    func testMealLettersMissingMealsAndCompletedFlights() {
+        for (meal, letter) in ["Breakfast": "B", "lunch": "L", "Dinner": "D", "Midnight": "M", " m ": "M"] {
+            XCTAssertEqual(FlightPresentation.gateAndMeal(["departure_gate": "B12", "meal": meal]),
+                           "Gate B12 · Meal: " + letter)
+            XCTAssertNil(FlightPresentation.gateAndMeal(["meal": meal, "completed": true]))
+        }
+        for meal in ["", "  ", "None", "Snack"] {
+            XCTAssertEqual(FlightPresentation.gateAndMeal(["departure_gate": "B12", "meal": meal]), "Gate B12")
+        }
+        XCTAssertEqual(FlightPresentation.gateAndMeal([:]), "Gate —")
+        XCTAssertEqual(FlightPresentation.gateAndMeal(["meal": "Lunch"]), "Gate — · Meal: L")
     }
 
     func testInboundPhasesAndUnavailableEstimatesNeverInventInformation() {

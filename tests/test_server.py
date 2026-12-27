@@ -450,3 +450,18 @@ async def test_server_cannot_select_and_ignores_legacy_opening_tile(service):
     response = await client.post('/v1/owner/configuration', headers=owner, json={'watch_id': 'a'*32})
     assert 'active' not in response.json()
     backend.ha.services.async_call.assert_not_awaited()
+
+
+def test_flight_meal_validation():
+    from server.beankit.app import flight_data
+    value = {"version": 1, "available": True, "flights": [
+        {"number": "AA1", "city_pair": "CLT → BOS", "departure": "2026-12-27T12:00:00Z",
+         "arrival": "2026-12-27T14:00:00Z", "meal": "Breakfast"}]}
+    flight_data(value)
+    for meal in (None, "", "Midnight"):
+        value["flights"][0]["meal"] = meal
+        flight_data(value)
+    for meal in (42, {}, "x" * 161):
+        value["flights"][0]["meal"] = meal
+        with pytest.raises(ValueError, match="Invalid flight field"):
+            flight_data(value)
