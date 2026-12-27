@@ -1,3 +1,20 @@
+# Charge-test wake correction — December 27, 2026
+
+The owner authorized the correction, server deployment and one corrective physical
+test to measure the current trip's offset. Due tests now persist a preparing phase,
+request the existing bounded wake, then wait up to the existing three-minute
+readiness deadline for fresh charge/plug data. Stale cached data no longer prevents
+waking. Confirmed unplugging or being outside Work fails; unavailable data fails
+only after the bounded attempt. No explicit start-charging command is added.
+The five-minute stabilization deadline is followed by bounded fresh-estimate
+acquisition, rather than rejecting the first cached sample immediately. Limit
+confirmation retains the first dispatch timestamp across retries. Current-trip
+failure state records only phase/reason/time; no continuous history is introduced.
+An explicitly rearmed corrective attempt can notify independently of the earlier
+failed test. Restart, manual-limit preservation and trip disable still apply.
+FlightSync preserves its private charging identity across matching source alias/
+time revisions, without changing public schedule IDs. Deployment/live test pending.
+
 # Measured work charging — deployed December 27, 2026
 
 Work preparation now uses persisted trip-scoped one-shot test and limit-change

@@ -344,3 +344,109 @@ async def test_restoration_requires_current_limit_evidence(service, tmp_path, mo
     assert record['phase'] == 'ready'
     p.call_service.assert_not_awaited()
     r.notify.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_sleeping_stale_car_is_woken_before_unavailability_decision(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    raw = car['raw']['charge_state']
+    raw['timestamp'] = (clock[0] - 10000) * 1000
+    car['status'] = 'asleep'
+    fresh_refresh = r.refresh.side_effect
+    async def refresh(deadline):
+        if p.request_wake.await_count:
+            await fresh_refresh(deadline)
+    r.refresh.side_effect = refresh
+    await r.work.run(record)
+    p.request_wake.assert_awaited_once()
+    assert record['phase'] == 'stabilizing'
+    clock[0] += 300
+    raw['minutes_to_full_charge'] = 125
+    await r.work.run(record)
+    assert record['source'] == 'measured' and record['offset_minutes'] == 150
+    assert raw['charge_limit_soc'] == 60
+    assert [c.args[2]['value'] for c in p.call_service.await_args_list] == [95, 60]
+    r.notify.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_unavailable_after_wake_uses_bounded_failure_with_reason(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    car['raw']['charge_state']['timestamp'] = (clock[0] - 10000) * 1000
+    r.refresh = AsyncMock()
+    async def advance(revision, deadline):
+        clock[0] = deadline
+    r.changes.wait = advance
+    started = clock[0]
+    await r.work.run(record)
+    assert clock[0] == started + 180
+    assert record['offset_minutes'] == 720
+    assert record['failure']['reason'] == 'unavailable_after_wake'
+    p.request_wake.assert_awaited_once()
+    p.call_service.assert_not_awaited()
+    r.notify.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_estimate_waits_for_post_stabilization_telemetry(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    await r.work.run(record)
+    clock[0] += 300
+    raw = car['raw']['charge_state']
+    raw.update(timestamp=(clock[0] - 10) * 1000, minutes_to_full_charge=70)
+    r.refresh = AsyncMock()
+    async def delayed_telemetry(revision, deadline):
+        clock[0] = deadline
+        raw['timestamp'] = clock[0] * 1000
+    r.changes.wait = delayed_telemetry
+    await r.work.run(record)
+    assert record['source'] == 'measured' and record['offset_minutes'] == 84
+    assert record['remaining_minutes'] == 70
+    assert raw['charge_limit_soc'] == 60
+
+
+@pytest.mark.asyncio
+async def test_preparing_restart_preserves_wake_boundary(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    record.update(phase='preparing', prepare_deadline=clock[0] + 180, wake_requested=True)
+    await r.save()
+    restored = Rules(b)
+    restored.state = await b.db.store('rules').async_load()
+    restored.refresh, restored.changes = r.refresh, r.changes
+    monkeypatch.setattr(restored.work, 'arm', lambda: None)
+    await restored.work.run(restored.work.current())
+    assert restored.work.current()['phase'] == 'stabilizing'
+    p.request_wake.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_disable_during_wake_cancels_test_without_adjustment(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    async def disable(*args):
+        await r.work.update({'trip_id': record['id'], 'revision': record['revision'], 'disable': True})
+    p.request_wake.side_effect = disable
+    await r.work.run(record)
+    assert record['phase'] == 'disabled'
+    p.call_service.assert_not_awaited()
+    r.notify.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_lost_wake_response_continues_to_fresh_evidence(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    p.request_wake.side_effect = TimeoutError('synthetic lost response')
+    await r.work.run(record)
+    assert record['phase'] == 'stabilizing'
+    p.request_wake.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_operator_corrective_attempt_has_its_own_failure_notification(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    record['attempt_id'] = 'synthetic-authorized-correction'
+    car['raw']['charge_state']['conn_charge_cable'] = 'Disconnected'
+    await r.work.run(record)
+    await r.work.fallback(record)
+    assert record['failure']['reason'] == 'unplugged'
+    assert r.notify.await_args.args[0] == 'work-test:synthetic-authorized-correction'
+    r.notify.assert_awaited_once()

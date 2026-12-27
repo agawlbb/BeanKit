@@ -108,7 +108,7 @@ class WorkCharging:
             due = (record['test_at'] if phase == 'scheduled' else
                    record['stabilize_at'] if phase == 'stabilizing' else
                    (time.time() if record.get('source') == 'initial_charge' else record['end'] - record['offset_minutes'] * 60) if phase == 'ready' else
-                   time.time() if phase in ('applying', 'restoring') else None)
+                   time.time() if phase in ('preparing', 'applying', 'restoring') else None)
             if due is not None and identity not in self.tasks:
                 desired[identity] = (max(due, record.get('resume_at', 0)), phase)
         for identity, (handle, due, phase) in list(self.handles.items()):
@@ -149,6 +149,66 @@ class WorkCharging:
         return (settings['cold_percent'] if value <= settings['cold_temperature_f'] else
                 settings['cool_percent'] if value <= settings['cool_temperature_f'] else settings['base_percent'])
 
+    async def wake_for_test(self, record, deadline):
+        provider = self.b.ha
+        if hasattr(provider, 'request_wake') and not record.get('wake_requested'):
+            record['wake_requested'] = True
+            await self.r.save()  # restart must not replay an ambiguous wake
+            try:
+                await provider.request_wake(LIMIT, min(deadline, time.time() + 90), lambda: self.allowed(record))
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                pass  # the bounded refresh below resolves delayed/lost wake responses
+
+    async def prepare_test(self, record):
+        """Wake before interpreting stale telemetry as unavailability."""
+        deadline = record['prepare_deadline']
+        await self.wake_for_test(record, deadline)
+        while self.allowed(record) and time.time() < deadline:
+            revision = self.r.changes.revision
+            await self.r.refresh(deadline)
+            if not self.allowed(record):
+                return None
+            observation = self.observation()
+            if observation and recent(observation['timestamp']) and observation.get('limit_percent') is not None:
+                cable = self.r.value(CABLE)
+                if cable == 'off':
+                    await self.fallback(record, 'unplugged')
+                    return None
+                if not self.r.at_work():
+                    await self.fallback(record, 'outside_work')
+                    return None
+                if cable == 'on':
+                    return observation
+            await self.r.changes.wait(revision, min(deadline, time.time() + 5))
+        await self.fallback(record, 'unavailable_after_wake')
+        return None
+
+    async def measure(self, record):
+        record.setdefault('estimate_deadline', min(time.time() + 180, record['end']))
+        await self.r.save()
+        deadline = record['estimate_deadline']
+        while self.allowed(record) and time.time() < deadline:
+            revision = self.r.changes.revision
+            await self.r.refresh(deadline)
+            if not self.allowed(record):
+                return None
+            observation = self.observation()
+            if observation and observation['timestamp'] >= record['stabilize_at'] and recent(observation['timestamp']):
+                if observation.get('limit_percent') != record['test_limit']:
+                    record['manual_limit'] = True
+                    await self.fallback(record, 'limit_changed')
+                    return None
+                minutes = observation.get('remaining_minutes')
+                if observation.get('state') == 'Charging' and minutes is not None and 0 < minutes * 1.2 <= 168 * 60:
+                    record['remaining_minutes'] = minutes
+                    record['estimate_at'] = observation['timestamp']
+                    return minutes
+            await self.r.changes.wait(revision, min(deadline, time.time() + 5))
+        await self.fallback(record, 'estimate_unavailable')
+        return None
+
     async def set_limit(self, record, desired, *, restore=False):
         """Bounded desired-state delivery; durable dispatch intent precedes provider work."""
         key = 'restore_deadline' if restore else 'apply_deadline'
@@ -176,16 +236,13 @@ class WorkCharging:
                 record['manual_limit'] = True
                 return False
             provider = self.b.ha
-            if hasattr(provider, 'request_wake') and not record.get('wake_requested'):
-                record['wake_requested'] = True
-                await self.r.save()
-                await provider.request_wake(LIMIT, min(deadline, time.time() + 90), lambda: self.allowed(record))
+            await self.wake_for_test(record, deadline)
             if time.time() >= record.get('retry_at', 0):
                 async with self.r.dispatch_lock:
                     if not self.allowed(record) or time.time() >= deadline:
                         return False
                     record['retry_at'] = time.time() + 15
-                    record['restore_sent' if restore else 'apply_sent'] = time.time()
+                    record.setdefault('restore_sent' if restore else 'apply_sent', time.time())
                     await self.r.save()
                     if not self.allowed(record) or time.time() >= deadline:
                         return False
@@ -199,16 +256,18 @@ class WorkCharging:
             await self.r.changes.wait(revision, min(deadline, record.get('retry_at', deadline)))
         return False
 
-    async def fallback(self, record):
+    async def fallback(self, record, reason=None):
         if not self.allowed(record):
             return
+        if reason:
+            record['failure'] = {'phase': record['phase'], 'reason': reason, 'at': time.time()}
         if record.get('source') != 'manual':
             record.update(offset_minutes=720, source='fallback')
         record['outcome'] = True
         record['phase'] = 'restoring' if record.get('apply_sent') and not record.get('manual_limit') else 'ready'
         if not record.get('fallback_notified'):
             record['fallback_notified'] = True
-            await self.r.notify('work-test:' + record['id'], 'Blue Car charging test',
+            await self.r.notify('work-test:' + record.get('attempt_id', record['id']), 'Blue Car charging test',
                                 'The charging test could not provide an estimate. Charging is set for 12 hours before trip end; you can edit the offset in Car Automations.')
         await self.changed(record)
 
@@ -221,10 +280,12 @@ class WorkCharging:
                 await self.r.refresh(min(time.time() + 5, record['end']))
                 if not self.allowed(record) or time.time() < record['test_at']:
                     return
-                observation = self.observation()
-                if (not self.r.at_work() or self.r.value(CABLE) != 'on' or not observation
-                        or not recent(observation['timestamp']) or observation.get('limit_percent') is None):
-                    await self.fallback(record)
+                record.update(phase='preparing', prepare_deadline=min(time.time() + 180, record['end']))
+                await self.changed(record)
+                phase = 'preparing'
+            if phase == 'preparing':
+                observation = await self.prepare_test(record)
+                if observation is None:
                     return
                 if observation['limit_percent'] == 60 and observation.get('battery_percent') is not None and observation['battery_percent'] <= 58:
                     record.update(phase='ready', source='initial_charge', outcome=True, offset_minutes=0, change_at=time.time())
@@ -239,7 +300,7 @@ class WorkCharging:
                 phase = 'applying'
             if phase == 'applying':
                 if not await self.set_limit(record, record['test_limit']):
-                    await self.fallback(record)
+                    await self.fallback(record, 'charging_unconfirmed')
                     return
                 if not self.allowed(record):
                     return
@@ -247,17 +308,8 @@ class WorkCharging:
                 await self.changed(record)
                 return
             if phase == 'stabilizing':
-                await self.r.refresh(min(time.time() + 5, record['end']))
-                if not self.allowed(record):
-                    return
-                observation = self.observation()
-                minutes = observation.get('remaining_minutes') if observation else None
-                if (not observation or observation['timestamp'] < record['stabilize_at'] or not recent(observation['timestamp'])
-                        or observation.get('limit_percent') != record['test_limit'] or observation.get('state') != 'Charging'
-                        or minutes is None or not 0 < minutes * 1.2 <= 168 * 60):
-                    if observation and recent(observation['timestamp']) and observation.get('limit_percent') != record['test_limit']:
-                        record['manual_limit'] = True
-                    await self.fallback(record)
+                minutes = await self.measure(record)
+                if minutes is None:
                     return
                 if record.get('source') != 'manual':
                     record.update(offset_minutes=math.ceil(minutes * 1.2), source='measured')
@@ -293,8 +345,8 @@ class WorkCharging:
         except asyncio.CancelledError:
             raise
         except Exception:
-            if record['phase'] in ('scheduled', 'applying', 'stabilizing'):
-                await self.fallback(record)
+            if record['phase'] in ('scheduled', 'preparing', 'applying', 'stabilizing'):
+                await self.fallback(record, 'unexpected_error')
             elif record['phase'] == 'restoring' and self.allowed(record):
                 record['phase'] = 'ready'
                 await self.changed(record)
