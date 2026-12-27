@@ -1,4 +1,4 @@
-# Measured work charging — December 27, 2026, source only
+# Measured work charging — deployed December 27, 2026
 
 Work preparation now uses persisted trip-scoped one-shot test and limit-change
 timers. Trip durations >=60 hours test 48 hours before end; >=36 hours test 24
@@ -30,7 +30,29 @@ BeanKit, and release the updated phone UI together. Until the feed supplies trip
 identity/start, retired work limit rules remain disabled. Existing home charging,
 work-current monitoring and manual command handling remain separate. The updated
 app is required to edit charging settings and the new offset/disable controls.
-Server deployment and app build/release have not been requested for this change.
+The owner requested coordinated server deployment and app release. BeanKit source
+`8614564` is deployed as `beankit:vm-8614564`, started
+`2026-12-27T04:33:43.277856282Z`. FlightSync `3786b3f` was deployed first.
+BeanKit manifest `sha256:cc16139cd07c8deaedc92206768a56355292dff7accc3496b8203e0650b2bac0`;
+config `sha256:eac164e12bd2e2660e250292b67899234426f4faa4e5775013f5eb35ede41c1b`;
+archive SHA-256 `9949f2dcb6362d4ee9fc4e85cd25aa579d220fa2a88bdfa787cf34e9d72b3d62`.
+
+The exact network-isolated image passed 563 Python checks at production 192 MiB/
+no-swap/PIDs64 limits. Eight unchanged PHP fixtures passed separately in the
+supported development runtime. All 33 shipped files match the reviewed source;
+27 Python modules compile. Python 3.13.18 and all 33 installed package versions
+are unchanged (fingerprint
+`0dff14fe6e70aaf598df2fdc3539e02c9655dd09ed29df49ff54806e07c507e5`).
+
+Public HTTPS health and authenticated encrypted companion reads pass. Owner trip
+writes require authentication; the live active-trip feed supplies stable identity
+and start, and one durable work timer record exists. HA is connected; Tessie
+remains disconnected as before. Effective Compose changed only each image;
+resource/security settings, environment, mounts, networks and private-file hashes
+match preflight. All 13 unrelated container identities/start/restart counts match.
+Both services are healthy with zero restarts/OOM. No physical command, wake or
+synthetic notification was submitted for validation. App 0.24.0 (67) release is
+in progress; see [RELEASE.md](../apple-watch/RELEASE.md).
 
 # Fan direction — December 24, 2026, deployed
 
