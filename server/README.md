@@ -51,8 +51,17 @@ remains disconnected as before. Effective Compose changed only each image;
 resource/security settings, environment, mounts, networks and private-file hashes
 match preflight. All 13 unrelated container identities/start/restart counts match.
 Both services are healthy with zero restarts/OOM. No physical command, wake or
-synthetic notification was submitted for validation. App 0.24.0 (67) release is
-in progress; see [RELEASE.md](../apple-watch/RELEASE.md).
+synthetic notification was submitted for validation. App 0.24.0 (67) is released
+and independently verified in Internal TestFlight;
+see [RELEASE.md](../apple-watch/RELEASE.md).
+
+Cleanup verified: VPS `/home/debian/.deploy-work-charge-release` and both
+`.compose.work-charge-release.next` candidates are absent. Superseded unreferenced
+`beankit:vm-e73819e` and `flightsync:vm-ec4bf51` images were removed. VM
+`BeanKit/build/work-charge-release`, `.work-charge-release.ext4`, both namespace
+mounts, loop binding and `/dev/.work-charge-release/loop1` are absent. Contexts,
+exports, task builder state and local verification images were removed; shared
+builder restored/stopped. VM has 131 GiB free. No disposable task artifact retained.
 
 # Fan direction — December 24, 2026, deployed
 

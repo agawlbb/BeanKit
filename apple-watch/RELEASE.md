@@ -1,15 +1,38 @@
-# Work charging timers — source only, release pending
+# Work charging timers — 0.24.0 (67), released
 
-December 27, 2026: the phone shows the scheduled test time before its outcome,
-then the charge-limit change time and editable trip-only offset, all device-local.
-Disable for this trip preserves Sentry but stops tests, restoration, limit/current
-adjustments and return climate. The expanded Car status block is removed; only
-Current charge and Set limit remain. Home charging is unchanged.
+Finished and verified December 27, 2026 after the owner's server deployment and
+app release request. Before the test the phone shows its device-local time;
+afterward it shows the limit-change time and editable trip-only offset. Disable
+for this trip preserves Sentry and stops other trip charging/climate actions.
+Vehicle status shows only Current charge and Set limit. Home charging is unchanged.
 
-Requires the matching BeanKit timer/API source and FlightSync active trip identity/
-start feed. Release these together after deploying FlightSync then BeanKit. No
-simulator app build, signed build, TestFlight upload or physical vehicle test has
-been requested. Existing release 0.23.0 (66) remains the delivered application.
+Released source `ce58189232ca53809b0e4259da132f994cc10cc4`, tag
+`v0.24.0-build67`. Matching FlightSync `3786b3f` and BeanKit `8614564` servers
+were deployed first. [Validation 52059884744](https://github.com/agawlbb/BeanKit/actions/runs/52059884744)
+passed 213 BeanKitCore and 65 AlarmCore tests, all watch/phone/extension/
+complication source checks, and the focused Car Automations phone UI flow on
+iPhone 18 Pro/iOS 27.2. Screenshots were reviewed: compact vehicle status,
+labelled settings editors and removal of retired Work timing controls. The first
+UI attempt selected an unavailable simulator; the corrected selector has four
+synthetic checks and selects/fully boots a runtime supported by the selected SDK.
+App feature sources were unchanged for this CI correction.
+
+[TestFlight release 52061774659](https://github.com/agawlbb/BeanKit/actions/runs/52061774659)
+passed the same-source validation gate, signed archive/export, deep signature,
+production APNs/App Group checks, upload, processing, Internal group assignment
+and temporary signing cleanup. All builds used standard `xcode-27`; earlier
+blocked/cancelled attempts uploaded no app. Independent Apple reads confirm build
+`f9242684-e3ef-402c-9bb9-ce48c4f416d4` is 0.24.0 (67), VALID, unexpired,
+IN_BETA_TESTING and assigned to the existing Internal group. Tester audience and
+external distribution were unchanged. Update phone and watch through TestFlight.
+
+Final validation screenshots/results and release processing artifacts were removed;
+both final runs retain zero artifacts. No local IPA/archive or signing material
+was retained. VM bounded deployment staging, both namespace mounts, loop node and
+backing file were removed; shared builder restored/stopped. VPS staging and
+superseded images were removed after live verification. No deployment or app
+build remains pending. Installed-device rendering, real trip scheduling, vehicle
+effects and APNs receipt remain physical checks; none was simulated as proof.
 
 # Fan direction — 0.23.0 (66), released
 
