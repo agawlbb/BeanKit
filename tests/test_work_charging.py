@@ -327,3 +327,20 @@ async def test_disabling_preserves_previously_completed_job_outcomes(service, tm
     await r.work.update({'trip_id': record['id'], 'revision': record['revision'], 'disable': True})
     assert job['status'] == 'completed'
     assert job['superseded']
+
+
+@pytest.mark.asyncio
+async def test_restoration_requires_current_limit_evidence(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    await r.work.run(record)
+    record.update(phase='restoring', outcome=True, offset_minutes=120, source='measured')
+    clock[0] += 300
+    r.refresh = AsyncMock()  # no fresh telemetry after the test
+    async def advance(revision, deadline=None):
+        clock[0] = deadline
+    r.changes.wait = advance
+    p.call_service.reset_mock()
+    await r.work.run(record)
+    assert record['phase'] == 'ready'
+    p.call_service.assert_not_awaited()
+    r.notify.assert_awaited_once()

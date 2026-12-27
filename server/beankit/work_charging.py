@@ -165,6 +165,9 @@ class WorkCharging:
             observation = self.observation()
             observed = observation.get('limit_percent') if (observation and recent(observation['timestamp'])
                        and observation['timestamp'] >= record.get('apply_sent', 0)) else None
+            if restore and observed is None:
+                await self.r.changes.wait(revision, min(deadline, time.time() + 5))
+                continue  # never overwrite an unseen manual limit while restoring
             if restore and observed is not None and observed != record['test_limit']:
                 return True  # a newer manual setting wins, including an already-restored value
             if observed == desired and (restore or observation.get('state') == 'Charging'):
