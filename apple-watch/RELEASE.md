@@ -1,3 +1,16 @@
+# Work charging timers — source only, release pending
+
+December 27, 2026: the phone shows the scheduled test time before its outcome,
+then the charge-limit change time and editable trip-only offset, all device-local.
+Disable for this trip preserves Sentry but stops tests, restoration, limit/current
+adjustments and return climate. The expanded Car status block is removed; only
+Current charge and Set limit remain. Home charging is unchanged.
+
+Requires the matching BeanKit timer/API source and FlightSync active trip identity/
+start feed. Release these together after deploying FlightSync then BeanKit. No
+simulator app build, signed build, TestFlight upload or physical vehicle test has
+been requested. Existing release 0.23.0 (66) remains the delivered application.
+
 # Fan direction — 0.23.0 (66), released
 
 The owner requested server deployment and app release on December 24. The fan

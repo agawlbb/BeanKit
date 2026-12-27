@@ -116,9 +116,9 @@ async def test_available_capacity_ignores_zero_pilot_without_inventing_amps(serv
     assert available_current(raw) == expected
     status = b.car_automations.status()
     assert status['available_amps'] == expected
-    # Missing weather now chooses the higher limit and longer charging time.
+    # Missing weather still chooses the higher limit, but no test outcome means no start time.
     assert status['target_percent'] == 100
-    assert datetime.fromisoformat(status['planned_at']).timestamp() == pytest.approx(time.time() - 3600, abs=1)
+    assert status['planned_at'] is None
     p.json.assert_not_awaited()
 
 
@@ -141,9 +141,9 @@ async def test_weather_deadlines_cover_status_window_before_jobs_exist(service, 
     assert r.weather_needed()
     assert now + 600 in r.deadlines() and now + 1800 in r.deadlines()
     trip.update(on_trip=True, next_trip_end=iso(now + 2 * 86400))
-    assert r.weather_needed()
+    assert not r.weather_needed()  # work timers fetch weather only when they fire
     trip.update(on_trip=False, last_completed_trip={'end': iso(now - 3600)})
-    assert r.weather_needed()
+    assert not r.weather_needed()
     assert now + 1 in r.deadlines()
     trip['last_completed_trip']['end'] = iso(now - 3601)
     trip['next_trip_start'] = iso(now + 25 * 3600)
@@ -232,9 +232,9 @@ async def test_forecast_window_and_exact_amp_threshold_share_rule_calculation(se
             {'startTime': iso(end+3600), 'temperature': -20, 'temperatureUnit': 'F'}]}}}
     projection = b.car_automations.prepare('trip_end', end, 20)
     assert projection['target_percent'] == 100
-    assert datetime.fromisoformat(projection['planned_at']).timestamp() == pytest.approx(end-11*3600)
+    assert datetime.fromisoformat(projection['planned_at']).timestamp() == pytest.approx(end-12*3600)
     assert projection['temperature'] == {'temperature_f': 35, 'source': 'forecast'}
-    assert datetime.fromisoformat(b.car_automations.prepare('trip_end', end, 20.1)['planned_at']).timestamp() == pytest.approx(end-11*3600)
+    assert datetime.fromisoformat(b.car_automations.prepare('trip_end', end, 20.1)['planned_at']).timestamp() == pytest.approx(end-12*3600)
     assert b.car_automations.prepare('pre_trip', end)['target_percent'] == 100
 
 
@@ -266,13 +266,15 @@ async def test_recent_forecast_generation_drives_display_and_due_rule_limit(serv
     status = b.car_automations.status()
     assert status['temperature'] == {'temperature_f': 45, 'source': 'forecast'}
     assert status['target_percent'] == target
-    hours = 11 if kind == 'pre_trip' else 5
-    assert datetime.fromisoformat(status['planned_at']).timestamp() == pytest.approx(end - hours * 3600)
+    if kind == 'pre_trip':
+        assert datetime.fromisoformat(status['planned_at']).timestamp() == pytest.approx(end - 11 * 3600)
+    else:
+        assert status['planned_at'] is None
     r = Rules(b)
     r.state = {'seen': {}, 'jobs': {}, 'on_trip': trip['on_trip']}
     await r.tick()
     limits = [a['value'] for job in r.state['jobs'].values() for a in job['actions'] if a['entity'] == LIMIT]
-    assert limits == [target]
+    assert limits == ([target] if kind == 'pre_trip' else [])
     assert all(call.args[0] == 'GET' for call in p.json.await_args_list)
 
 

@@ -78,6 +78,10 @@ final class PhoneNavigationTests: XCTestCase {
         select("carAutomations")
         XCTAssertTrue(app.staticTexts["Planned charge limit"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Charging starts"].exists)
+        XCTAssertTrue(app.staticTexts["Current charge"].exists)
+        XCTAssertTrue(app.staticTexts["Set limit"].exists)
+        XCTAssertFalse(app.staticTexts["Car status"].exists)
+        XCTAssertFalse(app.staticTexts["Available current"].exists)
         capture("Car Automations plan")
         let row = app.buttons["charging.pre_trip.hours_before"]
         for _ in 0..<5 { if row.isHittable { break }; app.swipeUp() }
@@ -93,10 +97,10 @@ final class PhoneNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Save"].isEnabled)
         app.buttons["Save"].tap()
         XCTAssertFalse(app.buttons["Save"].isEnabled)
-        let work = app.buttons["charging.trip_end.low_amps_hours_before"]
+        let work = app.buttons["charging.trip_end.base_percent"]
         for _ in 0..<5 { if work.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(work.isHittable)
-        let next = app.buttons["charging.trip_end.base_percent"]
+        let next = app.buttons["charging.trip_end.cool_temperature_f"]
         capture("Car Automations work settings")
         // Accessibility frames round their edges to physical display pixels.
         if next.isHittable { XCTAssertGreaterThanOrEqual(next.frame.minY + 1, work.frame.maxY) }

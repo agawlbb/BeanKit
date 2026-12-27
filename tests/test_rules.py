@@ -66,7 +66,7 @@ async def test_home_minimum_and_forecast_failure(service):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('capacity,hours,temp,target', [(16,11,40,100),(16,11,50,95),(32,5,51,90),(16,9,40,100),(0,11,40,100),(20,11,50,95)])
-async def test_work_charge_windows(service, capacity, hours, temp, target):
+async def test_retired_work_windows_do_not_dispatch_limits(service, capacity, hours, temp, target):
     b, r = await prepare(service)
     now = datetime.now(timezone.utc).timestamp()
     b.ha.temperature_window = lambda station, start, end, **kwargs: {'temperature_f': temp, 'source': 'current', 'complete': True}
@@ -78,7 +78,7 @@ async def test_work_charge_windows(service, capacity, hours, temp, target):
     b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': True, 'next_trip_end': datetime.fromtimestamp(now+hours*3600, timezone.utc).isoformat()}}
     await r.tick(now)
     limits = [a['value'] for j in r.state['jobs'].values() for a in j['actions'] if a['entity'] == LIMIT]
-    assert limits == ([] if target is None else [target])
+    assert limits == []  # work limits now belong exclusively to trip timers
 
 
 @pytest.mark.asyncio
@@ -116,7 +116,7 @@ async def test_rules_api_requires_owner_and_preserves_watch_protocol(service):
     result = await client.post('/v1/owner/rules',json={},headers=owner)
     assert result.status_code == 200
     assert {rule['id'] for rule in result.json()['rules']} == {'home_charge', 'work_charge', 'work_current', 'return', 'messages'}
-    assert '11 hours' in next(r['description'] for r in result.json()['rules'] if r['id']=='work_charge')
+    assert 'One test per trip' in next(r['description'] for r in result.json()['rules'] if r['id']=='work_charge')
 
 
 def test_invalid_coordinates_and_times_are_unknown():

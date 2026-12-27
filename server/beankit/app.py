@@ -115,6 +115,10 @@ def flight_data(value):
             raise ValueError('Invalid duty status')
         if trip.get('current_trip_end') is not None and instant(trip['current_trip_end']) is None:
             raise ValueError('Invalid trip end')
+        if trip.get('current_trip_start') is not None and instant(trip['current_trip_start']) is None:
+            raise ValueError('Invalid trip start')
+        if trip.get('current_trip_id') is not None and (not isinstance(trip['current_trip_id'], str) or not 1 <= len(trip['current_trip_id']) <= 128):
+            raise ValueError('Invalid trip identity')
         completed = trip.get('last_completed_trip')
         if completed is not None and (not isinstance(completed, dict) or instant(completed.get('end')) is None or
                                       not isinstance(completed.get('id'), str) or len(completed['id']) > 128):
@@ -694,7 +698,7 @@ def create_app(config, ha=None):
         backend.authorize_owner(request)
         value = await body(request)
         runtime = backend.runtime
-        if action in ('car_automations', 'car_automations_update', 'car_automations_status'):
+        if action in ('car_automations', 'car_automations_update', 'car_automations_status', 'car_automations_trip_update'):
             if action == 'car_automations_status' and value.get('visible') is True:
                 if isinstance(backend.ha, Providers):
                     from .rules import CAR, CABLE, LIMIT, AMPS
@@ -702,6 +706,13 @@ def create_app(config, ha=None):
                 else:
                     await backend.ha.refresh_active(int(time.time() * 1000) + 5000)
             async with backend.admin_lock:
+                if action == 'car_automations_trip_update':
+                    if not backend.rules:
+                        raise HTTPException(409, 'Car automations are disabled')
+                    try:
+                        return await backend.rules.work.update(value)
+                    except ValueError as exc:
+                        raise HTTPException(400, str(exc)) from exc
                 if action == 'car_automations_update':
                     return await backend.car_automations.update(value)
                 if action == 'car_automations_status':

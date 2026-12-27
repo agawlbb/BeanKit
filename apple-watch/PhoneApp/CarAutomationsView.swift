@@ -28,6 +28,7 @@ private struct ChargingStatus: Decodable {
     let observed_at: String?
     let car_timezone: String?
     let charging: Charging?
+    let work_trip: WorkChargingTrip?
 }
 
 struct CarAutomationsView: View {
@@ -47,6 +48,10 @@ struct CarAutomationsView: View {
     @State private var saving = false
     @State private var loading = false
     @State private var discardForReload = false
+    @State private var editingOffset = false
+    @State private var offsetInput = ""
+    @State private var offsetTrip: WorkChargingTrip?
+    @State private var updatingTrip = false
     private var dirty: Bool { saved != nil && draft != saved?.settings }
     private var editorDirty: Bool { field.map { parsedInput != draft[$0.section]?[$0.key] } ?? false }
     private var active: Bool { navigation.page == .carAutomations && phase == .active }
@@ -69,10 +74,14 @@ struct CarAutomationsView: View {
                     if status.visible { statusSection(status) }
                     else { Section("Charging plan") { Text("No charging plan to display").foregroundStyle(.secondary) } }
                 } else { Section("Charging plan") { ProgressView("Loading status…") } }
+                Section {
+                    statusRow("Current charge", percent(status?.charging?.battery_percent))
+                    statusRow("Set limit", percent(status?.charging?.limit_percent))
+                }
                 if let saved {
                     if !saved.enabled { Section { Label("Car automations are disabled", systemImage: "pause.circle").foregroundStyle(.secondary) } }
                     settingsSection("pre_trip", title: "Home · Before trip", footer: "The lowest current or forecast temperature during charging determines the limit. Missing weather or current uses the highest limit and longest time.")
-                    settingsSection("trip_end", title: "Work · Before trip end", footer: "Low current starts charging earlier. Cold conditions take priority over cool conditions. Missing weather or current uses the highest limit and longest time.")
+                    settingsSection("trip_end", title: "Work · Before trip end", footer: "The trip’s charging test determines when to change the limit. Cold conditions take priority over cool conditions.")
                 } else if loading { Section { ProgressView("Loading settings…") } }
                 if !error.isEmpty {
                     Text(error).foregroundStyle(.red)
@@ -115,6 +124,26 @@ struct CarAutomationsView: View {
                     }
             }.phoneSheet().interactiveDismissDisabled(editorDirty)
         }
+        .sheet(isPresented: $editingOffset) {
+            NavigationStack {
+                Form {
+                    LabeledContent("Start before departure") {
+                        TextField("Hours", text: $offsetInput).keyboardType(.decimalPad)
+                            .accessibilityIdentifier("charging.offset.value")
+                        Text("hours")
+                    }
+                }
+                .navigationTitle("Start before departure")
+                .phoneMenu()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editingOffset = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { Task { await updateTrip(offsetHours: parsedOffset) } }
+                            .disabled(parsedOffset == nil || updatingTrip)
+                    }
+                }
+            }.phoneSheet()
+        }
         .onChange(of: server.owner?.url) { _, _ in statusWork?.cancel(); saved = nil; draft = [:]; status = nil }
         .onChange(of: active) { _, visible in if !visible { statusWork?.cancel() } }
         .onDisappear { statusWork?.cancel() }
@@ -136,6 +165,10 @@ struct CarAutomationsView: View {
 
     private var parsedInput: Double? {
         guard let value = try? Double(input, format: .number), value.isFinite else { return nil }
+        return value
+    }
+    private var parsedOffset: Double? {
+        guard let value = try? Double(offsetInput, format: .number), value.isFinite, value > 0, value <= 168 else { return nil }
         return value
     }
 
@@ -182,46 +215,56 @@ struct CarAutomationsView: View {
             if !value.available { Text("Trip status unavailable").foregroundStyle(.secondary) }
             else {
                 if let trip = date(value.trip_time) { statusRow(value.kind == "pre_trip" ? "Trip starts" : "Trip ends", time(trip)) }
-                statusRow("Planned charge limit", percent(value.target_percent))
-                if let planned = date(value.planned_at) {
-                    statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
-                } else { statusRow("Charging starts", "Unavailable") }
-            }
-        }
-        if value.available {
-            Section {
-                if value.at_location == true {
-                    if let charging = value.charging {
-                        if charging.state == "Charging" {
-                            statusRow("Charging", "In progress")
-                            statusRow("Battery", percent(charging.battery_percent))
-                            statusRow("Current charge limit", percent(charging.limit_percent))
-                            if let completion = date(charging.completion_at), let zone = value.car_timezone.flatMap(TimeZone.init(identifier:)) {
-                                statusRow("Estimated completion", time(completion, zone: zone, showZone: true))
-                            } else { statusRow("Estimated completion", "Unavailable") }
-                        } else if charging.state == "Complete" {
-                            statusRow("Charging", "Complete")
-                            statusRow("Battery", percent(charging.battery_percent))
-                            statusRow("Current charge limit", percent(charging.limit_percent))
-                        } else { statusRow("Charging", charging.state == nil ? "Unavailable" : "Not charging") }
-                    } else { statusRow("Charging", "Unavailable") }
-                }
-                let home = value.kind == "pre_trip"
-                statusRow("Location", value.at_location.map { $0 ? (home ? "Home" : "Work") : (home ? "Away from home" : "Away from work") } ?? "Unavailable")
-                statusRow("Plug connection", value.plugged_in.map { $0 ? "Connected" : "Disconnected" } ?? "Unavailable")
-                statusRow("Available current", value.available_amps.map { $0.formatted() + " A" } ?? "Unavailable")
-                if let temperature = value.temperature {
-                    statusRow("Temperature", "\(temperature.temperature_f.formatted(.number.precision(.fractionLength(0...1))))°F · \(temperature.source == "forecast" ? "Forecast" : "Current")")
-                } else { statusRow("Temperature", "Unavailable") }
-            } header: { Text("Car status") } footer: {
-                if let stamp = date(value.observed_at) {
-                    Text("Updated \(stamp, style: .relative) ago")
+                if let trip = value.work_trip {
+                    if trip.disabled { Text("Disabled for this trip") }
+                    else {
+                        if trip.showsTest, let test = date(trip.test_at) {
+                            statusRow("Charging test", ChargingStartTime.string(test, locale: deviceLocale, timeZone: deviceTimeZone))
+                        } else if trip.showsChargeChange, let planned = date(trip.planned_at) {
+                            statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
+                        }
+                        if trip.canEditOffset, let minutes = trip.offset_minutes {
+                            Button {
+                                offsetTrip = trip
+                                offsetInput = (minutes / 60).formatted(.number.grouping(.never).precision(.fractionLength(0...4)))
+                                editingOffset = true
+                            } label: { statusRow("Start before departure", Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes]))) }
+                            .accessibilityIdentifier("charging.offset")
+                        }
+                        Button("Disable for this trip", role: .destructive) {
+                            offsetTrip = trip
+                            Task { await updateTrip(disable: true) }
+                        }.disabled(updatingTrip)
+                    }
+                } else if value.kind == "pre_trip" {
+                    statusRow("Planned charge limit", percent(value.target_percent))
+                    if let planned = date(value.planned_at) {
+                        statusRow("Charging starts", ChargingStartTime.string(planned, locale: deviceLocale, timeZone: deviceTimeZone))
+                    }
                 }
             }
         }
     }
     private func statusRow(_ label: String, _ value: String) -> some View {
         LabeledContent(label) { Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+    }
+    @MainActor private func updateTrip(disable: Bool = false, offsetHours: Double? = nil) async {
+        guard let trip = offsetTrip, let original = server.owner, !updatingTrip else { return }
+        updatingTrip = true; defer { updatingTrip = false }
+        var body: [String: Any] = ["trip_id": trip.trip_id, "revision": trip.revision]
+        if disable { body["disable"] = true }
+        else if let offsetHours { body["offset_minutes"] = offsetHours * 60 }
+        else { return }
+        do {
+            let response = try await server.request("car_automations_trip_update", body)
+            guard server.owner?.url == original.url, server.owner?.token == original.token else { return }
+            status = try JSONDecoder().decode(ChargingStatus.self, from: JSONSerialization.data(withJSONObject: response))
+            editingOffset = false; offsetTrip = nil; error = ""
+        } catch {
+            if server.owner?.url == original.url && server.owner?.token == original.token {
+                error = "Could not update this trip. Refresh and try again."
+            }
+        }
     }
     private func percent(_ value: Double?) -> String { value.map { $0.formatted() + "%" } ?? "—" }
     private func date(_ value: String?) -> Date? {

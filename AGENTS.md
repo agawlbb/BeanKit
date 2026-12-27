@@ -1,5 +1,28 @@
 # Unified BeanKit repository
 
+## Measured work charging — December 27, 2026
+
+Work charging uses durable one-shot timers, never schedule polling. Test 48 hours
+before trip end for trips >=60 hours, 24 hours before end for trips >=36 hours,
+otherwise six hours after trip start. Use the nearest valid Work forecast to trip
+end minus 5°F to select the test limit; missing forecasts use the highest limit.
+Save the original limit before dispatch, confirm charging, wait five minutes, read
+a fresh matching remaining-time estimate and add 20%. Restore the original limit,
+preserving intervening manual changes. Failure notifies once and uses an editable
+12-hour offset. At a 60% limit and <=58% battery, skip testing and immediately set
+the return limit. Actual return-limit selection retains the existing policy,
+without the test temperature adjustment. Never explicitly start charging.
+
+Before an outcome show the scheduled test time; afterward show the charge-change
+time and editable trip-only offset. Use device-local weekday/time/time-zone labels.
+No previous-trip offset or pre-test offset display. Show only current charge and
+set limit as vehicle status. Disable for this trip cancels tests, restoration,
+limit/current adjustments and return climate; leave the current limit untouched.
+Keep Sentry-on automation. Persist the trip disable across restart/end revisions,
+including return-event suppression; the next trip runs normally. FlightSync owns
+stable active trip identity/start/end. This supersedes older work timing rules.
+Implementation is authorized; deployment and app builds/releases need new requests.
+
 ## Messages and watch navigation — December 15, 2026
 
 The owner approved marking the phone inbox read whenever Messages is visible,

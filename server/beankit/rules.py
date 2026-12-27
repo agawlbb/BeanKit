@@ -56,7 +56,7 @@ def distance(a, b):
 
 
 class Rules:
-    dependencies = {CAR, CABLE, LIMIT, AMPS, 'zone.home', 'zone.work_parking',
+    dependencies = {CAR, CABLE, LIMIT, AMPS, 'sensor.baby_blue_battery', 'zone.home', 'zone.work_parking',
                     'weather.kgvl', 'weather.nws_35_214_80_943_kclt',
                     'climate.baby_blue_climate', 'switch.baby_blue_sentry_mode'}
     def __init__(self, backend):
@@ -72,6 +72,8 @@ class Rules:
         self.changes = Changes()
         self.tick_lock = asyncio.Lock()
         self.alert_lock = asyncio.Lock()
+        from .work_charging import WorkCharging
+        self.work = WorkCharging(self)
 
     async def start(self):
         self.state = await self.b.db.store('rules').async_load() or {'seen': {}, 'jobs': {}}
@@ -90,10 +92,12 @@ class Rules:
         self.task = asyncio.create_task(self.run())
 
     async def close(self):
-        self.task.cancel()
+        await self.work.close()
+        if self.task:
+            self.task.cancel()
         for t in self.jobs.values():
             t.cancel()
-        await asyncio.gather(self.task, *self.jobs.values(), return_exceptions=True)
+        await asyncio.gather(*([self.task] if self.task else []), *self.jobs.values(), return_exceptions=True)
         await self.save()
 
     async def save(self):
@@ -164,7 +168,7 @@ class Rules:
         await self.save()
         return True
 
-    async def schedule(self, key, actions, guard, title, success=None):
+    async def schedule(self, key, actions, guard, title, success=None, *, work_trip_id=None, sentry_only=False):
         if key.startswith(('home:', 'work:')):
             key = ':'.join(key.split(':')[:2])
         charging = key.startswith(('home:', 'work:'))
@@ -186,6 +190,8 @@ class Rules:
         self.state['jobs'][identity].update(trip_field=field, trip_value=trip.get(field))
         self.state['jobs'][identity]['at_least'] = key.startswith(('home:', 'amps:'))
         job = self.state['jobs'][identity]
+        if work_trip_id:
+            job.update(work_trip_id=work_trip_id, sentry_only=sentry_only)
         job['preparation'] = key.startswith(('home:', 'work:'))
         job['key'] = key
         if job['preparation']:
@@ -213,12 +219,19 @@ class Rules:
     def context(self, job):
         if job.get('superseded'):
             return False
+        if job.get('work_trip_id') and not job.get('sentry_only') and self.work.blocked(job['work_trip_id']):
+            return False
+        if job.get('work_trip_id') and job.get('key', '').startswith('amps:') and job['work_trip_id'] != self.work.identity():
+            return False
         watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
         if not watch or hashlib.sha256(watch['secret'].encode()).hexdigest() != job['watch_hash']:
             return False
         if hasattr(self.b.ha, 'binding') and any(self.b.ha.binding(e) != v for e, v in job.get('provider_bindings', {}).items()):
             return False
         snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
+        if job.get('work_trip_id') and job.get('preparation'):
+            record = self.work.records.get(job['work_trip_id'])
+            return bool(record and self.work.allowed(record))
         if job.get('preparation'):
             trip = snapshot.get('trip_status', {})
             latest = (trip.get('next_trip_start') if job['key'].startswith('home:')
@@ -244,7 +257,7 @@ class Rules:
     async def refresh(self, deadline):
         if hasattr(self.b.ha, 'refresh_active'):
             if hasattr(self.b.ha, 'bindings'):
-                await self.b.ha.refresh_active(int(deadline * 1000), [CAR, CABLE, LIMIT, AMPS])
+                await self.b.ha.refresh_active(int(deadline * 1000), [CAR, CABLE, LIMIT, AMPS, 'sensor.baby_blue_battery'])
             else:
                 await self.b.ha.refresh_active(int(deadline * 1000))
 
@@ -289,7 +302,7 @@ class Rules:
             await self.execute_charge(identity)
             return
         def valid():
-            if job.get('superseded'):
+            if self.context(job) is False:
                 return False
             snapshot = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
             watch = self.b.runtime['manager'].watches.get(self.b.config['rules']['watch_id'])
@@ -395,6 +408,9 @@ class Rules:
         return separation is not None and radius is not None and separation <= radius
 
     async def plan_charge(self, kind, end, now):
+        if kind == 'trip_end':
+            await self.work.sync(self.b.flight_snapshot(self.b.config['rules']['watch_id']).get('trip_status', {}))
+            return
         projection = self.b.car_automations.prepare(kind, end, self.b.car_automations.amperage())
         planned = instant(projection['planned_at'])
         plans = self.state.setdefault('charge_plans', {})
@@ -431,6 +447,8 @@ class Rules:
             if self.context(job) is False:
                 job['status'] = 'cancelled'
                 return
+            if job.get('work_trip_id'):
+                end = self.work.records[job['work_trip_id']]['end']
             if end and time.time() >= end:
                 job['status'] = 'unconfirmed'
                 await self.notify('charge:' + job['trip_value'], job['title'],
@@ -488,6 +506,8 @@ class Rules:
                 return
             await self.notify('charge:' + job['trip_value'], job['title'],
                               'Blue Car charge limit could not be set. BeanKit will retry. Please check the car.')
+            if job.get('work_trip_id'):
+                job.update(status='pending', not_before=time.time() + 15)
             for plan in self.state.get('charge_plans', {}).values():
                 if plan.get('job') == identity:
                     plan.pop('job')
@@ -522,21 +542,31 @@ class Rules:
         self.connected = True
         data = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
         trip = data.get('trip_status', {})
+        completed_trip = self.work.current()
+        await self.work.sync(trip)
         on = trip.get('on_trip')
         if type(on) is not bool:
             for kind, plan in list(self.state.get('charge_plans', {}).items()):
                 end = instant(plan['end'])
-                if end and end > now:
+                if kind == 'pre_trip' and end and end > now:
                     await self.plan_charge(kind, end, now)
             return
         previous = self.state.get('on_trip')
         if type(on) is bool:
             self.state['on_trip'] = on
             if previous is True and not on and data.get('available') and self.b.ha.ready and self.parked('zone.work_parking'):
-                await self.schedule('return:'+str(data.get('trip_status_event', {}).get('id', data.get('generation'))),
-                    [self.action('climate.baby_blue_climate', 'heat_cool', 'climate', 'set_hvac_mode', 'hvac_mode'),
-                     {**self.action('switch.baby_blue_sentry_mode', 'on', 'switch', 'turn_on', 'unused'), 'best_effort': True}],
-                    'zone.work_parking', 'Baby Blue climate', 'Baby Blue’s climate is on and the car is getting ready for your drive home.')
+                identity = (completed_trip or {}).get('id') or self.state.get('active_work_trip')
+                event = str(data.get('trip_status_event', {}).get('id', data.get('generation')))
+                await self.schedule('return:' + event + ':sentry',
+                    [self.action('switch.baby_blue_sentry_mode', 'on', 'switch', 'turn_on', 'unused')],
+                    'zone.work_parking', 'Baby Blue Sentry', work_trip_id=identity, sentry_only=True)
+                if not identity or not self.work.blocked(identity):
+                    await self.schedule('return:' + event + ':climate',
+                        [self.action('climate.baby_blue_climate', 'heat_cool', 'climate', 'set_hvac_mode', 'hvac_mode')],
+                        'zone.work_parking', 'Baby Blue climate', 'Baby Blue’s climate is on and the car is getting ready for your drive home.',
+                        work_trip_id=identity)
+        if trip.get('on_trip') is True and self.work.identity(trip):
+            self.state['active_work_trip'] = self.work.identity(trip)
         start, end = instant(trip.get('next_trip_start')), instant(trip.get('current_trip_end') or trip.get('next_trip_end'))
         if on is False and start and 0 < start - now:
             await self.plan_charge('pre_trip', start, now)
@@ -548,7 +578,8 @@ class Rules:
             from .providers import available_current
             maximum = available_current(cached_work)
             current = number(cached_work.get('charge_current_request'))
-        if on is True and end and 0 < end-now <= 86400:
+        work_id = self.work.identity(trip)
+        if on is True and end and 0 < end-now <= 86400 and (not work_id or not self.work.blocked(work_id)):
             monitor = self.state.setdefault('monitors', {}).setdefault(str(end), {'next': now, 'stopped': False})
             if not monitor['stopped'] and now >= monitor['next']:
                 monitor['next'] = now + 300
@@ -562,9 +593,7 @@ class Rules:
                     maximum = number(amps.attributes.get('max')) if amps else maximum
                     current = number(amps.state) if amps else current
                     if maximum and current is not None and maximum > current:
-                        await self.schedule(f'amps:{end}:{maximum}', [self.action(AMPS, maximum)], 'zone.work_parking', 'Baby Blue charging current')
-        if on is True and end and end > now:
-            await self.plan_charge('trip_end', end, now)
+                        await self.schedule(f'amps:{end}:{maximum}', [self.action(AMPS, maximum)], 'zone.work_parking', 'Baby Blue charging current', work_trip_id=work_id)
 
     def deadlines(self):
         now = time.time()
@@ -578,7 +607,7 @@ class Rules:
         if completed:
             dates.append(completed + 3601)
         if end and trip.get('on_trip') is True:
-            dates += [end - hours * 3600 for hours in (24, settings['trip_end']['hours_before'], settings['trip_end']['low_amps_hours_before'])]
+            dates += [end - 24 * 3600]
             dates.append(end)
             monitor = self.state.get('monitors', {}).get(str(end))
             if monitor and not monitor['stopped'] and end > now:
@@ -604,11 +633,11 @@ class Rules:
         if not hasattr(self.b.ha, 'weather_checked') or not self.b.ha.weather.get('enabled'):
             return False
         status = self.b.car_automations.status()
-        if status.get('visible') and status.get('available'):
+        if status.get('visible') and status.get('available') and status.get('kind') == 'pre_trip':
             return True
         trip = self.b.flight_snapshot(self.b.config['rules']['watch_id']).get('trip_status', {})
         for job in self.state['jobs'].values():
-            if job.get('preparation') and job['status'] in ('pending', 'completed') and self.context(job) is True:
+            if job.get('key', '').startswith('home:') and job.get('preparation') and job['status'] in ('pending', 'completed') and self.context(job) is True:
                 end = instant(trip.get(job['trip_field']))
                 if end and time.time() < end:
                     return True

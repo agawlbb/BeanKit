@@ -22,8 +22,7 @@ public struct ChargingRuleField: Identifiable, Equatable, Sendable {
     public static func fields(_ section: String) -> [Self] {
         let common = [("hours_before", "Start before trip"), ("base_percent", "Normal charge limit")]
         let definitions = section == "pre_trip" ? common + [("cold_temperature_f", "Cold at or below"), ("cold_percent", "Cold charge limit")] : [
-            ("hours_before", "Start before trip ends"), ("low_amps_threshold", "Low current at or below"),
-            ("low_amps_hours_before", "Start earlier with low current"), ("base_percent", "Normal charge limit"),
+            ("base_percent", "Normal charge limit"),
             ("cool_temperature_f", "Cool at or below"), ("cool_percent", "Cool charge limit"),
             ("cold_temperature_f", "Cold at or below"), ("cold_percent", "Cold charge limit")]
         return definitions.map { Self(section: section, key: $0.0, title: $0.1) }
@@ -37,7 +36,6 @@ public struct ChargingRuleField: Identifiable, Equatable, Sendable {
         if limits != limits.sorted() { errors.append("Colder conditions must use the same or a higher charge limit.") }
         if section == "trip_end" {
             if values["cold_temperature_f"]! >= values["cool_temperature_f"]! { errors.append("Cold temperature must be below cool temperature.") }
-            if values["low_amps_hours_before"]! < values["hours_before"]! { errors.append("Low-current charging must start at least as early as normal charging.") }
         }
         return errors
     }

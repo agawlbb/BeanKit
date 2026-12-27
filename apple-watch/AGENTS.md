@@ -1,5 +1,18 @@
 ## Product scope
 
+## Work charging timers and minimal status — December 27, 2026
+
+Car Automations shows the scheduled Charging test time before the trip's test
+outcome, then Charging starts and an editable departure offset afterward. Use
+device-local weekday/time/time-zone labels. Never display an offset before an
+outcome or carry a prior trip's offset into a new trip. Current charge and Set
+limit are the only vehicle-status rows; remove the expanded Car status section.
+Disable for this trip stops all remaining trip automations except Sentry-on,
+leaves any temporary limit untouched and persists through trip revisions/restarts.
+The next trip runs normally. Use server revision checks and scoped foreground
+events; screen reads never authorize wakes. Root AGENTS.md owns timer/test policy.
+Source implementation is authorized; deployment/app build/release is not.
+
 ## Phone UI and watch navigation — December 15, 2026
 
 Messages becoming visible reads the entire inbox, including subsequent visible

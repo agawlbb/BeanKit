@@ -441,6 +441,15 @@ class Providers:
                     self.weather_data[station + ':forecast'] = forecast
                 self.weather_checked[station + ':forecast'] = time.time()
 
+    def temperature_nearest(self, station, when):
+        forecast = self.weather_data.get(station + ':forecast', {}).get('properties', {})
+        choices = []
+        for period in forecast_periods(forecast):
+            value = numeric(period['temperature'])
+            value = value * 9 / 5 + 32 if period['temperatureUnit'] == 'C' else value
+            choices.append((abs(timestamp(period['startTime']) - when), value))
+        return min(choices)[1] if choices else None
+
     def temperature_window(self, station, start, end, *, include_completeness=False):
         choices = []
         obs = self.weather_data.get(station, {}).get('properties', {})

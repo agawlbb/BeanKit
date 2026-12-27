@@ -27,9 +27,9 @@ def weather(provider, station, now, end, current=65, forecast=65):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('kind,amps,current,forecast,expected,hours', [
     ('pre_trip', 32, 65, 65, 95, 11), ('pre_trip', 32, 65, 45, 100, 11),
-    ('trip_end', 32, 65, 65, 90, 5), ('trip_end', 32, 65, 45, 95, 5),
-    ('trip_end', 32, 65, 38, 100, 5), ('trip_end', 16, 65, 65, 90, 11),
-    ('trip_end', 20, 65, 45, 95, 11), ('trip_end', None, 65, 65, 100, 11),
+    ('trip_end', 32, 65, 65, 90, 6), ('trip_end', 32, 65, 45, 95, 6),
+    ('trip_end', 32, 65, 38, 100, 6), ('trip_end', 16, 65, 65, 90, 6),
+    ('trip_end', 20, 65, 45, 95, 6), ('trip_end', None, 65, 65, 100, 6),
 ])
 async def test_complete_weather_and_capacity_select_the_limit_and_time(service, tmp_path, kind, amps, current, forecast, expected, hours):
     b, _, _ = service
@@ -37,7 +37,7 @@ async def test_complete_weather_and_capacity_select_the_limit_and_time(service, 
     now = float(int(time.time()))
     end = now + 20 * 3600
     weather(p, 'KGVL' if kind == 'pre_trip' else 'KCLT', now, end, current, forecast)
-    result = b.car_automations.prepare(kind, end, amps)
+    result = b.car_automations.prepare(kind, end, amps, start=end - hours * 3600 if kind == 'trip_end' else None)
     assert result['target_percent'] == expected
     assert datetime.fromisoformat(result['planned_at']).timestamp() == end - hours * 3600
     p.json.assert_not_awaited()
@@ -64,10 +64,10 @@ async def test_missing_or_ambiguous_data_always_chooses_higher_and_earlier(servi
         p.weather_data['KCLT']['properties']['temperature']['unitCode'] = 'unknown'
     else:
         amps = None
-    result = b.car_automations.prepare('trip_end', end, amps)
+    result = b.car_automations.prepare('trip_end', end, amps, start=end - 6 * 3600)
     assert result['conservative']
     assert result['target_percent'] == 100
-    assert datetime.fromisoformat(result['planned_at']).timestamp() == end - 11 * 3600
+    assert datetime.fromisoformat(result['planned_at']).timestamp() == end - 6 * 3600
 
 
 @pytest.mark.asyncio
@@ -81,7 +81,7 @@ async def test_home_sends_without_location_cable_telemetry_or_related_settings_r
     await r.tick()
     identity = next(iter(r.state['jobs']))
     b.car_automations.record['revision'] += 1
-    b.car_automations.record['settings']['trip_end']['hours_before'] = 6
+    b.car_automations.record['settings']['trip_end']['base_percent'] = 91
     await r.execute(identity)
     assert r.state['jobs'][identity]['status'] == 'completed'
     commands = [call for call in p.json.await_args_list if call.args[1].endswith('/command/set_charge_limit')]
@@ -114,7 +114,7 @@ async def test_work_uses_current_trip_end_and_waits_for_last_known_work_location
     trip = {'on_trip': True, 'current_trip_end': iso(now+3600), 'next_trip_end': iso(now+48*3600)}
     b.flight_snapshot = lambda _: {'available': True, 'trip_status': trip}
     r = Rules(b); r.state = {'jobs': {}, 'seen': {}}
-    await r.tick()
+    await r.schedule('work:' + trip['current_trip_end'], [r.action(LIMIT, 100)], 'zone.work_parking', 'Charging')
     identity = next(iter(r.state['jobs']))
     await r.execute(identity)
     assert r.state['jobs'][identity]['waiting_for_work']
@@ -196,19 +196,19 @@ async def test_conservative_started_plan_stays_higher_and_screen_matches_it(serv
     car['raw']['charge_state']['charger_pilot_current'] = 32
     r = Rules(b); r.state = {'jobs': {}, 'seen': {}}; b.rules = r
     await r.tick()
-    assert len(r.state['jobs']) == 1
+    assert not r.state['jobs']
     weather(p, 'KCLT', now, end)
     await r.tick()
     status = b.car_automations.status()
     b.rules = None
-    assert status['target_percent'] == 100
-    assert datetime.fromisoformat(status['planned_at']).timestamp() == end - 11 * 3600
-    assert len(r.state['jobs']) == 1
+    assert status['target_percent'] == 90
+    assert status['planned_at'] is None  # no result from a trip test yet
+    assert not r.state['jobs']
     p.json.assert_not_awaited()
 
 
 @pytest.mark.asyncio
-async def test_configured_work_start_is_not_limited_to_24_hour_monitor_window(service, tmp_path):
+async def test_legacy_work_timing_cannot_reactivate_the_old_schedule(service, tmp_path):
     b, _, _ = service
     p, car = await direct(b, tmp_path)
     now = float(int(time.time()))
@@ -219,8 +219,7 @@ async def test_configured_work_start_is_not_limited_to_24_hour_monitor_window(se
     b.flight_snapshot = lambda _: {'available': True, 'trip_status': {'on_trip': True, 'current_trip_end': iso(end)}}
     r = Rules(b); r.state = {'jobs': {}, 'seen': {}}
     await r.tick()
-    assert len(r.state['jobs']) == 1
-    assert next(iter(r.state['jobs'].values()))['actions'][0]['value'] == 90
+    assert not r.state['jobs']
     p.json.assert_not_awaited()
 
 

@@ -1,3 +1,37 @@
+# Measured work charging — December 27, 2026, source only
+
+Work preparation now uses persisted trip-scoped one-shot test and limit-change
+timers. Trip durations >=60 hours test 48 hours before end; >=36 hours test 24
+hours before end; shorter trips test six hours after start. Input events rearm
+changed deadlines; no recurring work schedule or weather scan is added. Overdue
+tests run once while active. Recovery preserves test phases and original limits.
+
+The test uses the valid KCLT forecast nearest trip end minus 5°F (colder on ties;
+highest configured limit if unavailable), confirms charging, waits five minutes,
+and adds 20% to a fresh remaining-time estimate. The original limit is restored
+unless manually changed or the trip disabled. Failure notifies once and selects
+an editable 12-hour offset. A 60% limit with <=58% battery skips the test and sets
+the return limit immediately. Actual charging retains the existing temperature/
+capacity fallback policy; no explicit start-charging command is added.
+
+`car_automations_status` adds nullable `work_trip` with `trip_id`, `revision`,
+`disabled`, `phase`, `source`, `test_at`, `planned_at`, and `offset_minutes`.
+`POST /v1/owner/car_automations_trip_update` takes `trip_id`, `revision`, and
+either `disable: true` or `offset_minutes` (>0 through 10080). Before an outcome
+there is no offset/start time. Disabling cancels all pending trip tests, restores,
+limit/current changes and return climate, while Sentry stays enabled; current
+vehicle settings remain untouched. Trip-end revisions cannot clear the disable.
+The next trip starts fresh. Reads expose current charge/limit even without a trip.
+Retired work timing fields are ignored on migration/legacy writes.
+
+Delivery requires the FlightSync feed additions `current_trip_id` and
+`current_trip_start`, alongside `current_trip_end`. Deploy FlightSync first, then
+BeanKit, and release the updated phone UI together. Until the feed supplies trip
+identity/start, retired work limit rules remain disabled. Existing home charging,
+work-current monitoring and manual command handling remain separate. Old apps
+retain home settings/status compatibility but cannot edit the new offset/disable.
+Server deployment and app build/release have not been requested for this change.
+
 # Fan direction — December 24, 2026, deployed
 
 The owner requested server deployment and app release. Source `e73819e` is
