@@ -1,3 +1,43 @@
+## Calendar meals — server deployment December 27, 2026
+
+The owner requested server deployment and an app release. FlightSync source
+`e18b0c4` and BeanKit `35a8665` are deployed as `flightsync:vm-e18b0c4` and
+`beankit:vm-35a8665`; infrastructure `fae3b05` changes only their image pins.
+Calendar details show a full meal after departure gate; BeanKit receives the same
+canonical calendar meal and validates its optional string field. The updated
+flight tile abbreviates breakfast/lunch/dinner/midnight as B/L/D/M on the gate
+line, hiding missing and completed meals.
+
+Both healthy, zero restarts/OOM, unchanged runtime policy fingerprints, all 14
+unrelated container identities/start/restart/OOM states unchanged. Live
+authenticated FlightSync and fresh BeanKit stored flight digests agree and
+contain meal fields. Public HTTPS health/sync-health 200; calendar fresh and HA
+connected. All 88/32 shipped source files match their respective source commits
+(excluding BeanKit build-only pinned requirements). Python 3.13.18 and 51/33
+package versions match preflight. Normal repository Dockerfiles built on the
+bounded VM worker; BeanKit requirements pinned to deployed public versions.
+Exact-image offline tests at production limits: FlightSync 143 checks (142 pass,
+optional MariaDB skip), BeanKit API 25 pass. Existing development MariaDB test
+tables were preserved when its guard prevented a destructive fixture reset.
+No provider test, physical command or synthetic notification was submitted.
+
+VPS staging `/home/debian/.deploy-meals`, `.deploy-meals.ext4` and both
+`.compose.meals.next` candidates removed; superseded unreferenced
+`vm-0ea6734`/`vm-ae84b56` images removed. See
+[FlightSync deployment record](../../FlightSync/docs/DEPLOYMENT.md) and
+[BeanKit app release](../apple-watch/RELEASE.md) for delivery status.
+
+BeanKit phone/watch 0.24.1 (68), source `35a8665`, tag `v0.24.1-build68`,
+is released and independently verified VALID/IN_BETA_TESTING in the existing
+Internal group. Standard-runner Core validation `52136282957` passed 214/65
+BeanKitCore/AlarmCore tests and all SDK checks; release `52136452586` passed
+signing/upload/processing/group checks. Its processing artifact was deleted;
+both runs retain zero artifacts. No deployment or app build remains pending.
+
+VM FlightSync `build/meal-release`, `.meal-release.ext4`, `.meal-loop`, both
+namespace mounts and task builder state are absent. Shared builder restored/
+stopped, local verification images removed; VM 131 GiB/VPS 32 GiB free.
+
 # Charge-test wake correction — December 27, 2026
 
 The owner authorized the correction, server deployment and one corrective physical

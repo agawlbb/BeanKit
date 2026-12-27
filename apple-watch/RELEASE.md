@@ -1,3 +1,39 @@
+# Calendar meals — 0.24.1 (68), released
+
+The owner requested implementation, server deployment and app release on December
+27. Flight tiles show the calendar meal beside the departure gate as Meal: B/L/D/M
+for breakfast/lunch/dinner/midnight. Missing/unrecognized meals and completed
+flights hide it. The optional meal survives phone/watch and offline snapshots;
+older snapshots remain readable. FlightSync calendar details show the full meal
+on a separate line after departure gate. Existing flight progress/selection and
+BeanKit completion presentation are unchanged.
+
+Finished and verified in the existing Internal TestFlight group. Release source
+`35a866584798c554c180ff64f3fb18eeef88423b`, tag `v0.24.1-build68`.
+[Core validation 52136282957](https://github.com/agawlbb/BeanKit/actions/runs/52136282957)
+passed 214 BeanKitCore tests, 65 AlarmCore tests and watch/phone/extension/
+complication SDK checks.
+[TestFlight release 52136452586](https://github.com/agawlbb/BeanKit/actions/runs/52136452586)
+passed the exact-source validation gate, signed archive/export, deep signatures,
+production APNs/App Groups, upload, Apple processing/group checks and temporary
+signing cleanup. Both used standard `xcode-27`; no paid runner was selected.
+
+Independent Apple reads confirm `47e5d7c7-f860-42e5-87fa-88d951b3d4e9` is
+0.24.1 (68), VALID, unexpired, usesNonExemptEncryption=false, IN_BETA_TESTING,
+automatic notifications enabled and assigned to the existing Internal group
+`b10514ca-fe63-46a3-bb49-fa216e5252e3`. Tester audience/external distribution
+were not changed. Update both phone and watch through TestFlight. Installed-watch
+visual fit remains a device check; automated validation does not establish it.
+
+Both servers were deployed and verified before app processing completed; see
+[server deployment](../server/README.md) and FlightSync docs/DEPLOYMENT.md.
+The processing artifact `17986954500` was removed after verification; both final
+runs retain zero artifacts. No local IPA/archive or signing material was retained.
+All bounded VM/VPS staging, test harnesses, image exports, disposable caches and
+local verification/superseded server images were removed. Permanent credentials
+and existing VM MariaDB test tables were preserved. No disposable task artifact
+retained and no deployment or app build remains pending.
+
 # Work charging timers — 0.24.0 (67), released
 
 Finished and verified December 27, 2026 after the owner's server deployment and
