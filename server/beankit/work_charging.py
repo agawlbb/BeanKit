@@ -317,7 +317,9 @@ class WorkCharging:
                     monitor['stopped'] = True
                 for job in self.r.state['jobs'].values():
                     if job.get('work_trip_id') == record['id'] and not job.get('sentry_only'):
-                        job.update(superseded=True, status='cancelled')
+                        job['superseded'] = True
+                        if job['status'] == 'pending':
+                            job['status'] = 'cancelled'
             else:
                 minutes = numeric(body.get('offset_minutes'))
                 if not record.get('outcome') or record.get('disabled') or minutes is None or not 0 < minutes <= 168 * 60:
@@ -326,7 +328,9 @@ class WorkCharging:
                 if record['phase'] == 'charging':
                     for job in self.r.state['jobs'].values():
                         if job.get('work_trip_id') == record['id'] and job.get('preparation'):
-                            job.update(superseded=True, status='cancelled')
+                            job['superseded'] = True
+                            if job['status'] == 'pending':
+                                job['status'] = 'cancelled'
                     record['phase'] = 'ready'
                 record.pop('resume_at', None)
             await self.changed(record)

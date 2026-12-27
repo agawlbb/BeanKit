@@ -314,3 +314,16 @@ async def test_manual_offset_reschedules_a_limit_change_already_waiting_for_work
     assert r.work.status()['planned_at'] == iso(record['end'] - 7200)
     await r.execute(identity)
     p.call_service.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_disabling_preserves_previously_completed_job_outcomes(service, tmp_path, monkeypatch):
+    b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
+    car['raw']['charge_state']['battery_level'] = 58
+    await r.work.run(record)
+    await r.work.run(record)
+    job = next(iter(r.state['jobs'].values()))
+    job['status'] = 'completed'
+    await r.work.update({'trip_id': record['id'], 'revision': record['revision'], 'disable': True})
+    assert job['status'] == 'completed'
+    assert job['superseded']
