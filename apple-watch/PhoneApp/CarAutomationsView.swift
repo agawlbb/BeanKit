@@ -265,7 +265,7 @@ struct CarAutomationsView: View {
             editingOffset = false; offsetTrip = nil; error = ""
         } catch {
             if server.owner?.url == original.url && server.owner?.token == original.token {
-                error = "Could not update this trip. Refresh and try again."
+                self.error = "Could not update this trip. Refresh and try again."
             }
         }
     }
