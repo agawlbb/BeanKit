@@ -13,7 +13,54 @@ failure state records only phase/reason/time; no continuous history is introduce
 An explicitly rearmed corrective attempt can notify independently of the earlier
 failed test. Restart, manual-limit preservation and trip disable still apply.
 FlightSync preserves its private charging identity across matching source alias/
-time revisions, without changing public schedule IDs. Deployment/live test pending.
+time revisions, without changing public schedule IDs.
+
+BeanKit `ae84b56` is deployed as `beankit:vm-ae84b56`, preceded by FlightSync
+`0ea6734` as `flightsync:vm-0ea6734`; infrastructure pin `8c43643`. Both healthy
+with zero restarts/OOM. Effective Compose differs only in image references;
+public image runtime environment, user, command, working directory and health
+configuration are unchanged. All 33/87 shipped files match source. Python 3.13.18
+and all 33/51 installed packages match the original public runtime exports.
+Public BeanKit health and FlightSync health/sync-health return 200. Fourteen
+unrelated containers retain identity/start/restart/OOM states.
+
+BeanKit's full source suite passed 582 checks before the attempt-notification
+addition; all 37 final focused charging checks pass in development and the exact
+192 MiB/no-swap/PIDs64 image. FlightSync's exact 256 MiB/no-swap/PIDs128 image
+completed 50 publisher/schedule checks (49 passed, one optional MariaDB skip). The
+broader development selection has 73 passes, one optional skip and one existing
+UTC Z/+00:00 formatting assertion failure in the diversion consumer test; the
+same failure was reproduced against unchanged deployed source. No database
+tables were deleted to run tests. All 27/61 application Python modules compile.
+
+The explicitly authorized live attempt
+`corrective-49136c49f0a44fcdb4393e47d7342bb6` completed successfully on the active
+trip. It woke the car, saved 60%, set/confirmed 100% and waited five minutes from
+charging confirmation (14:10:55Z through 14:15:55Z). Fresh estimate timestamp
+14:16:24Z reported 3,885 minutes (64h45m); both provider minute/hour fields agree.
+The specified 20% margin gives 4,662 minutes (77h42m), saved with source=measured
+and no failure, editable for this trip. Restore to 60% was dispatched at 14:16:30Z
+and the restoration phase completed. The calculated normal return-change time,
+December 26 00:01 EST, was already past, so its ordinary one-shot job immediately
+set 100% at December 27 09:16:45 EST and completed. Subsequent cached vehicle
+telemetry reports Charging, 100% limit and 12 A. The long estimate is the provider's
+reported value; it was not replaced with an invented shorter duration. No explicit
+start-charging command was used. This verifies one real test cycle, not every
+future condition or APNs receipt. No app change/build/release was needed.
+
+Cleanup verified: VPS `/home/debian/.deploy-work-test-correction` and both
+`.compose.work-test-correction.next` candidates are absent; unreferenced superseded
+`beankit:vm-8614564`/`flightsync:vm-3786b3f` images removed. VM
+`BeanKit/build/work-test-correction`, `.work-test-correction.ext4`, both namespace
+mounts, loop binding and `/dev/.work-test-correction/loop1` node/directory are
+absent. Contexts, exports, synthetic tests/dependencies, three pytest temporary
+directories, task builder state, local verification images and control/metadata
+files removed. Shared builder restored/stopped; VM 131 GiB/VPS 32 GiB free. No
+disposable task artifact retained; no deployment or app build remains pending.
+
+Image manifest `sha256:fbcb07f5d6bf68f72986adc0ad07b212c3653a0a2f9f13fe54dfdf9c88023f91`;
+config `sha256:691ce67ec46ed105cd145e8f18d178cd4f03cc3de41a45debde833e5377db491`;
+archive SHA-256 `6754b02f6f435e70cb1fffe09bee652d136707c294fd67fbb06b0dd0672858f3`.
 
 # Measured work charging — deployed December 27, 2026
 
