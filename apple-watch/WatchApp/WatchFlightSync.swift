@@ -27,7 +27,7 @@ extension Notification.Name { static let flightTripSaved = Notification.Name("fl
               value.generation > 0 else { return }
         if let trip = value.trip, (try? trip.validated()) == nil { return }
         if let old = UserDefaults.standard.data(forKey: key(c)),
-           let saved = try? JSONDecoder().decode(PhoneFlightSnapshot.self, from: old), saved.generation >= value.generation { return }
+           let saved = try? JSONDecoder().decode(PhoneFlightSnapshot.self, from: old), !value.shouldReplace(saved) { return }
         UserDefaults.standard.set(data, forKey: key(c))
         NotificationCenter.default.post(name: .flightTripSaved, object: nil)
     }
