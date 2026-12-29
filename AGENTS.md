@@ -16,11 +16,8 @@ without the test temperature adjustment. Never explicitly start charging.
 Before an outcome show the scheduled test time; afterward show the charge-change
 time and editable trip-only offset. Use device-local weekday/time/time-zone labels.
 No previous-trip offset or pre-test offset display. Show only current charge and
-set limit as vehicle status. Disable for this trip cancels tests, restoration,
-limit/current adjustments and return climate; leave the current limit untouched.
-Keep Sentry-on automation. Persist the trip disable across restart/end revisions,
-including return-event suppression; the next trip runs normally. FlightSync owns
-stable active trip identity/start/end. This supersedes older work timing rules.
+set limit as vehicle status. FlightSync owns stable active trip identity/start/end.
+This supersedes older work timing rules.
 Implementation is authorized; deployment and app builds/releases need new requests.
 
 ## Messages and watch navigation — December 15, 2026

@@ -93,7 +93,7 @@ class WorkCharging:
                 if record['phase'] == 'scheduled':
                     record['test_at'] = test_time(start, end)
                 await self.changed(record)
-        # Keep just the active/recent completed trips, including the disabled completion latch.
+        # Keep the active/recent completed trips and their charging settings.
         for old_id, record in list(self.records.items()):
             if old_id != identity and record['end'] < time.time() - 172800:
                 del self.records[old_id]
@@ -367,11 +367,8 @@ class WorkCharging:
                 raise HTTPException(409, 'Trip changed. Refresh before saving.')
             if body.get('disable') is True:
                 record.update(disabled=True, phase='disabled')
-                monitor = self.r.state.get('monitors', {}).get(str(record['end']))
-                if monitor:
-                    monitor['stopped'] = True
                 for job in self.r.state['jobs'].values():
-                    if job.get('work_trip_id') == record['id'] and not job.get('sentry_only'):
+                    if job.get('work_trip_id') == record['id'] and any(a['entity'] == LIMIT for a in job['actions']):
                         job['superseded'] = True
                         if job['status'] == 'pending':
                             job['status'] = 'cancelled'

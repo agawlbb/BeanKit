@@ -146,16 +146,28 @@ async def test_disable_survives_restart_and_prevents_adjustments(service, tmp_pa
 
 
 @pytest.mark.asyncio
-async def test_disable_preserves_sentry_and_new_trip_runs_normally(service, tmp_path, monkeypatch):
+async def test_disable_only_limits_preserves_return_current_and_next_trip(service, tmp_path, monkeypatch):
     b, r, p, car, clock, trip, record = await setup(service, tmp_path, monkeypatch)
     r.state['on_trip'] = True
     r.state['active_work_trip'] = record['id']
+    from server.beankit.rules import AMPS
+    r.state['monitors'] = {str(record['end']): {'next': clock[0] + 300, 'stopped': False}}
+    await r.schedule('amps:synthetic:20', [r.action(AMPS, 20)], 'zone.work_parking',
+                     'Synthetic current', work_trip_id=record['id'])
+    current_id = next(iter(r.state['jobs']))
+    await r.schedule('work:synthetic', [r.action(LIMIT, 100)], 'zone.work_parking',
+                     'Synthetic limit', work_trip_id=record['id'])
     await r.work.update({'trip_id': record['id'], 'revision': record['revision'], 'disable': True})
+    assert r.state['jobs'][current_id]['status'] == 'pending'
+    assert r.context(r.state['jobs'][current_id]) is True
+    assert not r.state['monitors'][str(record['end'])]['stopped']
+    assert next(j for j in r.state['jobs'].values() if j.get('preparation'))['status'] == 'cancelled'
     # Return handling uses parked/cable evidence; no commands are sent by evaluation.
     trip['on_trip'] = False
     await r.tick(clock[0])
-    actions = [a['entity'] for j in r.state['jobs'].values() for a in j['actions']]
-    assert actions == ['switch.baby_blue_sentry_mode']
+    actions = [a['entity'] for j in r.state['jobs'].values() if j['key'].startswith('return:') for a in j['actions']]
+    assert actions == ['climate.baby_blue_climate', 'switch.baby_blue_sentry_mode']
+    assert r.context(next(j for j in r.state['jobs'].values() if j['key'].startswith('return:'))) is True
     assert r.work.status() is None
     trip.update(on_trip=True, current_trip_id='next-trip', current_trip_start=iso(clock[0]), current_trip_end=iso(clock[0] + 72 * 3600))
     await r.work.sync(trip)

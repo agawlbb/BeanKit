@@ -1,3 +1,33 @@
+## Trip-end return and charge-limit disable correction — December 29, 2026
+
+Source correction; server deployment pending. At the FlightSync on-trip to
+off-trip transition, BeanKit persists one return job before acquiring vehicle
+readiness. It checks the last known Work Parking location and plugged-in state
+without an age cutoff on either report. The bounded worker turns on climate and
+Sentry, then sends one BeanKit phone notification after both are confirmed; an
+unconfirmed outcome uses the existing failure notification. Layover off-duty
+changes do not trigger it. Duplicate events/restarts retain the job and original
+deadline; unrelated charging-settings changes do not cancel it.
+
+The existing “Disable for this trip” button affects automatic charge-limit
+adjustments only: the test, restoration and planned limit changes stop for that
+trip, leaving the current limit untouched. Charging-current monitoring, return
+climate, Sentry and the return notification continue. Trip-specific charge-limit
+disabling persists across restart/end revisions; a new trip runs normally.
+The corrected behavior is documented here, and references to the control have
+been removed from both AGENTS.md files at the owner's request.
+
+This correction uses the existing app/API; no app code or build is required for
+it. The earlier meal-cache app correction remains separately pending delivery.
+No deployment, app build, live vehicle command or synthetic notification was
+authorized/performed for this source correction.
+
+Verification: all 592 Python regressions pass; all 27 server modules compile.
+Synthetic coverage includes seven-day-old location/plug reports, wrong location,
+unplugging, unavailable telemetry/feed recovery, restart and duplicate suppression,
+lost command responses, both confirmed settings and the single notification,
+and charge-limit-only disabling with current monitoring/return actions preserved.
+
 ## Calendar meals — server deployment December 27, 2026
 
 The owner requested server deployment and an app release. FlightSync source
@@ -122,10 +152,10 @@ capacity fallback policy; no explicit start-charging command is added.
 `disabled`, `phase`, `source`, `test_at`, `planned_at`, and `offset_minutes`.
 `POST /v1/owner/car_automations_trip_update` takes `trip_id`, `revision`, and
 either `disable: true` or `offset_minutes` (>0 through 10080). Before an outcome
-there is no offset/start time. Disabling cancels all pending trip tests, restores,
-limit/current changes and return climate, while Sentry stays enabled; current
-vehicle settings remain untouched. Trip-end revisions cannot clear the disable.
-The next trip starts fresh. Reads expose current charge/limit even without a trip.
+there is no offset/start time. The originally deployed disable behavior also
+suppressed current changes and return climate; that scope is corrected by the
+December 29 source change above. Disabling is limited to automatic charge-limit
+adjustments for the current trip. Reads expose current charge/limit even without a trip.
 Retired work timing fields are ignored on migration/legacy writes.
 
 Delivery requires the FlightSync feed additions `current_trip_id` and

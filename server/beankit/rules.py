@@ -22,7 +22,7 @@ RULES = [
     {"id": "home_charge", "title": "Home charging before a trip", "description": "During the final 11 hours before departure, if Blue Car is home and plugged in, raise its charge limit to at least 95%. Raise it to 100% if Gainesville's current temperature, or the hourly forecast nearest five hours before departure (within one hour), is 50°F or below. Missing weather never blocks 95%. Never lower a higher limit or explicitly start charging."},
     {"id": "work_charge", "title": "Work charging before your return", "description": "If Blue Car is at Work Parking and plugged in, set its charge limit 11 hours before trip end when available charging capacity is below 20 A, or five hours before trip end at 20 A or more. Use Charlotte airport temperature: 100% at 40°F or below, 95% above 40°F through 50°F, otherwise 90%. Skip missing or invalid weather/capacity. Set current to the reported available maximum. Allow three minutes for charge-limit confirmation and notify your phone if unconfirmed."},
     {"id": "work_current", "title": "Available work charging current", "description": "During the final 24 hours before trip end, while Blue Car is at Work Parking and plugged in, raise charging current when the available maximum increases above its setting. Never lower current or explicitly start charging."},
-    {"id": "return", "title": "Prepare Blue Car when your trip ends", "description": "When FlightSync changes from on a trip to off a trip, if Blue Car is at Work Parking and plugged in, turn on climate and Sentry. Notify your phone after climate is confirmed; report failure if it remains unconfirmed. Going off duty during a layover does not trigger this rule."},
+    {"id": "return", "title": "Prepare Blue Car when your trip ends", "description": "When FlightSync changes from on a trip to off a trip, if Blue Car's last known location is Work Parking and it is plugged in, turn on climate and Sentry and send a BeanKit notification. Location and plug reports have no age cutoff. Report failure if the settings remain unconfirmed. Going off duty during a layover does not trigger this rule."},
     {"id": "messages", "title": "FlightSync messages", "description": "FlightSync sends messages directly to BeanKit, which delivers phone notifications. Home Assistant is not part of the message path."},
 ]
 
@@ -158,6 +158,18 @@ class Rules:
     def parked(self, zone):
         return self.inside(CAR, zone) and self.value(CABLE) == 'on'
 
+    def return_parked(self, zone):
+        """Trip-end eligibility uses last known location/plug reports, without an age cutoff."""
+        read = getattr(self.b.ha, 'last_known_state', self.b.ha.states.get)
+        car, cable, destination = read(CAR), read(CABLE), read(zone)
+        if not car or not cable or not destination or cable.state not in ('on', 'off'):
+            return None
+        separation = distance(car.attributes, destination.attributes)
+        radius = number(destination.attributes.get('radius'))
+        if separation is None or radius is None:
+            return None
+        return separation <= radius and cable.state == 'on'
+
     async def edge(self, key, value):
         seen = self.state['seen']
         old = seen.get(key)
@@ -219,7 +231,8 @@ class Rules:
     def context(self, job):
         if job.get('superseded'):
             return False
-        if job.get('work_trip_id') and not job.get('sentry_only') and self.work.blocked(job['work_trip_id']):
+        if (job.get('work_trip_id') and any(a['entity'] == LIMIT for a in job['actions'])
+                and self.work.blocked(job['work_trip_id'])):
             return False
         if job.get('work_trip_id') and job.get('key', '').startswith('amps:') and job['work_trip_id'] != self.work.identity():
             return False
@@ -237,7 +250,7 @@ class Rules:
             latest = (trip.get('next_trip_start') if job['key'].startswith('home:')
                       else trip.get('current_trip_end') or trip.get('next_trip_end'))
             return latest is None or latest == job['trip_value']
-        if job.get('settings_revision') != self.b.car_automations.record['revision']:
+        if not job.get('key', '').startswith('return:') and job.get('settings_revision') != self.b.car_automations.record['revision']:
             return False
         if not snapshot.get('available') or not self.b.ha.ready:
             return None
@@ -314,6 +327,8 @@ class Rules:
                 return None  # recover a temporary observation outage within the original deadline
             if snapshot.get('trip_status', {}).get(job['trip_field']) != job['trip_value']:
                 return False
+            if job.get('key', '').startswith('return:'):
+                return self.return_parked(job['guard'])
             if self.value(CABLE) is None or self.state_of(CAR) is None or self.state_of(job['guard']) is None:
                 return None
             return self.parked(job['guard'])
@@ -543,7 +558,8 @@ class Rules:
         data = self.b.flight_snapshot(self.b.config['rules']['watch_id'])
         trip = data.get('trip_status', {})
         completed_trip = self.work.current()
-        await self.work.sync(trip)
+        if data.get('available'):
+            await self.work.sync(trip)
         on = trip.get('on_trip')
         if type(on) is not bool:
             for kind, plan in list(self.state.get('charge_plans', {}).items()):
@@ -552,19 +568,20 @@ class Rules:
                     await self.plan_charge(kind, end, now)
             return
         previous = self.state.get('on_trip')
-        if type(on) is bool:
-            self.state['on_trip'] = on
-            if previous is True and not on and data.get('available') and self.b.ha.ready and self.parked('zone.work_parking'):
+        if type(on) is bool and data.get('available'):
+            if previous is True and not on:
+                # Persist due work before acquiring vehicle readiness. The worker
+                # bounds wake/recovery. Last known location/plug reports have no
+                # age cutoff, and a sleeping car must not lose the trip-end edge.
                 identity = (completed_trip or {}).get('id') or self.state.get('active_work_trip')
                 event = str(data.get('trip_status_event', {}).get('id', data.get('generation')))
-                await self.schedule('return:' + event + ':sentry',
-                    [self.action('switch.baby_blue_sentry_mode', 'on', 'switch', 'turn_on', 'unused')],
-                    'zone.work_parking', 'Baby Blue Sentry', work_trip_id=identity, sentry_only=True)
-                if not identity or not self.work.blocked(identity):
-                    await self.schedule('return:' + event + ':climate',
-                        [self.action('climate.baby_blue_climate', 'heat_cool', 'climate', 'set_hvac_mode', 'hvac_mode')],
-                        'zone.work_parking', 'Baby Blue climate', 'Baby Blue’s climate is on and the car is getting ready for your drive home.',
-                        work_trip_id=identity)
+                await self.schedule('return:' + event,
+                    [self.action('climate.baby_blue_climate', 'heat_cool', 'climate', 'set_hvac_mode', 'hvac_mode'),
+                     self.action('switch.baby_blue_sentry_mode', 'on', 'switch', 'turn_on', 'unused')],
+                    'zone.work_parking', 'Baby Blue ready', 'Baby Blue’s climate and Sentry are on. The car is getting ready for your drive home.',
+                    work_trip_id=identity)
+            self.state['on_trip'] = on
+            await self.save()  # consume the edge only after the return job is durable
         if trip.get('on_trip') is True and self.work.identity(trip):
             self.state['active_work_trip'] = self.work.identity(trip)
         start, end = instant(trip.get('next_trip_start')), instant(trip.get('current_trip_end') or trip.get('next_trip_end'))
@@ -579,7 +596,7 @@ class Rules:
             maximum = available_current(cached_work)
             current = number(cached_work.get('charge_current_request'))
         work_id = self.work.identity(trip)
-        if on is True and end and 0 < end-now <= 86400 and (not work_id or not self.work.blocked(work_id)):
+        if on is True and end and 0 < end-now <= 86400:
             monitor = self.state.setdefault('monitors', {}).setdefault(str(end), {'next': now, 'stopped': False})
             if not monitor['stopped'] and now >= monitor['next']:
                 monitor['next'] = now + 300

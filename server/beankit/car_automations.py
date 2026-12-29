@@ -248,7 +248,7 @@ class CarAutomations:
             'Test against the nearest trip-end forecast minus 5°F, wait five minutes, and add 20% to the remaining charge time. '
             'A failed test notifies and uses an editable 12-hour offset. At 60% limit and 58% charge or below, '
             'skip testing and set the return limit immediately. Actual charging uses the existing temperature policy. '
-            'Disable for this trip stops all automation except Sentry.')
+            'Disable for this trip stops automatic charge-limit adjustments for this trip only.')
         for rule, settings in zip(rules[:2], (home, work)):
             rule['description'] += (f" Missing or ambiguous weather/amps uses {settings['cold_percent']}%. Temporary delivery failures retry and alert; a failed attempt does not block the trip.")
         rules[2]['description'] = ('During the final 24 hours before trip end, check available current every five minutes while Blue Car is at Work Parking and plugged in. Raise current when capacity increases. Stop monitoring if the car leaves or is unplugged; never explicitly start charging.')

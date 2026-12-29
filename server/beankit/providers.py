@@ -173,7 +173,7 @@ class Providers:
         return self._state(entity, require_recent=True)
 
     def last_known_state(self, entity):
-        """Read-only display projection; never use for command authorization."""
+        """Unaged reports for display and the approved trip-end location/plug check."""
         return self._state(entity, require_recent=False)
 
     def _state(self, entity, *, require_recent):
