@@ -6,6 +6,10 @@ released source `35a8665` again. The existing meal display remains in place.
 The owner reports it is working. No app build/release is needed for this removal;
 the patch was never shipped. The previous pending cache-release item is closed.
 
+The removal's three Swift files match `35a8665` exactly. Standard-runner Core
+validation [52448946205](https://github.com/agawlbb/BeanKit/actions/runs/52448946205)
+passed 214 core tests and all SDK typechecks. No app build/release was dispatched.
+
 # Calendar meals — 0.24.1 (68), released
 
 The owner requested implementation, server deployment and app release on December

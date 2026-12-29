@@ -1,6 +1,6 @@
-## Trip-end return and charge-limit disable correction — December 29, 2026
+## Trip-end return and charge-limit disable correction — deployed December 29, 2026
 
-Source correction; server deployment pending. At the FlightSync on-trip to
+At the FlightSync on-trip to
 off-trip transition, BeanKit persists one return job before acquiring vehicle
 readiness. It checks the last known Work Parking location and plugged-in state
 without an age cutoff on either report. The bounded worker turns on climate and
@@ -20,14 +20,42 @@ been removed from both AGENTS.md files at the owner's request.
 This correction uses the existing app/API; no app code or build is required for
 it. The owner requested removal of the unshipped meal-cache special case;
 that patch is removed and no app release remains pending for it.
-No deployment, app build, live vehicle command or synthetic notification was
-authorized/performed for this source correction.
+The owner explicitly requested server deployment after removing that patch.
+Source `e37dac6` is deployed as `beankit:vm-e37dac6`, started
+`2026-12-29T04:33:29.62683002Z`. Only BeanKit was recreated with
+`--no-build --no-deps --wait`; effective Compose differs only in its image pin.
+All 32 shipped source files match the committed inventory (requirements are
+build-only pins). Python 3.13.18/all 33 package versions, image runtime settings,
+resource/security/mount/network policy and private-file fingerprints match
+preflight. All 15 unrelated containers retain identity/start/restart/OOM state.
+Healthy, zero restarts/OOM/log errors; public HTTPS health 200 and HA connected.
+No app build/release, live vehicle command or synthetic notification was sent.
 
 Verification: all 592 Python regressions pass; all 27 server modules compile.
 Synthetic coverage includes seven-day-old location/plug reports, wrong location,
 unplugging, unavailable telemetry/feed recovery, restart and duplicate suppression,
 lost command responses, both confirmed settings and the single notification,
 and charge-limit-only disabling with current monitoring/return actions preserved.
+
+The exact deployment image passed 579 Python checks offline at production
+192 MiB/no swap/PIDs64 limits (one CPU). The eight unchanged historical PHP
+fixtures passed separately in the supported development runtime; PHP is absent
+from the server image. Cache-patch removal matches the three released Swift
+files; standard `xcode-27` Core validation `52448946205` passed 214 core tests
+and all SDK typechecks. No app archive/release was dispatched.
+
+Image manifest `sha256:5745dcb3ef70f556f4ce6c5028f6c17e58239f294e10b26d5984ac03a8af06f6`;
+config `sha256:68f01d2d1dc24f3842004f55af62a991b89dcf81008ca5e2a36de69b715a8f52`;
+archive SHA256 `322c6d6f126c53d02260624cad27b39513f88107d34cf8550fdcf9ce3908f021`.
+Loaded/running image identity matches the verified export.
+
+Cleanup verified: VPS atomic `.compose.return.next` absent; superseded
+unreferenced `beankit:vm-35a8665` removed, no VPS archive/source tree was staged.
+VM `build/return-deploy`, `.return-deploy.ext4`, `.return-deploy.control.json`,
+both namespace mounts, loop binding and `/dev/.beankit-return/loop1` removed.
+Contexts/exports/tests/dependencies/raw checks/task builder state are gone;
+shared builder cache restored, worker stopped, local test image removed.
+VM 130 GiB/VPS 32 GiB free. No disposable artifact or pending deployment/app build.
 
 ## Calendar meals — server deployment December 27, 2026
 
