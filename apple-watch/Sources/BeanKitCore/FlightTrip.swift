@@ -106,36 +106,6 @@ public struct PhoneFlightSnapshot: Codable, Sendable {
     public init(watchID: String, trip: FlightTrip?, generation: Int64) {
         self.watchID = watchID; self.trip = trip; self.generation = generation
     }
-
-    /// Older app versions discarded fields they did not decode. A refresh can
-    /// restore meals without a server revision; never accept an equal-revision
-    /// downgrade or a change to any other part of the captured trip.
-    public func shouldReplace(_ saved: PhoneFlightSnapshot) -> Bool {
-        guard watchID == saved.watchID, generation > 0 else { return false }
-        if generation != saved.generation { return generation > saved.generation }
-        guard let trip, let previous = saved.trip,
-              trip.flights.count == previous.flights.count else { return false }
-        var restoredMeal = false
-        for (old, next) in zip(previous.flights, trip.flights) {
-            if old.meal == next.meal { continue }
-            guard old.meal == nil, let meal = next.meal,
-                  !meal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-            restoredMeal = true
-        }
-        guard restoredMeal else { return false }
-        func withoutMeals(_ trip: FlightTrip) throws -> Data {
-            let encoded = try JSONEncoder().encode(trip)
-            guard var object = try JSONSerialization.jsonObject(with: encoded) as? [String: Any],
-                  var flights = object["flights"] as? [[String: Any]] else {
-                throw ControlError.invalidResponse
-            }
-            for index in flights.indices { flights[index].removeValue(forKey: "meal") }
-            object["flights"] = flights
-            return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
-        }
-        guard let next = try? withoutMeals(trip), let old = try? withoutMeals(previous) else { return false }
-        return next == old
-    }
 }
 
 /// Read-only crew fields from the private FlightSync snapshot; preserve leading zeros.

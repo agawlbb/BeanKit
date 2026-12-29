@@ -43,46 +43,6 @@ final class FlightTripTests: XCTestCase {
         XCTAssertEqual(FlightPresentation.gateAndMeal(["meal": "Lunch"]), "Gate — · Meal: L")
     }
 
-    func testMealRefreshRepairsSnapshotDecodedBeforeAppUpgradeAtSameGeneration() throws {
-        let flights = #"[{"number":"AA424","city_pair":"CLT → BOS","departure":"2026-11-24T15:00:00Z","arrival":"2026-11-24T17:00:00Z","departure_gate":"B12","meal":"Breakfast"}]"#
-        let current = try trip(flights: flights)
-        // Model the older phone/watch Codable schema discarding unknown meal.
-        var raw = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(current)) as? [String: Any])
-        var rows = try XCTUnwrap(raw["flights"] as? [[String: Any]])
-        rows[0].removeValue(forKey: "meal")
-        raw["flights"] = rows
-        let old = try JSONDecoder().decode(FlightTrip.self, from: JSONSerialization.data(withJSONObject: raw)).validated()
-        let saved = PhoneFlightSnapshot(watchID: "watch", trip: old, generation: 100)
-        let restored = try JSONDecoder().decode(PhoneFlightSnapshot.self, from: JSONEncoder().encode(
-            PhoneFlightSnapshot(watchID: "watch", trip: current, generation: 100)))
-        XCTAssertTrue(restored.shouldReplace(saved))
-        XCTAssertFalse(saved.shouldReplace(restored)) // Late older phone cannot strip it again.
-        XCTAssertFalse(restored.shouldReplace(restored)) // Duplicate receipt stays quiet.
-        let row = try XCTUnwrap((restored.trip?.state(now: try date("2026-11-24T14:00:00Z"))["flights"] as? [[String: Any]])?.first)
-        XCTAssertEqual(FlightPresentation.gateAndMeal(row), "Gate B12 · Meal: B")
-    }
-
-    func testMealCacheRepairPreservesRevisionFlightAndTripBoundaries() throws {
-        let base = #"[{"number":"AA424","city_pair":"CLT → BOS","departure":"2026-11-24T15:00:00Z","arrival":"2026-11-24T17:00:00Z","departure_gate":"B12"}]"#
-        let old = try trip(flights: base)
-        let withMeal = try trip(flights: base.replacingOccurrences(of: #""departure_gate":"B12""#, with: #""departure_gate":"B12","meal":"Breakfast""#))
-        let saved = PhoneFlightSnapshot(watchID: "watch", trip: old, generation: 100)
-        XCTAssertFalse(PhoneFlightSnapshot(watchID: "watch", trip: withMeal, generation: 99).shouldReplace(saved))
-        XCTAssertFalse(PhoneFlightSnapshot(watchID: "other", trip: withMeal, generation: 100).shouldReplace(saved))
-        XCTAssertTrue(PhoneFlightSnapshot(watchID: "watch", trip: withMeal, generation: 101).shouldReplace(saved))
-        XCTAssertTrue(PhoneFlightSnapshot(watchID: "watch", trip: nil, generation: 101).shouldReplace(saved))
-        XCTAssertFalse(PhoneFlightSnapshot(watchID: "watch", trip: nil, generation: 100).shouldReplace(saved))
-        for changed in [base.replacingOccurrences(of: "AA424", with: "AA425"),
-                        base.replacingOccurrences(of: "B12", with: "C20"),
-                        base.replacingOccurrences(of: "15:00", with: "15:30")] {
-            let other = try trip(flights: changed.replacingOccurrences(of: #""number":"#, with: #""meal":"Breakfast","number":"#))
-            XCTAssertFalse(PhoneFlightSnapshot(watchID: "watch", trip: other, generation: 100).shouldReplace(saved))
-        }
-        let enriched = PhoneFlightSnapshot(watchID: "watch", trip: withMeal, generation: 100)
-        let dinner = try trip(flights: base.replacingOccurrences(of: #""number":"#, with: #""meal":"Dinner","number":"#))
-        XCTAssertFalse(PhoneFlightSnapshot(watchID: "watch", trip: dinner, generation: 100).shouldReplace(enriched))
-    }
-
     func testInboundPhasesAndUnavailableEstimatesNeverInventInformation() {
         let labels = ["PREDEPARTURE": "Inbound pre departure", "TAXI_OUT": "Inbound taxiing out",
                       "AIRBORNE": "Inbound en route", "TAXI_IN": "Inbound on the ground",

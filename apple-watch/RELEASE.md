@@ -1,30 +1,10 @@
-# Pending — restore cached meal data after app updates
+# Meal-cache special case removed — December 29, 2026
 
-Source `3b914e4` fixes a watch cache issue: older phone/watch versions decoded
-and saved flight data without meal metadata, while retaining the server's
-generation. After updating, a direct watch refresh or phone delivery at that
-same generation was discarded, so meals could stay absent until the server
-projection changed. The receiver now accepts a same-generation snapshot only
-when it restores missing meal values and every other trip/flight field agrees.
-It rejects older revisions, different watch/flight data, meal removal/changes,
-and duplicate snapshots. Greater revisions and newer clear snapshots retain
-their existing behavior. Regression cases cover upgrade/cache/round-trip
-restoration and ordering/identity boundaries.
-
-Read-only live checks on December 28 confirm the reported AA424 is not completed
-and carries Breakfast in both FlightSync's authenticated feed and BeanKit's fresh
-stored projection. The owner subsequently confirmed phone 0.24.1 but watch 0.24.0,
-which predates the meal display. Updating the watch to the existing 0.24.1 (68) is
-the immediate next step. The separate upgrade-cache regression does not establish
-the contents of that device's cache. Watch Settings
-shows its version below Source & license. TestFlight's watch install/update/open
-control is under the iPhone app's Information > App Details.
-
-[Core validation 52311212386](https://github.com/agawlbb/BeanKit/actions/runs/52311212386)
-is queued on the existing standard `xcode-27` runner. This correction is not in
-released 0.24.1 (68). No server deployment is needed. A new app build/release
-requires a new explicit request under apple-watch/AGENTS.md; no build, release,
-production write or synthetic notification was started.
+At the owner's request, the unshipped `3b914e4` meal-cache patch and its two
+special-case tests have been removed. The three affected Swift files match
+released source `35a8665` again. The existing meal display remains in place.
+The owner reports it is working. No app build/release is needed for this removal;
+the patch was never shipped. The previous pending cache-release item is closed.
 
 # Calendar meals — 0.24.1 (68), released
 

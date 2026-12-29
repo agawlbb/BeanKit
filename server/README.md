@@ -18,7 +18,8 @@ The corrected behavior is documented here, and references to the control have
 been removed from both AGENTS.md files at the owner's request.
 
 This correction uses the existing app/API; no app code or build is required for
-it. The earlier meal-cache app correction remains separately pending delivery.
+it. The owner requested removal of the unshipped meal-cache special case;
+that patch is removed and no app release remains pending for it.
 No deployment, app build, live vehicle command or synthetic notification was
 authorized/performed for this source correction.
 
